@@ -8,6 +8,8 @@ kode.gs
 *.pem
 *.key
 
+*.venv/
+
 # Data Perusahaan Mentah / Ekspor Lokal
 local_data/
 data-audit/
