@@ -1,7 +1,30 @@
 /**
- * ExpenseFlow — Astra SO Operating Expenses
- * Core Design Tokens, Physical Specular Glass, and Backdrop Styles
+ * ExpenseFlow — Internal Knowledge Workspace (Astra Daihatsu Lampung)
+ * Modern Enterprise SaaS Design Tokens, Glassmorphism, 3D Hero Motion & Skeletons
  */
+
+/* ==========================================================================
+   Color Scheme & Root Tokens (Modern Web Guidance)
+   ========================================================================== */
+:root {
+  color-scheme: light dark;
+  --ef-radius-card: 20px;
+  --ef-radius-hero: 24px;
+  --ef-accent-light: #2563eb;
+  --ef-accent-dark: #3b82f6;
+  --ef-scrollbar-thumb-light: rgba(100, 116, 139, 0.35);
+  --ef-scrollbar-thumb-dark: rgba(148, 163, 184, 0.28);
+}
+
+html.dark {
+  color-scheme: dark;
+  accent-color: var(--ef-accent-dark);
+}
+
+html.light {
+  color-scheme: light;
+  accent-color: var(--ef-accent-light);
+}
 
 /* ==========================================================================
    CSS Reset & Base Defaults
@@ -12,10 +35,10 @@
 }
 
 body {
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   min-height: 100vh;
   overflow-x: hidden;
-  transition: background-color 0.3s ease, color 0.3s ease;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 /* ==========================================================================
@@ -26,63 +49,103 @@ body {
   inset: 0;
   z-index: -20;
   pointer-events: none;
-  transition: background 0.4s ease;
+  transition: background 0.35s ease;
 }
 
 .dark .bg-canvas {
-  background: radial-gradient(circle at 10% 20%, rgba(30, 58, 138, 0.28) 0%, transparent 40%),
-              radial-gradient(circle at 90% 15%, rgba(67, 56, 202, 0.22) 0%, transparent 45%),
-              radial-gradient(circle at 50% 85%, rgba(15, 23, 42, 0.4) 0%, transparent 50%),
-              #070a11;
+  background:
+    radial-gradient(ellipse 65% 45% at 12% 10%, rgba(37, 99, 235, 0.16) 0%, transparent 60%),
+    radial-gradient(ellipse 55% 45% at 88% 12%, rgba(79, 70, 229, 0.14) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 45% at 50% 95%, rgba(15, 23, 42, 0.55) 0%, transparent 65%),
+    #060913;
 }
 
 .light .bg-canvas {
-  background: radial-gradient(circle at 15% 15%, rgba(219, 234, 254, 0.75) 0%, transparent 45%),
-              radial-gradient(circle at 85% 25%, rgba(224, 231, 255, 0.65) 0%, transparent 50%),
-              radial-gradient(circle at 50% 80%, rgba(241, 245, 249, 0.9) 0%, transparent 55%),
-              #f8fafc;
+  background:
+    radial-gradient(ellipse 65% 45% at 10% 8%, rgba(219, 234, 254, 0.7) 0%, transparent 55%),
+    radial-gradient(ellipse 55% 45% at 90% 15%, rgba(224, 231, 255, 0.6) 0%, transparent 55%),
+    radial-gradient(ellipse 60% 45% at 50% 90%, rgba(241, 245, 249, 0.95) 0%, transparent 60%),
+    #f6f8fc;
 }
 
 /* ==========================================================================
-   Specular Glassmorphism Tokens (Cards, Panels, Headers)
+   Enterprise Glassmorphism Surface Tokens
    ========================================================================== */
 .glass-panel {
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  transition: background-color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .dark .glass-panel {
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.6), inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+  background: rgba(13, 19, 36, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 10px 30px -10px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
 }
 
 .light .glass-panel {
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(203, 213, 225, 0.8);
-  box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.08), inset 0 1px 0 0 rgba(255, 255, 255, 1);
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(203, 213, 225, 0.72);
+  box-shadow:
+    0 6px 20px -6px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
+}
+
+.glass-header {
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+}
+
+.dark .glass-header {
+  background: rgba(8, 12, 24, 0.74);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.light .glass-header {
+  background: rgba(255, 255, 255, 0.82);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+}
+
+/* Interactive SaaS Card Micro-interaction */
+.saas-card {
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease;
+}
+
+.saas-card:hover {
+  transform: translateY(-2px);
+}
+
+.dark .saas-card:hover {
+  border-color: rgba(59, 130, 246, 0.35);
+  box-shadow: 0 14px 32px -12px rgba(2, 6, 23, 0.75), 0 0 0 1px rgba(59, 130, 246, 0.14);
+}
+
+.light .saas-card:hover {
+  border-color: rgba(37, 99, 235, 0.32);
+  box-shadow: 0 12px 28px -10px rgba(37, 99, 235, 0.12), 0 0 0 1px rgba(37, 99, 235, 0.08);
 }
 
 /* ==========================================================================
    Glass Inputs & Controls
    ========================================================================== */
 .glass-input {
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  transition: all 0.2s ease;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
 }
 
 .dark .glass-input {
   background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  color: #f8fafc;
 }
 
 .dark .glass-input:focus {
   background: rgba(15, 23, 42, 0.98);
-  border-color: rgba(59, 130, 246, 0.8);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.3);
+  border-color: rgba(59, 130, 246, 0.75);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
 }
 
 .light .glass-input {
@@ -93,12 +156,173 @@ body {
 
 .light .glass-input:focus {
   background: #ffffff;
-  border-color: rgba(37, 99, 235, 0.8);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+  border-color: rgba(37, 99, 235, 0.75);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
 }
 
 /* ==========================================================================
-   Utility Helpers
+   SaaS Hero Section — Midnight Blue, Electric Blue & Indigo Mesh + Grid
+   ========================================================================== */
+.hero-workspace {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--ef-radius-hero);
+  background:
+    radial-gradient(circle at 85% 18%, rgba(59, 130, 246, 0.38) 0%, transparent 48%),
+    radial-gradient(circle at 18% 92%, rgba(99, 102, 241, 0.34) 0%, transparent 50%),
+    radial-gradient(circle at 58% 55%, rgba(37, 99, 235, 0.22) 0%, transparent 55%),
+    linear-gradient(135deg, #070d1f 0%, #0d1938 48%, #131c46 100%);
+  border: 1px solid rgba(147, 197, 253, 0.18);
+  box-shadow:
+    0 20px 50px -18px rgba(15, 23, 42, 0.65),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+}
+
+.light .hero-workspace {
+  box-shadow:
+    0 20px 44px -16px rgba(30, 58, 138, 0.35),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.2);
+}
+
+.hero-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.09) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse 85% 85% at 65% 45%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 85% at 65% 45%, #000 35%, transparent 100%);
+}
+
+/* 3D Digital COA Book & BPH Document Scene */
+.hero-3d-stage {
+  perspective: 1100px;
+}
+
+.hero-book-3d {
+  transform: rotateY(-14deg) rotateX(8deg);
+  transform-style: preserve-3d;
+  box-shadow:
+    -14px 20px 36px -8px rgba(2, 6, 23, 0.72),
+    0 0 28px -4px rgba(59, 130, 246, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+.hero-bph-card-3d {
+  transform: translateZ(36px) rotateY(-6deg) rotateX(4deg);
+  box-shadow:
+    0 16px 32px -8px rgba(2, 6, 23, 0.65),
+    0 0 24px -6px rgba(99, 102, 241, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.hero-glow-orb {
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.42) 0%, rgba(79, 70, 229, 0.16) 45%, transparent 72%);
+  filter: blur(22px);
+}
+
+/* Compositor-only Floating Animations (Opt-in for Reduced Motion Compliance) */
+@keyframes efFloatSlow {
+  0%, 100% {
+    transform: rotateY(-14deg) rotateX(8deg) translateY(0px);
+  }
+  50% {
+    transform: rotateY(-11deg) rotateX(6deg) translateY(-7px);
+  }
+}
+
+@keyframes efFloatCard {
+  0%, 100% {
+    transform: translateZ(36px) rotateY(-6deg) rotateX(4deg) translateY(0px);
+  }
+  50% {
+    transform: translateZ(36px) rotateY(-4deg) rotateX(2deg) translateY(-5px);
+  }
+}
+
+@keyframes efPulseSoft {
+  0%, 100% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes efFadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-ef-book {
+    animation: efFloatSlow 6.5s ease-in-out infinite;
+  }
+  .animate-ef-bph {
+    animation: efFloatCard 5.2s ease-in-out infinite 0.5s;
+  }
+  .animate-ef-orb {
+    animation: efPulseSoft 7s ease-in-out infinite;
+  }
+  .view-enter {
+    animation: efFadeSlideIn 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+/* Respect reduced motion for View Transitions */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   Skeleton Shimmer Loading States
+   ========================================================================== */
+.skeleton-bar {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.dark .skeleton-bar {
+  background: rgba(148, 163, 184, 0.14);
+}
+
+.light .skeleton-bar {
+  background: rgba(148, 163, 184, 0.22);
+}
+
+@keyframes efShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-bar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent);
+    animation: efShimmer 1.5s infinite;
+  }
+}
+
+/* ==========================================================================
+   Utility Helpers & Modern Scrollbars
    ========================================================================== */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
@@ -109,43 +333,31 @@ body {
   scrollbar-width: none;
 }
 
-/* ==========================================================================
-   Custom Smooth Scrollbar (Modern Enterprise)
-   ========================================================================== */
 .custom-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
-}
-
-.custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.35);
-  border-radius: 9999px;
-  border: 1px solid transparent;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.6);
+  scrollbar-color: var(--ef-scrollbar-thumb-light) transparent;
 }
 
 .dark .custom-scrollbar {
-  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+  scrollbar-color: var(--ef-scrollbar-thumb-dark) transparent;
 }
 
-.dark .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
+@supports not (scrollbar-color: auto) {
+  .custom-scrollbar {
+    scrollbar-width: auto;
+  }
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: var(--ef-scrollbar-thumb-light);
+    border-radius: 9999px;
+  }
+  .dark .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: var(--ef-scrollbar-thumb-dark);
+  }
 }
-
-.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.35);
-}
-
-

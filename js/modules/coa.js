@@ -138,6 +138,8 @@ function updateCoaFromData(coaList, coaTree = null) {
   coaViewState.expandedIndices.clear();
   renderCoaView();
   populateCoaDropdown(coaList);
+  if (typeof renderDashboard === 'function') renderDashboard();
+  if (typeof updateAccountViewStats === 'function') updateAccountViewStats();
 }
 
 /**
@@ -397,8 +399,7 @@ function renderCoaTable(container, filterKeyword = '', babFilter = 'ALL') {
                       onclick="useCoaRow(${globalIdx})" 
                       class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold transition-all shadow-sm flex items-center justify-center gap-1.5 w-full sm:w-auto"
                     >
-                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
-                      <span>Catat Beban dengan Akun Ini</span>
+                      <span>Buka Detail & Teks BPH</span>
                     </button>
                   ` : ''}
                 </div>
@@ -464,9 +465,9 @@ function renderCoaTable(container, filterKeyword = '', babFilter = 'ALL') {
                 type="button" 
                 onclick="useCoaRow(${globalIdx})" 
                 class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold transition-all shadow-sm flex items-center gap-1 active:scale-95"
-                title="Gunakan akun ini untuk formulir Catat Beban"
+                title="Buka detail nomor akun & generator Teks BPH"
               >
-                <span>Gunakan</span>
+                <span>BPH</span>
               </button>
             ` : ''}
             
@@ -846,9 +847,9 @@ function renderCoaTree(container, filterKeyword = '', babFilter = 'ALL') {
                             type="button" 
                             onclick="useCoaInTransaction('${acc.code}', '${escName}', '${escDetail}', '${acc.tax || '-'}')" 
                             class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold transition-all shadow-sm flex items-center gap-1 flex-shrink-0 active:scale-95"
-                            title="Gunakan akun ini untuk formulir Catat Beban"
+                            title="Buka detail nomor akun & generator Teks BPH"
                           >
-                            <span>Gunakan</span>
+                            <span>Detail BPH</span>
                             <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
                           </button>
                         </div>
@@ -1038,33 +1039,14 @@ function useCoaRow(globalIdx) {
 }
 
 /**
- * Menggunakan akun COA langsung ke modal Catat Beban
+ * Membuka detail referensi COA & Generator Teks BPH (Knowledge Workspace)
  */
 function useCoaInTransaction(code, name, detail, tax) {
-  if (typeof openTransactionModal === 'function') {
-    openTransactionModal();
-    const select = document.getElementById('fAkunCoa');
-    if (select) {
-      select.value = code;
-      if (!select.value) {
-        const opt = document.createElement('option');
-        opt.value = code;
-        opt.textContent = `${code} - ${name}`;
-        opt.selected = true;
-        select.appendChild(opt);
-      }
-      select.dispatchEvent(new Event('change'));
-    }
-
-    const descInput = document.getElementById('fKeterangan');
-    if (descInput && detail && detail !== '-') {
-      descInput.value = detail;
-    }
-
-    if (typeof showToast === 'function') {
-      showToast(`Akun ${code} (${name}) siap dicatat`, 'info');
-    }
+  if (typeof openAccountReferenceModal === 'function') {
+    openAccountReferenceModal(code);
+    return;
   }
+  copyCoaCode(code);
 }
 
 /**

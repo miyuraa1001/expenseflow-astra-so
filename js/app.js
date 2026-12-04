@@ -1,19 +1,20 @@
 /**
  * js/app.js
- * ExpenseFlow Astra SO 2021 — Main Application Bootstrap & Router
+ * ExpenseFlow — Internal Knowledge Workspace (Astra Daihatsu Lampung)
+ * Application Bootstrap, View Transitions Router & Keyboard Shortcuts
  */
 
-function switchView(viewKey) {
-  const views = ['dashboard', 'coa', 'approvals', 'account'];
-  
+function applyViewDomUpdate(viewKey) {
+  const views = ['dashboard', 'coa', 'notes', 'account'];
+
   views.forEach(v => {
     const el = document.getElementById(`view-${v}`);
     if (el) el.classList.add('hidden');
-    
+
     const navEl = document.getElementById(`nav-${v}`);
     if (navEl) {
       navEl.classList.remove('bg-blue-600/10', 'text-blue-600', 'dark:text-blue-400', 'border-blue-500/20');
-      navEl.classList.add('text-slate-600', 'dark:text-slate-400');
+      navEl.classList.add('text-slate-600', 'dark:text-slate-400', 'border-transparent');
     }
 
     const mobEl = document.getElementById(`mobile-nav-${v}`);
@@ -29,7 +30,7 @@ function switchView(viewKey) {
   const activeNav = document.getElementById(`nav-${viewKey}`);
   if (activeNav) {
     activeNav.classList.add('bg-blue-600/10', 'text-blue-600', 'dark:text-blue-400', 'border-blue-500/20');
-    activeNav.classList.remove('text-slate-600', 'dark:text-slate-400');
+    activeNav.classList.remove('text-slate-600', 'dark:text-slate-400', 'border-transparent');
   }
 
   const activeMob = document.getElementById(`mobile-nav-${viewKey}`);
@@ -40,28 +41,65 @@ function switchView(viewKey) {
 
   const titleEl = document.getElementById('pageTitle');
   const subEl = document.getElementById('pageSubtitle');
+
   if (viewKey === 'dashboard') {
-    if (titleEl) titleEl.textContent = 'Dashboard ExpenseFlow';
+    if (titleEl) titleEl.textContent = 'ExpenseFlow';
     if (subEl) subEl.textContent = 'Astra Daihatsu Lampung';
+    if (typeof renderDashboard === 'function') renderDashboard();
   } else if (viewKey === 'coa') {
-    if (titleEl) titleEl.textContent = 'Book Master COA Astra SO';
-    if (subEl) subEl.textContent = 'Master COA Opex 2021 Presisi Full • Standar Astra Sales Operation';
+    if (titleEl) titleEl.textContent = 'Book Master COA';
+    if (subEl) subEl.textContent = 'Kamus Referensi SO 2021 · Astra Daihatsu Lampung';
     if (typeof renderCoaView === 'function') renderCoaView();
-    if (typeof fetchFromGoogleSheets === 'function') {
+    if (typeof fetchFromGoogleSheets === 'function' && (!window.appState.masterCoa || window.appState.masterCoa.length === 0)) {
       fetchFromGoogleSheets(false);
     }
-  } else if (viewKey === 'approvals') {
-    if (titleEl) titleEl.textContent = 'Persetujuan Kode Akun';
-    if (subEl) subEl.textContent = 'Antrean Otorisasi Dual-Control Controller';
+  } else if (viewKey === 'notes') {
+    if (titleEl) titleEl.textContent = 'Notes & Pengingat';
+    if (subEl) subEl.textContent = 'Buku Harian & Pengingat Pekerjaan Pribadi';
+    if (typeof renderNotesView === 'function') renderNotesView();
   } else if (viewKey === 'account') {
-    if (titleEl) titleEl.textContent = 'Pengaturan Sistem & Cabang';
-    if (subEl) subEl.textContent = 'Astra Daihatsu Lampung • Konfigurasi FinOps & Database';
+    if (titleEl) titleEl.textContent = 'Setting Workspace';
+    if (subEl) subEl.textContent = 'Astra Daihatsu Lampung · Preferensi & Database COA';
     if (typeof updateAccountViewStats === 'function') updateAccountViewStats();
     if (typeof updateThemeUi === 'function') updateThemeUi();
+    syncSettingSpcDropdown();
   }
 
   const scrollContainer = document.getElementById('workspaceScrollContainer');
   if (scrollContainer) scrollContainer.scrollTop = 0;
+
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+}
+
+function syncSettingSpcDropdown() {
+  const spcSelect = document.getElementById('settingDefaultSpc');
+  if (spcSelect && typeof getSavedSubProfitCenter === 'function') {
+    const saved = getSavedSubProfitCenter();
+    const hasOption = Array.from(spcSelect.options).some(opt => opt.value === saved);
+    if (hasOption) spcSelect.value = saved;
+  }
+}
+
+/**
+ * Smooth View Router menggunakan View Transitions API dengan fallback & accessibility focus routing
+ */
+function switchView(viewKey) {
+  const validViews = ['dashboard', 'coa', 'notes', 'account'];
+  const target = validViews.includes(viewKey) ? viewKey : 'dashboard';
+
+  if (!document.startViewTransition) {
+    applyViewDomUpdate(target);
+    document.getElementById('pageTitle')?.focus({ preventScroll: true });
+    return;
+  }
+
+  const transition = document.startViewTransition(() => {
+    applyViewDomUpdate(target);
+  });
+
+  transition.finished.finally(() => {
+    document.getElementById('pageTitle')?.focus({ preventScroll: true });
+  });
 }
 
 // Global router exposure
@@ -69,13 +107,7 @@ window.switchView = switchView;
 
 // Application Lifecycle Initialization
 window.addEventListener('DOMContentLoaded', () => {
-  // 1. Set default transaction date to today
-  const dateInput = document.getElementById('fTanggal');
-  if (dateInput) {
-    dateInput.value = new Date().toISOString().split('T')[0];
-  }
-
-  // 2. Load API & Security Token Configuration
+  // 1. Load API & Security Token Configuration
   const savedGas = StorageManager.getGasUrl();
   const savedToken = StorageManager.getApiToken();
   const cfgGasInput = document.getElementById('cfgGasUrl');
@@ -83,39 +115,38 @@ window.addEventListener('DOMContentLoaded', () => {
   if (cfgGasInput && savedGas) cfgGasInput.value = savedGas;
   if (cfgTokenInput && savedToken) cfgTokenInput.value = savedToken;
 
-  // 3. Load locally cached transactions, proposals, and master COA
-  window.appState.transactions = StorageManager.loadTransactions();
-  window.appState.proposals = StorageManager.loadProposals();
+  // 2. Load locally cached Master COA & Knowledge Workspace state
+  window.appState.favorites = StorageManager.loadFavorites();
+  window.appState.recentAccounts = StorageManager.loadRecentAccounts();
+  window.appState.notes = StorageManager.loadNotes();
+
   const cachedCoa = StorageManager.loadMasterCoa();
   if (cachedCoa && typeof updateCoaFromData === 'function') {
     updateCoaFromData(cachedCoa);
-  } else if (typeof populateCoaDropdown === 'function') {
-    populateCoaDropdown();
   }
 
-  // 4. Initialize UI Subsystems
+  // 3. Initialize Theme, Icons & Views
   initTheme();
-  renderDashboard();
-  if (typeof renderCoaView === 'function') {
-    renderCoaView();
-  } else if (typeof renderCoaTree === 'function') {
-    renderCoaTree();
-  }
-  renderApprovalQueue();
+  syncSettingSpcDropdown();
+  if (typeof renderNotesView === 'function') renderNotesView();
+  if (typeof renderDashboard === 'function') renderDashboard();
+  if (typeof renderCoaView === 'function') renderCoaView();
+  if (typeof updateAccountViewStats === 'function') updateAccountViewStats();
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
 
-  // 5. Automatic Live Sync with Google Sheets (GViz Realtime & Apps Script)
+  // 4. Automatic Live Sync with Google Sheets Master COA (GViz Realtime & Apps Script)
   if (typeof fetchFromGoogleSheets === 'function') {
     fetchFromGoogleSheets(false);
   }
 
-  // 6. Periodic Background Sync (Realtime update setiap 45 detik)
+  // 5. Periodic Background Sync (Realtime Master COA refresh setiap 60 detik)
   setInterval(() => {
     if (typeof fetchFromGoogleSheets === 'function') {
       fetchFromGoogleSheets(false);
     }
-  }, 45000);
+  }, 60000);
 
-  // 7. Keyboard Shortcuts Listener (Accessibility & Power Users)
+  // 6. Keyboard Shortcuts Listener
   document.addEventListener('keydown', (e) => {
     // Ctrl+K atau Cmd+K membuka pencarian cerdas dari mana saja
     if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
@@ -124,21 +155,25 @@ window.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // Tombol '/' saat tidak sedang fokus di form
-    if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+    const activeTag = document.activeElement ? document.activeElement.tagName : '';
+
+    // Tombol '/' saat tidak fokus di input
+    if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag)) {
       e.preventDefault();
       if (typeof openSearchModal === 'function') openSearchModal();
       return;
     }
 
-    // Abaikan tombol navigasi jika sedang mengetik di input/textarea
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
-      if (e.key === 'Escape') {
-        if (typeof closeSearchModal === 'function') closeSearchModal();
-        closeTransactionModal();
-        closeProposalDrawer();
-        closeScriptModal();
-      }
+    // Escape selalu menutup modal yang sedang terbuka
+    if (e.key === 'Escape') {
+      if (typeof closeSearchModal === 'function') closeSearchModal();
+      if (typeof closeAccountReferenceModal === 'function') closeAccountReferenceModal();
+      if (typeof closeNoteModal === 'function') closeNoteModal();
+      if (typeof closeScriptModal === 'function') closeScriptModal();
+      return;
+    }
+
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag)) {
       return;
     }
 
@@ -146,15 +181,11 @@ window.addEventListener('DOMContentLoaded', () => {
       switchView('dashboard');
     } else if (e.key === 'k' || e.key === 'K') {
       switchView('coa');
+    } else if (e.key === 'n' || e.key === 'N') {
+      switchView('notes');
     } else if (e.key === 'f' || e.key === 'F') {
       e.preventDefault();
       if (typeof openSearchModal === 'function') openSearchModal();
-    } else if (e.key === 'Escape') {
-      if (typeof closeSearchModal === 'function') closeSearchModal();
-      closeTransactionModal();
-      closeProposalDrawer();
-      closeScriptModal();
     }
   });
 });
-

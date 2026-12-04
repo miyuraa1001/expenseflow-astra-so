@@ -1,6 +1,8 @@
 /**
  * js/modules/storage.js
  * State Management & LocalStorage Persistence
+ * Mempertahankan seluruh kunci Master COA & API serta menambah ruang kerja Knowledge Workspace
+ * (Favorit Akun, Riwayat Terakhir Dibuka, dan Catatan Pekerjaan Pribadi).
  */
 
 const STORAGE_KEYS = {
@@ -9,7 +11,10 @@ const STORAGE_KEYS = {
   TRANSACTIONS: 'EF_TRANSACTIONS',
   PROPOSALS: 'EF_PROPOSALS',
   MASTER_COA: 'EF_MASTER_COA',
-  THEME: 'EF_THEME'
+  THEME: 'EF_THEME',
+  FAVORITES: 'EF_FAVORITE_ACCOUNTS',
+  RECENT_ACCOUNTS: 'EF_RECENT_ACCOUNTS',
+  NOTES: 'EF_PERSONAL_NOTES'
 };
 
 // Global reactive application state
@@ -18,6 +23,11 @@ window.appState = {
   proposals: [],
   masterCoa: [],
   masterCoaTree: null,
+  coaLoading: false,
+  favorites: [],
+  recentAccounts: [],
+  notes: [],
+  activeWorkspaceTab: 'favorites',
   activeFilter: 'ALL',
   periodFilter: 'ALL',
   searchQuery: '',
@@ -116,6 +126,66 @@ const StorageManager = {
       localStorage.setItem(STORAGE_KEYS.MASTER_COA, JSON.stringify(coaData));
     } catch (e) {
       console.warn('Storage: Error saving master COA:', e);
+    }
+  },
+
+  // Knowledge Workspace: Favorite Accounts
+  loadFavorites() {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.FAVORITES);
+      const parsed = data ? JSON.parse(data) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      console.warn('Storage: Error parsing favorites:', e);
+      return [];
+    }
+  },
+
+  saveFavorites(favs) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(favs || []));
+    } catch (e) {
+      console.warn('Storage: Error saving favorites:', e);
+    }
+  },
+
+  // Knowledge Workspace: Recently Viewed Accounts
+  loadRecentAccounts() {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.RECENT_ACCOUNTS);
+      const parsed = data ? JSON.parse(data) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      console.warn('Storage: Error parsing recent accounts:', e);
+      return [];
+    }
+  },
+
+  saveRecentAccounts(recents) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.RECENT_ACCOUNTS, JSON.stringify(recents || []));
+    } catch (e) {
+      console.warn('Storage: Error saving recent accounts:', e);
+    }
+  },
+
+  // Knowledge Workspace: Personal Work Notes & Reminders
+  loadNotes() {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.NOTES);
+      const parsed = data ? JSON.parse(data) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      console.warn('Storage: Error parsing notes:', e);
+      return [];
+    }
+  },
+
+  saveNotes(notes) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(notes || []));
+    } catch (e) {
+      console.warn('Storage: Error saving notes:', e);
     }
   },
 

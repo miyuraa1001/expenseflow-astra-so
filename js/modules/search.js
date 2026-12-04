@@ -85,6 +85,11 @@ function setGlobalSubProfitCenter(value) {
   currentGlobalSpc = (value || 'V0001').toUpperCase().trim().slice(0, 5);
   localStorage.setItem(STORAGE_KEY_SPC, currentGlobalSpc);
 
+  const settingSelect = document.getElementById('settingDefaultSpc');
+  if (settingSelect && settingSelect.value !== currentGlobalSpc) {
+    settingSelect.value = currentGlobalSpc;
+  }
+
   // Perbarui seluruh input Sub Profit Center di card yang sedang tampil
   document.querySelectorAll('.card-spc-input').forEach(inp => {
     inp.value = currentGlobalSpc;
@@ -225,18 +230,37 @@ function handleSmartSearch(rawQuery) {
   const allAccounts = getAllLeafAccounts();
   const keywords = window.intentKeywords || [];
 
-  // Tampilan Kosong (Empty State dengan Pencarian Populer Cabang yang Rapi & Berjarak)
+  // Tampilan Kosong (Empty State dengan Pencarian Populer Cabang menggunakan Lucide Icons)
   if (!query) {
-    if (statsEl) statsEl.textContent = 'Ketik pengeluaran atau pilih topik cepat cabang di bawah:';
+    if (statsEl) statsEl.textContent = 'Ketik kata kunci atau pilih topik populer cabang di bawah:';
+    const popularTags = [
+      { q: 'pembelian galon', icon: 'droplets', label: 'Pembelian Galon Kantor' },
+      { q: 'air galon customer', icon: 'coffee', label: 'Air Galon & Snack Tamu' },
+      { q: 'cuci wearpack', icon: 'shirt', label: 'Cuci Wearpack Mekanik' },
+      { q: 'servis ac', icon: 'wind', label: 'Servis & Cuci AC' },
+      { q: 'solar genset', icon: 'fuel', label: 'Solar Cadangan Genset' },
+      { q: 'token listrik pln', icon: 'zap', label: 'Listrik PLN Showroom' },
+      { q: 'bbm test drive', icon: 'car', label: 'BBM Test Drive / PDI' },
+      { q: 'atk', icon: 'file-text', label: 'Kertas & ATK Kantor' },
+      { q: 'makan lembur', icon: 'utensils', label: 'Nasi Kotak Lembur' },
+      { q: 'uang lembur', icon: 'clock', label: 'Uang Lembur Tunai' },
+      { q: 'wifi', icon: 'wifi', label: 'Wifi Internet Cabang' },
+      { q: 'towing', icon: 'truck', label: 'Towing Kirim Mobil' },
+      { q: 'pameran mall', icon: 'megaphone', label: 'Pameran Mall' },
+      { q: 'security', icon: 'shield', label: 'Satpam & Keamanan' },
+      { q: 'sewa gedung', icon: 'building-2', label: 'Sewa Gedung / Ruko' },
+      { q: 'sewa fotocopy', icon: 'printer', label: 'Sewa Mesin Fotocopy' }
+    ];
+
     container.innerHTML = `
       <div class="space-y-4 py-2 pb-8">
         <div class="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-xs shadow-sm">
           <div class="flex items-center gap-2 font-bold text-blue-600 dark:text-blue-400 mb-1.5">
-            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z"/></svg>
+            <i data-lucide="sparkles" class="w-4 h-4 flex-shrink-0"></i>
             <span class="text-xs uppercase tracking-wide">Pencarian Cerdas & Generator Text BPH Astra DSO</span>
           </div>
           <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
-            Ketik transaksi harian bahasa Indonesia (seperti <em>"pembelian galon"</em>, <em>"cuci wearpack"</em>, <em>"servis ac"</em>, <em>"solar genset"</em>, <em>"bbm test drive"</em>). Sistem otomatis mencocokkan ke database COA 2021 Presisi Full dan merakit **Text BPH Standar (9 karakter awalan)** siap copy-paste ke SAP.
+            Ketik istilah harian bahasa Indonesia (seperti <em>"pembelian galon"</em>, <em>"cuci wearpack"</em>, <em>"servis ac"</em>, <em>"solar genset"</em>, <em>"bbm test drive"</em>). Sistem otomatis mencocokkan ke database COA 2021 Presisi Full dan merakit <strong>Text BPH Standar (9 karakter awalan)</strong> siap salin ke SAP.
           </p>
         </div>
 
@@ -248,58 +272,17 @@ function handleSmartSearch(rawQuery) {
             <span class="text-[10px] text-slate-400 font-mono">1-Klik Langsung Cari</span>
           </div>
           <div class="flex flex-wrap gap-2 text-xs">
-            <button onclick="selectQuickSearchTag('pembelian galon')" class="px-3 py-1.5 rounded-xl glass-panel hover:bg-blue-600 hover:text-white transition-all text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 active:scale-95 shadow-sm">
-              💧 Pembelian Galon Kantor
-            </button>
-            <button onclick="selectQuickSearchTag('air galon customer')" class="px-3 py-1.5 rounded-xl glass-panel hover:bg-blue-600 hover:text-white transition-all text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 active:scale-95 shadow-sm">
-              ☕ Air Galon & Snack Tamu
-            </button>
-            <button onclick="selectQuickSearchTag('cuci wearpack')" class="px-3 py-1.5 rounded-xl glass-panel hover:bg-blue-600 hover:text-white transition-all text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 active:scale-95 shadow-sm">
-              🛠️ Cuci Wearpack Mekanik
-            </button>
-            <button onclick="selectQuickSearchTag('servis ac')" class="px-3 py-1.5 rounded-xl glass-panel hover:bg-blue-600 hover:text-white transition-all text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 active:scale-95 shadow-sm">
-              ❄️ Servis & Cuci AC
-            </button>
-            <button onclick="selectQuickSearchTag('solar genset')" class="px-3 py-1.5 rounded-xl glass-panel hover:bg-blue-600 hover:text-white transition-all text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 active:scale-95 shadow-sm">
-              ⛽ Solar Cadangan Genset
-            </button>
-            <button onclick="selectQuickSearchTag('token listrik pln')" class="px-3 py-1.5 rounded-xl glass-panel hover:bg-blue-600 hover:text-white transition-all text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 active:scale-95 shadow-sm">
-              ⚡ Listrik PLN Showroom
-            </button>
-            <button onclick="selectQuickSearchTag('bbm test drive')" class="px-3 py-1.5 rounded-xl glass-panel hover:bg-blue-600 hover:text-white transition-all text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 active:scale-95 shadow-sm">
-              🚗 BBM Test Drive / PDI
-            </button>
-            <button onclick="selectQuickSearchTag('atk')" class="px-3 py-1.5 rounded-xl glass-panel hover:bg-blue-600 hover:text-white transition-all text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 active:scale-95 shadow-sm">
-              📝 Kertas & ATK Kantor
-            </button>
-            <button onclick="selectQuickSearchTag('makan lembur')" class="px-3 py-1.5 rounded-xl glass-panel hover:bg-blue-600 hover:text-white transition-all text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 active:scale-95 shadow-sm">
-              🍱 Nasi Kotak Lembur
-            </button>
-            <button onclick="selectQuickSearchTag('uang lembur')" class="px-3 py-1.5 rounded-xl glass-panel hover:bg-blue-600 hover:text-white transition-all text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 active:scale-95 shadow-sm">
-              ⏰ Uang Lembur Tunai
-            </button>
-            <button onclick="selectQuickSearchTag('wifi')" class="px-3 py-1.5 rounded-xl glass-panel hover:bg-blue-600 hover:text-white transition-all text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 active:scale-95 shadow-sm">
-              🌐 Wifi Internet Cabang
-            </button>
-            <button onclick="selectQuickSearchTag('towing')" class="px-3 py-1.5 rounded-xl glass-panel hover:bg-blue-600 hover:text-white transition-all text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 active:scale-95 shadow-sm">
-              🚚 Towing Kirim Mobil
-            </button>
-            <button onclick="selectQuickSearchTag('pameran mall')" class="px-3 py-1.5 rounded-xl glass-panel hover:bg-blue-600 hover:text-white transition-all text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 active:scale-95 shadow-sm">
-              🎪 Pameran Mall
-            </button>
-            <button onclick="selectQuickSearchTag('security')" class="px-3 py-1.5 rounded-xl glass-panel hover:bg-blue-600 hover:text-white transition-all text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 active:scale-95 shadow-sm">
-              🛡️ Satpam & Keamanan
-            </button>
-            <button onclick="selectQuickSearchTag('sewa gedung')" class="px-3 py-1.5 rounded-xl glass-panel hover:bg-blue-600 hover:text-white transition-all text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 active:scale-95 shadow-sm">
-              🏢 Sewa Gedung / Ruko
-            </button>
-            <button onclick="selectQuickSearchTag('sewa fotocopy')" class="px-3 py-1.5 rounded-xl glass-panel hover:bg-blue-600 hover:text-white transition-all text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 active:scale-95 shadow-sm">
-              🖨️ Sewa Mesin Fotocopy
-            </button>
+            ${popularTags.map(t => `
+              <button onclick="selectQuickSearchTag('${t.q}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-panel hover:bg-blue-600 hover:text-white transition-all text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 active:scale-95 shadow-sm group">
+                <i data-lucide="${t.icon}" class="w-3.5 h-3.5 text-blue-500 group-hover:text-white transition-colors"></i>
+                <span>${t.label}</span>
+              </button>
+            `).join('')}
           </div>
         </div>
       </div>
     `;
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
     return;
   }
 
@@ -404,20 +387,26 @@ function handleSmartSearch(rawQuery) {
   if (scoredResults.length === 0) {
     container.innerHTML = `
       <div class="p-8 text-center glass-panel rounded-3xl space-y-3.5 border border-slate-200/60 dark:border-white/10">
-        <div class="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center mx-auto text-xl font-bold">
-          🔍
+        <div class="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center mx-auto">
+          <i data-lucide="search-x" class="w-6 h-6"></i>
         </div>
         <h4 class="font-bold text-sm text-slate-800 dark:text-slate-100">Akun Tidak Ditemukan</h4>
         <p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
-          Tidak ditemukan akun COA yang cocok untuk <em>"${rawQuery}"</em>. Pastikan kata kunci umum cabang atau ajukan penambahan akun leaf baru ke Controller.
+          Tidak ditemukan akun COA yang cocok untuk <em>"${rawQuery}"</em>. Coba telusuri seluruh daftar pada Book Master COA atau simpan sebagai catatan.
         </p>
-        <div class="pt-2 flex justify-center gap-2">
-          <button onclick="closeSearchModal(); openProposalDrawer();" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow-md transition-all">
-            + Ajukan Akun Baru ke Controller
+        <div class="pt-2 flex justify-center gap-2 flex-wrap">
+          <button onclick="closeSearchModal(); switchView('coa');" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow-md transition-all inline-flex items-center gap-1.5">
+            <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+            <span>Buka Book Master COA</span>
+          </button>
+          <button onclick="closeSearchModal(); openNoteModal(null, { title: 'Cek COA: ${rawQuery.replace(/'/g, "\\'")}', tag: 'BPH & COA' });" class="px-4 py-2 rounded-xl glass-panel hover:text-blue-500 font-semibold text-xs transition-all inline-flex items-center gap-1.5">
+            <i data-lucide="notebook-pen" class="w-3.5 h-3.5"></i>
+            <span>Simpan di Notes</span>
           </button>
         </div>
       </div>
     `;
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
     return;
   }
 
@@ -626,25 +615,31 @@ function handleSmartSearch(rawQuery) {
           ` : ''}
         </div>
 
-        <!-- LAYER 4: ACTION BUTTONS (Salin Kode, Buka di Kamus, Pakai Catat Beban) -->
+        <!-- LAYER 4: ACTION BUTTONS (Favorit, Salin Kode, Buka di Book, Catat ke Notes) -->
         <div class="pt-2 border-t border-slate-200/50 dark:border-white/10 flex items-center justify-between flex-wrap gap-2 text-xs">
           <div class="text-[10px] text-slate-400 font-mono">
-            ${item.matchReason ? `<span class="text-blue-500 font-semibold">⚡ ${item.matchReason}</span>` : 'Leaf Akun Standar SAP 2021'}
+            ${item.matchReason ? `<span class="text-blue-500 font-semibold">${item.matchReason}</span>` : 'Leaf Akun Standar SO 2021'}
           </div>
 
-          <div class="flex items-center gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            <button onclick="toggleSearchCardFavorite('${item.code}', '${item.name.replace(/'/g, "\\'")}', '${item.groupCode}', '${activityCode}', this)" class="px-2.5 py-1.5 rounded-xl glass-panel hover:text-amber-500 font-semibold flex items-center gap-1 transition-all text-xs ${(typeof isFavoriteAccount === 'function' && isFavoriteAccount(item.code)) ? 'text-amber-500 border-amber-500/30 bg-amber-500/10' : ''}" title="Simpan ke Favorit Workspace">
+              <i data-lucide="star" class="w-3.5 h-3.5 ${(typeof isFavoriteAccount === 'function' && isFavoriteAccount(item.code)) ? 'fill-amber-400 text-amber-400' : ''}"></i>
+              <span>Favorit</span>
+            </button>
+
             <button onclick="copyAccountCode('${item.code}')" class="px-2.5 py-1.5 rounded-xl glass-panel hover:text-blue-500 font-semibold flex items-center gap-1 transition-all text-xs" title="Salin Nomor Akun COA">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"/></svg>
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
               <span>Salin Kode</span>
             </button>
 
             <button onclick="jumpToCoaDictionary('${item.code}')" class="px-2.5 py-1.5 rounded-xl glass-panel hover:text-blue-500 font-semibold flex items-center gap-1 transition-all text-xs" title="Lihat di Book Master COA">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"/></svg>
-              <span>Buka di Book</span>
+              <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+              <span>Book</span>
             </button>
 
-            <button onclick="selectAccountForTransaction('${item.code}', '${cardId}')" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold flex items-center gap-1.5 shadow-sm transition-all text-xs active:scale-95">
-              <span>Pakai Catat Beban &rarr;</span>
+            <button onclick="selectAccountForTransaction('${item.code}', '${cardId}')" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold flex items-center gap-1.5 shadow-sm transition-all text-xs active:scale-95" title="Simpan referensi akun & Teks BPH ke Notes pribadi">
+              <i data-lucide="notebook-pen" class="w-3.5 h-3.5"></i>
+              <span>Simpan ke Notes</span>
             </button>
           </div>
         </div>
@@ -652,6 +647,7 @@ function handleSmartSearch(rawQuery) {
       </div>
     `;
   }).join('');
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
 }
 
 /**
@@ -727,6 +723,10 @@ function copyBphText(cardId) {
  * Salin nomor akun COA
  */
 function copyAccountCode(code) {
+  if (typeof recordRecentAccount === 'function' && typeof findCoaAccountByCode === 'function') {
+    const resolved = findCoaAccountByCode(code);
+    if (resolved) recordRecentAccount({ code: resolved.code, name: resolved.name, groupCode: resolved.groupCode });
+  }
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(code).then(() => {
       showToast(`Kode akun ${code} disalin ke clipboard!`, 'success');
@@ -754,6 +754,10 @@ function selectQuickSearchTag(tag) {
  * Lompat ke Book COA dan filter sesuai kode akun
  */
 function jumpToCoaDictionary(code) {
+  if (typeof recordRecentAccount === 'function' && typeof findCoaAccountByCode === 'function') {
+    const resolved = findCoaAccountByCode(code);
+    if (resolved) recordRecentAccount({ code: resolved.code, name: resolved.name, groupCode: resolved.groupCode });
+  }
   closeSearchModal();
   switchView('coa');
   const coaFilter = document.getElementById('coaFilterInput');
@@ -766,40 +770,45 @@ function jumpToCoaDictionary(code) {
 }
 
 /**
- * Pakai akun dan Text BPH yang telah dirakit langsung ke modal catat transaksi
+ * Toggle favorit langsung dari kartu hasil pencarian
+ */
+function toggleSearchCardFavorite(code, name, groupCode, activityCode, btnEl) {
+  if (typeof toggleFavoriteAccount !== 'function') return;
+  const nowFav = toggleFavoriteAccount(code, { name, groupCode, activityCode });
+  if (btnEl) {
+    btnEl.className = nowFav
+      ? 'px-2.5 py-1.5 rounded-xl glass-panel hover:text-amber-500 font-semibold flex items-center gap-1 transition-all text-xs text-amber-500 border-amber-500/30 bg-amber-500/10'
+      : 'px-2.5 py-1.5 rounded-xl glass-panel hover:text-amber-500 font-semibold flex items-center gap-1 transition-all text-xs';
+    btnEl.innerHTML = `<i data-lucide="star" class="w-3.5 h-3.5 ${nowFav ? 'fill-amber-400 text-amber-400' : ''}"></i><span>Favorit</span>`;
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+  }
+}
+
+/**
+ * Simpan referensi akun & Teks BPH terakit ke Notes pribadi (Knowledge Workspace)
  */
 function selectAccountForTransaction(code, cardId) {
   const previewInp = document.getElementById(`preview_${cardId}`);
   const bphText = previewInp ? previewInp.value.trim() : '';
+  const resolved = (typeof findCoaAccountByCode === 'function') ? findCoaAccountByCode(code) : null;
+
+  if (typeof recordRecentAccount === 'function') {
+    recordRecentAccount({
+      code,
+      name: resolved?.name || code,
+      groupCode: resolved?.groupCode || code.slice(0, 3)
+    });
+  }
 
   closeSearchModal();
-  if (typeof openTransactionModal === 'function') {
-    openTransactionModal();
+  if (typeof openNoteModal === 'function') {
+    openNoteModal(null, {
+      title: `Referensi ${code}${resolved?.name ? ' — ' + resolved.name : ''}`,
+      content: bphText ? `Format Teks BPH:\n${bphText}\n\nCatatan pekerjaan:` : '',
+      tag: 'BPH & COA',
+      coaCode: code
+    });
   }
-
-  // Set nomor akun COA di form transaksi
-  const select = document.getElementById('fAkunCoa');
-  if (select) {
-    select.value = code;
-    if (!select.value) {
-      const opt = document.createElement('option');
-      opt.value = code;
-      opt.textContent = code;
-      opt.selected = true;
-      select.appendChild(opt);
-    }
-  }
-
-  // Otomatis isi Keterangan transaksi dengan Text BPH standar terakit
-  const ketInput = document.getElementById('fKeterangan');
-  if (ketInput && bphText) {
-    ketInput.value = bphText;
-  }
-
-  const nominalInput = document.getElementById('fNominal');
-  if (nominalInput) nominalInput.focus();
-
-  showToast(`Akun ${code} & Text BPH siap dicatat!`, 'success');
 }
 
 // Fallback clipboard copy utility
@@ -832,3 +841,4 @@ window.setCustomGlobalSpc = setCustomGlobalSpc;
 window.getSavedSubProfitCenter = getSavedSubProfitCenter;
 window.updateCardBphPreview = updateCardBphPreview;
 window.copyBphText = copyBphText;
+window.toggleSearchCardFavorite = toggleSearchCardFavorite;
