@@ -52,6 +52,13 @@ function showToast(msg, type = 'info') {
   }, 3000);
 }
 
+function updateThemeColorMeta(theme) {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute('content', theme === 'light' ? '#f3f6fb' : '#060b1d');
+  }
+}
+
 /**
  * Set theme explicitly to 'dark' or 'light'
  */
@@ -60,10 +67,12 @@ function setAppTheme(theme) {
     document.documentElement.classList.remove('dark');
     document.documentElement.classList.add('light');
     StorageManager.setTheme('light');
+    updateThemeColorMeta('light');
   } else {
     document.documentElement.classList.add('dark');
     document.documentElement.classList.remove('light');
     StorageManager.setTheme('dark');
+    updateThemeColorMeta('dark');
   }
   updateThemeUi();
 }
@@ -101,9 +110,11 @@ function initTheme() {
   if (isLight) {
     document.documentElement.classList.remove('dark');
     document.documentElement.classList.add('light');
+    updateThemeColorMeta('light');
   } else {
     document.documentElement.classList.add('dark');
     document.documentElement.classList.remove('light');
+    updateThemeColorMeta('dark');
   }
   updateThemeUi();
 }

@@ -1,0 +1,100 @@
+/**
+ * sw.js — ExpenseFlow PWA Service Worker
+ * Memungkinkan instalasi aplikasi (Desktop & Mobile) serta akses cepat offline untuk App Shell.
+ */
+
+const CACHE_NAME = 'expenseflow-pwa-v1.0';
+const APP_SHELL_ASSETS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './css/style.css',
+  './js/data/coa-data.js',
+  './js/modules/storage.js',
+  './js/modules/utils.js',
+  './js/modules/modals.js',
+  './js/modules/api.js',
+  './js/modules/coa.js',
+  './js/modules/reference.js',
+  './js/modules/notes.js',
+  './js/modules/dashboard.js',
+  './js/modules/search.js',
+  './js/modules/pwa.js',
+  './js/app.js',
+  './assets/icons/pwa-icon-192.png',
+  './assets/icons/pwa-icon-512.png',
+  './assets/icons/apple-touch-icon.png',
+  './assets/icons/app-logo.png',
+  './assets/icons/favicon-64.png',
+  './assets/icons/favicon-32.png'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(APP_SHELL_ASSETS))
+      .then(() => self.skipWaiting())
+      .catch((err) => console.warn('SW install precache warning:', err))
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+      ))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+
+  // Biarkan request Google Sheets / Apps Script langsung ke jaringan (selalu realtime)
+  if (
+    url.hostname.includes('docs.google.com') ||
+    url.hostname.includes('script.google.com') ||
+    url.hostname.includes('googleusercontent.com')
+  ) {
+    return;
+  }
+
+  // Hanya cache asset same-origin (HTML, CSS, JS, icons)
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // Asset gambar/ikon: Cache-first dengan fallback network
+  if (url.pathname.includes('/assets/icons/')) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        });
+      })
+    );
+    return;
+  }
+
+  // App Shell (HTML, CSS, JS): Network-first agar update selalu fresh, fallback cache saat offline
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
+  );
+});

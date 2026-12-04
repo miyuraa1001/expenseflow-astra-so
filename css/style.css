@@ -1,19 +1,19 @@
 /**
  * ExpenseFlow — Internal Knowledge Workspace (Astra Daihatsu Lampung)
- * Modern Enterprise SaaS Design Tokens, Glassmorphism, 3D Hero Motion & Skeletons
+ * Modern Enterprise SaaS Design System — Dark & Light Mode, 3D Hero & Micro-interactions
  */
 
 /* ==========================================================================
-   Color Scheme & Root Tokens (Modern Web Guidance)
+   Color Scheme & Root Design Tokens
    ========================================================================== */
 :root {
   color-scheme: light dark;
-  --ef-radius-card: 20px;
+  --ef-radius-card: 18px;
   --ef-radius-hero: 24px;
   --ef-accent-light: #2563eb;
   --ef-accent-dark: #3b82f6;
-  --ef-scrollbar-thumb-light: rgba(100, 116, 139, 0.35);
-  --ef-scrollbar-thumb-dark: rgba(148, 163, 184, 0.28);
+  --ef-scrollbar-thumb-light: rgba(100, 116, 139, 0.32);
+  --ef-scrollbar-thumb-dark: rgba(148, 163, 184, 0.24);
 }
 
 html.dark {
@@ -27,7 +27,7 @@ html.light {
 }
 
 /* ==========================================================================
-   CSS Reset & Base Defaults
+   Reset & Typography Base
    ========================================================================== */
 * {
   -webkit-tap-highlight-color: transparent;
@@ -42,7 +42,7 @@ body {
 }
 
 /* ==========================================================================
-   Ambient Dynamic Gradient Canvas Backdrop
+   Ambient Backdrop Canvas
    ========================================================================== */
 .bg-canvas {
   position: fixed;
@@ -54,43 +54,44 @@ body {
 
 .dark .bg-canvas {
   background:
-    radial-gradient(ellipse 65% 45% at 12% 10%, rgba(37, 99, 235, 0.16) 0%, transparent 60%),
-    radial-gradient(ellipse 55% 45% at 88% 12%, rgba(79, 70, 229, 0.14) 0%, transparent 60%),
-    radial-gradient(ellipse 50% 45% at 50% 95%, rgba(15, 23, 42, 0.55) 0%, transparent 65%),
-    #060913;
+    radial-gradient(ellipse 70% 42% at 22% 0%, rgba(37, 99, 235, 0.16) 0%, transparent 62%),
+    radial-gradient(ellipse 55% 40% at 85% 6%, rgba(79, 70, 229, 0.14) 0%, transparent 58%),
+    radial-gradient(ellipse 60% 45% at 50% 100%, rgba(15, 23, 42, 0.65) 0%, transparent 70%),
+    #050814;
 }
 
 .light .bg-canvas {
   background:
-    radial-gradient(ellipse 65% 45% at 10% 8%, rgba(219, 234, 254, 0.7) 0%, transparent 55%),
-    radial-gradient(ellipse 55% 45% at 90% 15%, rgba(224, 231, 255, 0.6) 0%, transparent 55%),
-    radial-gradient(ellipse 60% 45% at 50% 90%, rgba(241, 245, 249, 0.95) 0%, transparent 60%),
-    #f6f8fc;
+    radial-gradient(ellipse 70% 42% at 15% 0%, rgba(219, 234, 254, 0.85) 0%, transparent 58%),
+    radial-gradient(ellipse 55% 40% at 88% 8%, rgba(224, 231, 255, 0.72) 0%, transparent 55%),
+    #f3f6fb;
 }
 
 /* ==========================================================================
-   Enterprise Glassmorphism Surface Tokens
+   Enterprise Glassmorphism & Crisp Elevation Surfaces
    ========================================================================== */
 .glass-panel {
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  transition: background-color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  backdrop-filter: blur(20px) saturate(175%);
+  -webkit-backdrop-filter: blur(20px) saturate(175%);
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .dark .glass-panel {
-  background: rgba(13, 19, 36, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(12, 18, 34, 0.76);
+  border: 1px solid rgba(148, 163, 184, 0.13);
   box-shadow:
-    0 10px 30px -10px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
+    0 1px 2px rgba(0, 0, 0, 0.45),
+    0 12px 28px -14px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
 }
 
 .light .glass-panel {
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid rgba(203, 213, 225, 0.72);
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(15, 23, 42, 0.08);
   box-shadow:
-    0 6px 20px -6px rgba(15, 23, 42, 0.06),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 8px 24px -12px rgba(15, 23, 42, 0.09),
+    inset 0 1px 0 0 rgba(255, 255, 255, 1);
 }
 
 .glass-header {
@@ -99,18 +100,18 @@ body {
 }
 
 .dark .glass-header {
-  background: rgba(8, 12, 24, 0.74);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(6, 10, 22, 0.78);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.11);
 }
 
 .light .glass-header {
-  background: rgba(255, 255, 255, 0.82);
-  border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+  background: rgba(255, 255, 255, 0.86);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.07);
 }
 
-/* Interactive SaaS Card Micro-interaction */
+/* Tactile Interactive Card */
 .saas-card {
-  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .saas-card:hover {
@@ -118,142 +119,142 @@ body {
 }
 
 .dark .saas-card:hover {
-  border-color: rgba(59, 130, 246, 0.35);
-  box-shadow: 0 14px 32px -12px rgba(2, 6, 23, 0.75), 0 0 0 1px rgba(59, 130, 246, 0.14);
+  background: rgba(16, 24, 46, 0.88);
+  border-color: rgba(59, 130, 246, 0.38);
+  box-shadow:
+    0 16px 34px -14px rgba(2, 6, 23, 0.85),
+    0 0 0 1px rgba(59, 130, 246, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
 }
 
 .light .saas-card:hover {
+  background: #ffffff;
   border-color: rgba(37, 99, 235, 0.32);
-  box-shadow: 0 12px 28px -10px rgba(37, 99, 235, 0.12), 0 0 0 1px rgba(37, 99, 235, 0.08);
+  box-shadow:
+    0 14px 30px -12px rgba(37, 99, 235, 0.14),
+    0 0 0 1px rgba(37, 99, 235, 0.08);
 }
 
 /* ==========================================================================
    Glass Inputs & Controls
    ========================================================================== */
 .glass-input {
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
 }
 
 .dark .glass-input {
   background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(148, 163, 184, 0.18);
   color: #f8fafc;
 }
 
 .dark .glass-input:focus {
   background: rgba(15, 23, 42, 0.98);
-  border-color: rgba(59, 130, 246, 0.75);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+  border-color: rgba(59, 130, 246, 0.8);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.24);
 }
 
 .light .glass-input {
   background: #ffffff;
-  border: 1px solid rgba(203, 213, 225, 0.9);
+  border: 1px solid rgba(15, 23, 42, 0.14);
   color: #0f172a;
 }
 
 .light .glass-input:focus {
   background: #ffffff;
-  border-color: rgba(37, 99, 235, 0.75);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+  border-color: rgba(37, 99, 235, 0.8);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
 }
 
 /* ==========================================================================
-   SaaS Hero Section — Midnight Blue, Electric Blue & Indigo Mesh + Grid
+   Flagship SaaS Hero — Midnight Blue, Electric Blue & Indigo Volumetric Mesh
    ========================================================================== */
 .hero-workspace {
   position: relative;
   overflow: hidden;
   border-radius: var(--ef-radius-hero);
   background:
-    radial-gradient(circle at 85% 18%, rgba(59, 130, 246, 0.38) 0%, transparent 48%),
-    radial-gradient(circle at 18% 92%, rgba(99, 102, 241, 0.34) 0%, transparent 50%),
-    radial-gradient(circle at 58% 55%, rgba(37, 99, 235, 0.22) 0%, transparent 55%),
-    linear-gradient(135deg, #070d1f 0%, #0d1938 48%, #131c46 100%);
-  border: 1px solid rgba(147, 197, 253, 0.18);
+    radial-gradient(ellipse 65% 85% at 88% 12%, rgba(59, 130, 246, 0.42) 0%, rgba(37, 99, 235, 0.12) 45%, transparent 72%),
+    radial-gradient(ellipse 55% 75% at 74% 92%, rgba(99, 102, 241, 0.38) 0%, transparent 65%),
+    radial-gradient(ellipse 48% 60% at 8% 100%, rgba(30, 64, 175, 0.34) 0%, transparent 65%),
+    linear-gradient(128deg, #060b1d 0%, #0b1636 46%, #121c4a 100%);
+  border: 1px solid rgba(147, 197, 253, 0.22);
   box-shadow:
-    0 20px 50px -18px rgba(15, 23, 42, 0.65),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+    0 24px 54px -20px rgba(7, 14, 38, 0.72),
+    0 0 0 1px rgba(59, 130, 246, 0.1),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
 }
 
 .light .hero-workspace {
   box-shadow:
-    0 20px 44px -16px rgba(30, 58, 138, 0.35),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.2);
+    0 22px 48px -18px rgba(30, 58, 138, 0.36),
+    0 4px 14px -4px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.22);
 }
 
+/* Crisp Architectural Grid Overlay */
 .hero-grid-pattern {
   background-image:
-    linear-gradient(to right, rgba(148, 163, 184, 0.09) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.09) 1px, transparent 1px);
-  background-size: 28px 28px;
-  mask-image: radial-gradient(ellipse 85% 85% at 65% 45%, #000 35%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse 85% 85% at 65% 45%, #000 35%, transparent 100%);
+    linear-gradient(to right, rgba(148, 163, 184, 0.1) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.1) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse 85% 90% at 72% 45%, #000 28%, transparent 96%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 90% at 72% 45%, #000 28%, transparent 96%);
 }
 
-/* 3D Digital COA Book & BPH Document Scene */
-.hero-3d-stage {
-  perspective: 1100px;
+/* Luminous Headline Accent */
+.hero-title-gradient {
+  background: linear-gradient(105deg, #ffffff 10%, #bae6fd 58%, #a5b4fc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
-.hero-book-3d {
-  transform: rotateY(-14deg) rotateX(8deg);
-  transform-style: preserve-3d;
-  box-shadow:
-    -14px 20px 36px -8px rgba(2, 6, 23, 0.72),
-    0 0 28px -4px rgba(59, 130, 246, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.26);
+/* Volumetric Ambient Orb */
+.hero-orb-primary {
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.34) 0%, rgba(59, 130, 246, 0.18) 42%, transparent 72%);
+  filter: blur(28px);
 }
 
-.hero-bph-card-3d {
-  transform: translateZ(36px) rotateY(-6deg) rotateX(4deg);
-  box-shadow:
-    0 16px 32px -8px rgba(2, 6, 23, 0.65),
-    0 0 24px -6px rgba(99, 102, 241, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+.hero-orb-secondary {
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.36) 0%, rgba(79, 70, 229, 0.12) 48%, transparent 74%);
+  filter: blur(26px);
 }
 
-.hero-glow-orb {
-  background: radial-gradient(circle, rgba(59, 130, 246, 0.42) 0%, rgba(79, 70, 229, 0.16) 45%, transparent 72%);
-  filter: blur(22px);
-}
-
-/* Compositor-only Floating Animations (Opt-in for Reduced Motion Compliance) */
-@keyframes efFloatSlow {
+/* Multi-plane 3D Illustration Floating Motion (Compositor-only) */
+@keyframes efHeroFloatMain {
   0%, 100% {
-    transform: rotateY(-14deg) rotateX(8deg) translateY(0px);
+    transform: translate3d(0, 0px, 0);
   }
   50% {
-    transform: rotateY(-11deg) rotateX(6deg) translateY(-7px);
+    transform: translate3d(0, -7px, 0);
   }
 }
 
-@keyframes efFloatCard {
+@keyframes efHeroFloatChipA {
   0%, 100% {
-    transform: translateZ(36px) rotateY(-6deg) rotateX(4deg) translateY(0px);
+    transform: translate3d(0, 0px, 0);
   }
   50% {
-    transform: translateZ(36px) rotateY(-4deg) rotateX(2deg) translateY(-5px);
+    transform: translate3d(0, -5px, 0);
   }
 }
 
-@keyframes efPulseSoft {
+@keyframes efHeroFloatChipB {
   0%, 100% {
-    opacity: 0.65;
-    transform: scale(1);
+    transform: translate3d(0, 0px, 0);
   }
   50% {
-    opacity: 0.95;
-    transform: scale(1.06);
+    transform: translate3d(0, 5px, 0);
   }
 }
 
 @keyframes efFadeSlideIn {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -262,21 +263,20 @@ body {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .animate-ef-book {
-    animation: efFloatSlow 6.5s ease-in-out infinite;
+  .animate-hero-main {
+    animation: efHeroFloatMain 6.4s ease-in-out infinite;
   }
-  .animate-ef-bph {
-    animation: efFloatCard 5.2s ease-in-out infinite 0.5s;
+  .animate-hero-chip-a {
+    animation: efHeroFloatChipA 5.2s ease-in-out infinite 0.4s;
   }
-  .animate-ef-orb {
-    animation: efPulseSoft 7s ease-in-out infinite;
+  .animate-hero-chip-b {
+    animation: efHeroFloatChipB 5.8s ease-in-out infinite 0.9s;
   }
   .view-enter {
-    animation: efFadeSlideIn 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: efFadeSlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 
-/* Respect reduced motion for View Transitions */
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
@@ -291,11 +291,11 @@ body {
 .skeleton-bar {
   position: relative;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .dark .skeleton-bar {
-  background: rgba(148, 163, 184, 0.14);
+  background: rgba(148, 163, 184, 0.16);
 }
 
 .light .skeleton-bar {
@@ -316,8 +316,8 @@ body {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent);
-    animation: efShimmer 1.5s infinite;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    animation: efShimmer 1.45s infinite;
   }
 }
 

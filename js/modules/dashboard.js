@@ -190,9 +190,9 @@ function setMyWorkspaceTab(tabKey) {
     const btn = document.getElementById(`wsTab-${t}`);
     if (!btn) return;
     if (t === tabKey) {
-      btn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-blue-600 text-white shadow-sm flex items-center gap-1.5 whitespace-nowrap transition-all';
+      btn.className = 'px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-blue-600 text-white shadow-sm flex items-center justify-center gap-1 whitespace-nowrap transition-all';
     } else {
-      btn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 whitespace-nowrap transition-all';
+      btn.className = 'px-2 py-1.5 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1 whitespace-nowrap transition-all';
     }
   });
 
@@ -223,13 +223,13 @@ function renderMyWorkspace() {
   if (activeTab === 'favorites') {
     if (favorites.length === 0) {
       container.innerHTML = `
-        <div class="px-3.5 py-3 rounded-xl bg-black/[0.025] dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-          <div class="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-            <i data-lucide="star" class="w-4 h-4 text-amber-500 flex-shrink-0"></i>
-            <span>Belum ada akun favorit. Tandai bintang pada detail akun untuk akses cepat.</span>
+        <div class="px-3.5 py-3 rounded-xl bg-black/[0.025] dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5 space-y-2 text-xs">
+          <div class="flex items-start gap-2 text-slate-500 dark:text-slate-400">
+            <i data-lucide="star" class="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5"></i>
+            <span class="leading-relaxed">Belum ada akun favorit. Tandai bintang pada detail akun untuk akses cepat.</span>
           </div>
-          <button onclick="openSearchModal()" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline self-start sm:self-auto whitespace-nowrap">
-            Cari Akun &rarr;
+          <button onclick="openSearchModal()" class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline pl-6">
+            <span>Cari Akun &rarr;</span>
           </button>
         </div>
       `;
@@ -238,8 +238,8 @@ function renderMyWorkspace() {
     }
 
     container.innerHTML = `
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-        ${favorites.slice(0, 6).map(item => {
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+        ${favorites.slice(0, 5).map(item => {
           const safeCode = escapeDashHtml(item.code).replace(/'/g, "\\'");
           return `
             <div onclick="openAccountReferenceModal('${safeCode}')" class="p-3 rounded-xl bg-black/[0.025] dark:bg-white/[0.04] hover:bg-blue-500/10 border border-slate-200/60 dark:border-white/10 hover:border-blue-500/35 cursor-pointer transition-all flex items-center justify-between gap-2 group">
@@ -271,13 +271,13 @@ function renderMyWorkspace() {
   if (activeTab === 'recent') {
     if (recent.length === 0) {
       container.innerHTML = `
-        <div class="px-3.5 py-3 rounded-xl bg-black/[0.025] dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-          <div class="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-            <i data-lucide="history" class="w-4 h-4 text-blue-500 flex-shrink-0"></i>
-            <span>Riwayat akun yang Anda buka dari Quick Reference, Book, atau Cari Akun akan muncul di sini.</span>
+        <div class="px-3.5 py-3 rounded-xl bg-black/[0.025] dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5 space-y-2 text-xs">
+          <div class="flex items-start gap-2 text-slate-500 dark:text-slate-400">
+            <i data-lucide="history" class="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5"></i>
+            <span class="leading-relaxed">Riwayat akun yang terakhir Anda buka akan otomatis tercatat di sini.</span>
           </div>
-          <button onclick="switchView('coa')" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline self-start sm:self-auto whitespace-nowrap">
-            Buka Kamus &rarr;
+          <button onclick="switchView('coa')" class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline pl-6">
+            <span>Buka Kamus &rarr;</span>
           </button>
         </div>
       `;
@@ -286,8 +286,8 @@ function renderMyWorkspace() {
     }
 
     container.innerHTML = `
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-        ${recent.slice(0, 6).map(item => {
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+        ${recent.slice(0, 5).map(item => {
           const safeCode = escapeDashHtml(item.code).replace(/'/g, "\\'");
           return `
             <button type="button" onclick="openAccountReferenceModal('${safeCode}')" class="p-3 rounded-xl bg-black/[0.025] dark:bg-white/[0.04] hover:bg-blue-500/10 border border-slate-200/60 dark:border-white/10 hover:border-blue-500/35 text-left transition-all flex items-center justify-between gap-2 group">
@@ -319,13 +319,13 @@ function renderMyWorkspace() {
 
   if (topNotes.length === 0) {
     container.innerHTML = `
-      <div class="px-3.5 py-3 rounded-xl bg-black/[0.025] dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-        <div class="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-          <i data-lucide="notebook-pen" class="w-4 h-4 text-indigo-500 flex-shrink-0"></i>
-          <span>Belum ada catatan pekerjaan atau pengingat yang tersimpan.</span>
+      <div class="px-3.5 py-3 rounded-xl bg-black/[0.025] dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5 space-y-2 text-xs">
+        <div class="flex items-start gap-2 text-slate-500 dark:text-slate-400">
+          <i data-lucide="notebook-pen" class="w-4 h-4 text-indigo-500 flex-shrink-0 mt-0.5"></i>
+          <span class="leading-relaxed">Belum ada catatan pekerjaan atau pengingat yang tersimpan.</span>
         </div>
-        <button onclick="openNoteModal()" class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline self-start sm:self-auto whitespace-nowrap">
-          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+        <button onclick="openNoteModal()" class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline pl-6">
+          <i data-lucide="plus" class="w-3 h-3"></i>
           <span>Buat Catatan</span>
         </button>
       </div>
@@ -336,7 +336,7 @@ function renderMyWorkspace() {
 
   container.innerHTML = `
     <div class="space-y-2">
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
         ${topNotes.map(note => `
           <div onclick="openNoteModal('${note.id}')" class="p-3 rounded-xl bg-black/[0.025] dark:bg-white/[0.04] hover:bg-blue-500/10 border border-slate-200/60 dark:border-white/10 hover:border-blue-500/35 cursor-pointer transition-all flex items-start justify-between gap-2.5">
             <div class="min-w-0">
@@ -352,13 +352,9 @@ function renderMyWorkspace() {
           </div>
         `).join('')}
       </div>
-      <div class="flex items-center justify-between pt-1">
-        <button onclick="openNoteModal()" class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline">
-          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-          <span>Tambah Catatan</span>
-        </button>
-        <button onclick="switchView('notes')" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400">
-          Lihat Semua Catatan &rarr;
+      <div class="flex items-center justify-end pt-0.5">
+        <button onclick="switchView('notes')" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+          Semua Catatan &rarr;
         </button>
       </div>
     </div>

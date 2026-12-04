@@ -125,9 +125,10 @@ window.addEventListener('DOMContentLoaded', () => {
     updateCoaFromData(cachedCoa);
   }
 
-  // 3. Initialize Theme, Icons & Views
+  // 3. Initialize Theme, PWA, Icons & Views
   initTheme();
   syncSettingSpcDropdown();
+  if (typeof initPwa === 'function') initPwa();
   if (typeof renderNotesView === 'function') renderNotesView();
   if (typeof renderDashboard === 'function') renderDashboard();
   if (typeof renderCoaView === 'function') renderCoaView();
@@ -169,6 +170,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (typeof closeSearchModal === 'function') closeSearchModal();
       if (typeof closeAccountReferenceModal === 'function') closeAccountReferenceModal();
       if (typeof closeNoteModal === 'function') closeNoteModal();
+      if (typeof closePwaInstallModal === 'function') closePwaInstallModal();
       if (typeof closeScriptModal === 'function') closeScriptModal();
       return;
     }
