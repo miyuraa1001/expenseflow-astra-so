@@ -9,12 +9,18 @@ kode.gs
 *.key
 
 # Data Perusahaan Mentah / Ekspor Lokal
-*.csv
+local_data/
+data-audit/
 *.xlsx
 *.xls
+*.csv
+
 data-perusahaan/
 
 # Scratch / Temp & OS Files
 scratch/
 .DS_Store
 Thumbs.db
+
+
+
