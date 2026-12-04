@@ -1,11 +1,10 @@
 /**
  * js/modules/dashboard.js
- * ExpenseFlow Astra Daihatsu Lampung — Knowledge Workspace Dashboard Controller
- * Mengelola:
- * 1. Knowledge Overview Bento Grid (data aktual Master COA & Catatan Pribadi + Skeleton Loading)
- * 2. Account Directory Counts & Navigasi BAB (700, 710, 720)
- * 3. My Workspace Unified Tabs (Favorit, Terakhir Dibuka, Catatan Pekerjaan)
- * Tanpa data dummy, tanpa grafik transaksi, 100% Knowledge Workspace.
+ * ExpenseFlow v4 — Knowledge Workspace Dashboard Controller
+ * Mengolah metrik aktual langsung dari 3-sheet live database:
+ * - Master GL Reference (456+ pola BPH & unique GL Accounts)
+ * - Referensi Kode Aktivitas (88+ kode YYY resmi)
+ * - Buku Catatan Pribadi (LocalStorage)
  */
 
 function escapeDashHtml(str) {
@@ -17,64 +16,57 @@ function escapeDashHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-/**
- * Hitung statistik aktual langsung dari Master COA yang termuat
- */
 function computeMasterCoaMetrics() {
-  const flatList = (typeof getActiveCoaFlatList === 'function') ? getActiveCoaFlatList() : [];
-  const isLoading = Boolean(window.appState.coaLoading) && flatList.length === 0;
+  const glList = (typeof getActiveCoaFlatList === 'function') ? getActiveCoaFlatList() : [];
+  const actList = Array.isArray(window.appState.activityCodes) ? window.appState.activityCodes : [];
+  const isLoading = Boolean(window.appState.coaLoading) && glList.length === 0;
 
-  if (flatList.length === 0) {
+  if (glList.length === 0) {
     return {
       isLoading,
       hasData: false,
-      totalAccounts: 0,
-      uniqueBabs: 0,
+      totalPatterns: 0,
+      uniqueGlCount: 0,
+      uniqueCategories: 0,
+      activityCodeCount: actList.length,
       count700: 0,
       count710: 0,
       count720: 0
     };
   }
 
-  const leafAccounts = (typeof getAllLeafAccounts === 'function') ? getAllLeafAccounts() : [];
-  const sourceList = leafAccounts.length > 0 ? leafAccounts : flatList;
-
-  const babSet = new Set();
+  const uniqueGlSet = new Set();
+  const uniqueCatSet = new Set();
   let count700 = 0;
   let count710 = 0;
   let count720 = 0;
 
-  sourceList.forEach(item => {
-    const babCode = String(item.groupCode || item.kodeBab || item.code || item.kodeCOA || '').trim();
-    if (!babCode) return;
+  glList.forEach(item => {
+    if (item.glAccount) uniqueGlSet.add(item.glAccount);
+    if (item.kategoriBab) uniqueCatSet.add(item.kategoriBab);
 
-    if (babCode.startsWith('70')) {
-      babSet.add('700');
-      count700++;
-    } else if (babCode.startsWith('71')) {
-      babSet.add('710');
-      count710++;
-    } else {
-      babSet.add('720');
-      count720++;
-    }
+    const bucket = typeof classifyBabBucket === 'function'
+      ? classifyBabBucket(item)
+      : (String(item.glAccount || '').startsWith('70') ? '700' : String(item.glAccount || '').startsWith('71') ? '710' : '720');
+
+    if (bucket === '700') count700++;
+    else if (bucket === '710') count710++;
+    else count720++;
   });
 
   return {
     isLoading: false,
     hasData: true,
-    totalAccounts: flatList.length,
-    leafCount: leafAccounts.length,
-    uniqueBabs: babSet.size,
+    totalPatterns: glList.length,
+    uniqueGlCount: uniqueGlSet.size,
+    uniqueCategories: uniqueCatSet.size,
+    activityCodeCount: actList.length,
     count700,
     count710,
     count720
   };
 }
 
-/**
- * Render seluruh komponen dinamis Dashboard Knowledge Workspace
- */
 function renderDashboard() {
   const metrics = computeMasterCoaMetrics();
   const notes = Array.isArray(window.appState.notes) ? window.appState.notes : [];
@@ -85,7 +77,7 @@ function renderDashboard() {
   const sidebarSub = document.getElementById('sidebarMasterSubtitle');
   if (heroStatus) {
     if (metrics.hasData) {
-      heroStatus.textContent = `${formatNumber(metrics.totalAccounts)} Baris COA`;
+      heroStatus.textContent = `${formatNumber(metrics.totalPatterns)} Pola · ${metrics.activityCodeCount} YYY`;
     } else if (metrics.isLoading) {
       heroStatus.textContent = 'Menyinkronkan...';
     } else {
@@ -94,11 +86,11 @@ function renderDashboard() {
   }
   if (sidebarSub) {
     sidebarSub.textContent = metrics.hasData
-      ? `${formatNumber(metrics.totalAccounts)} Baris · Sinkron`
+      ? `${formatNumber(metrics.totalPatterns)} Pola · ${metrics.activityCodeCount} YYY`
       : (metrics.isLoading ? 'Menyinkronkan Sheet...' : 'Menunggu Sinkronisasi');
   }
 
-  // 2. Knowledge Overview Bento Grid
+  // 2. Knowledge Overview Bento Grid (3 Kartu)
   const elCatCount = document.getElementById('overviewCategoryCount');
   const elCatMeta = document.getElementById('overviewCategoryMeta');
   const elCoaCount = document.getElementById('overviewCoaCount');
@@ -108,28 +100,32 @@ function renderDashboard() {
 
   if (elCatCount) {
     if (metrics.isLoading) {
-      elCatCount.innerHTML = '<span class="inline-block w-14 h-5 skeleton-bar align-middle"></span>';
+      elCatCount.innerHTML = '<span class="inline-block w-12 h-4 sm:h-5 skeleton-bar align-middle"></span>';
     } else if (metrics.hasData) {
-      elCatCount.textContent = `${metrics.uniqueBabs} BAB`;
+      elCatCount.textContent = `${metrics.uniqueCategories} BAB`;
     } else {
       elCatCount.textContent = '3 BAB';
     }
   }
   if (elCatMeta) {
-    elCatMeta.textContent = '700 · 710 · 720';
+    elCatMeta.textContent = metrics.activityCodeCount > 0
+      ? `${metrics.activityCodeCount} Kode YYY`
+      : '700 · 710 · 720';
   }
 
   if (elCoaCount) {
     if (metrics.isLoading) {
-      elCoaCount.innerHTML = '<span class="inline-block w-20 h-5 skeleton-bar align-middle"></span>';
+      elCoaCount.innerHTML = '<span class="inline-block w-14 sm:w-20 h-4 sm:h-5 skeleton-bar align-middle"></span>';
     } else if (metrics.hasData) {
-      elCoaCount.textContent = `${formatNumber(metrics.totalAccounts)} Akun`;
+      elCoaCount.textContent = `${formatNumber(metrics.totalPatterns)} Pola`;
     } else {
       elCoaCount.textContent = 'Belum Dimuat';
     }
   }
   if (elCoaMeta) {
-    elCoaMeta.textContent = metrics.hasData ? 'SO 2021 · Live Sheet' : 'Klik untuk sinkron';
+    elCoaMeta.textContent = metrics.hasData
+      ? `${metrics.uniqueGlCount} GL Account`
+      : 'Klik untuk sinkron';
   }
 
   if (elNotesCount) {
@@ -138,50 +134,36 @@ function renderDashboard() {
   if (elNotesMeta) {
     elNotesMeta.textContent = activeNotesCount > 0
       ? `${activeNotesCount} pengingat aktif`
-      : 'Pengingat & memo harian';
+      : 'Memo & pengingat';
   }
 
   // 3. Account Directory Live Counts
-  const el700 = document.getElementById('dirCount700');
-  const el710 = document.getElementById('dirCount710');
-  const el720 = document.getElementById('dirCount720');
-
   const renderDirCount = (el, count) => {
     if (!el) return;
     if (metrics.isLoading) {
       el.innerHTML = '<span class="inline-block w-16 h-3.5 skeleton-bar align-middle"></span>';
     } else if (metrics.hasData) {
-      el.textContent = `${formatNumber(count)} akun`;
+      el.textContent = `${formatNumber(count)} pola`;
     } else {
       el.textContent = 'Lihat direktori';
     }
   };
 
-  renderDirCount(el700, metrics.count700);
-  renderDirCount(el710, metrics.count710);
-  renderDirCount(el720, metrics.count720);
+  renderDirCount(document.getElementById('dirCount700'), metrics.count700);
+  renderDirCount(document.getElementById('dirCount710'), metrics.count710);
+  renderDirCount(document.getElementById('dirCount720'), metrics.count720);
 
-  // 4. My Workspace Compact Component
+  // 4. My Workspace
   renderMyWorkspace();
 }
 
-/**
- * Navigasi langsung ke halaman Book dengan filter BAB aktif
- */
 function openDirectoryBab(bab) {
-  if (typeof switchView === 'function') {
-    switchView('coa');
-  }
+  if (typeof switchView === 'function') switchView('coa');
   setTimeout(() => {
-    if (typeof setCoaBabFilter === 'function') {
-      setCoaBabFilter(bab);
-    }
+    if (typeof setCoaBabFilter === 'function') setCoaBabFilter(bab);
   }, 40);
 }
 
-/**
- * Ganti tab aktif pada komponen My Workspace ('favorites' | 'recent' | 'notes')
- */
 function setMyWorkspaceTab(tabKey) {
   window.appState.activeWorkspaceTab = tabKey;
 
@@ -199,9 +181,6 @@ function setMyWorkspaceTab(tabKey) {
   renderMyWorkspace();
 }
 
-/**
- * Render isi komponen My Workspace secara ringkas (tanpa kartu kosong besar)
- */
 function renderMyWorkspace() {
   const container = document.getElementById('myWorkspaceBody');
   if (!container) return;
@@ -211,7 +190,6 @@ function renderMyWorkspace() {
   const notes = Array.isArray(window.appState.notes) ? window.appState.notes : [];
   const activeTab = window.appState.activeWorkspaceTab || 'favorites';
 
-  // Sync badge counters
   const bFav = document.getElementById('wsBadge-favorites');
   const bRec = document.getElementById('wsBadge-recent');
   const bNot = document.getElementById('wsBadge-notes');
@@ -219,7 +197,6 @@ function renderMyWorkspace() {
   if (bRec) bRec.textContent = recent.length;
   if (bNot) bNot.textContent = notes.length;
 
-  // TAB 1: FAVORIT
   if (activeTab === 'favorites') {
     if (favorites.length === 0) {
       container.innerHTML = `
@@ -240,9 +217,10 @@ function renderMyWorkspace() {
     container.innerHTML = `
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
         ${favorites.slice(0, 5).map(item => {
+          const safeTarget = escapeDashHtml(item.idPola || item.code).replace(/'/g, "\\'");
           const safeCode = escapeDashHtml(item.code).replace(/'/g, "\\'");
           return `
-            <div onclick="openAccountReferenceModal('${safeCode}')" class="p-3 rounded-xl bg-black/[0.025] dark:bg-white/[0.04] hover:bg-blue-500/10 border border-slate-200/60 dark:border-white/10 hover:border-blue-500/35 cursor-pointer transition-all flex items-center justify-between gap-2 group">
+            <div onclick="openAccountReferenceModal('${safeTarget}')" class="p-3 rounded-xl bg-black/[0.025] dark:bg-white/[0.04] hover:bg-blue-500/10 border border-slate-200/60 dark:border-white/10 hover:border-blue-500/35 cursor-pointer transition-all flex items-center justify-between gap-2 group">
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
                   <span class="font-mono font-bold text-xs text-blue-600 dark:text-blue-400">${escapeDashHtml(item.code)}</span>
@@ -250,12 +228,7 @@ function renderMyWorkspace() {
                 </div>
                 <p class="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate mt-0.5">${escapeDashHtml(item.name)}</p>
               </div>
-              <button
-                type="button"
-                onclick="event.stopPropagation(); toggleFavoriteAccount('${safeCode}')"
-                title="Hapus dari Favorit"
-                class="p-1.5 rounded-lg text-amber-400 hover:bg-amber-500/10 flex-shrink-0"
-              >
+              <button type="button" onclick="event.stopPropagation(); toggleFavoriteAccount('${safeCode}')" title="Hapus dari Favorit" class="p-1.5 rounded-lg text-amber-400 hover:bg-amber-500/10 flex-shrink-0">
                 <i data-lucide="star" class="w-3.5 h-3.5 fill-amber-400"></i>
               </button>
             </div>
@@ -267,7 +240,6 @@ function renderMyWorkspace() {
     return;
   }
 
-  // TAB 2: TERAKHIR DIBUKA
   if (activeTab === 'recent') {
     if (recent.length === 0) {
       container.innerHTML = `
@@ -288,9 +260,9 @@ function renderMyWorkspace() {
     container.innerHTML = `
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
         ${recent.slice(0, 5).map(item => {
-          const safeCode = escapeDashHtml(item.code).replace(/'/g, "\\'");
+          const safeTarget = escapeDashHtml(item.idPola || item.code).replace(/'/g, "\\'");
           return `
-            <button type="button" onclick="openAccountReferenceModal('${safeCode}')" class="p-3 rounded-xl bg-black/[0.025] dark:bg-white/[0.04] hover:bg-blue-500/10 border border-slate-200/60 dark:border-white/10 hover:border-blue-500/35 text-left transition-all flex items-center justify-between gap-2 group">
+            <button type="button" onclick="openAccountReferenceModal('${safeTarget}')" class="p-3 rounded-xl bg-black/[0.025] dark:bg-white/[0.04] hover:bg-blue-500/10 border border-slate-200/60 dark:border-white/10 hover:border-blue-500/35 text-left transition-all flex items-center justify-between gap-2 group">
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
                   <span class="font-mono font-bold text-xs text-blue-600 dark:text-blue-400">${escapeDashHtml(item.code)}</span>
@@ -308,7 +280,6 @@ function renderMyWorkspace() {
     return;
   }
 
-  // TAB 3: CATATAN PEKERJAAN
   const topNotes = [...notes]
     .sort((a, b) => {
       if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
@@ -362,7 +333,6 @@ function renderMyWorkspace() {
   if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
 }
 
-// Expose globally
 window.renderDashboard = renderDashboard;
 window.openDirectoryBab = openDirectoryBab;
 window.setMyWorkspaceTab = setMyWorkspaceTab;

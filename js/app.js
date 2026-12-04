@@ -115,14 +115,16 @@ window.addEventListener('DOMContentLoaded', () => {
   if (cfgGasInput && savedGas) cfgGasInput.value = savedGas;
   if (cfgTokenInput && savedToken) cfgTokenInput.value = savedToken;
 
-  // 2. Load locally cached Master COA & Knowledge Workspace state
+  // 2. Load locally cached 3-Sheet Database & Knowledge Workspace state
   window.appState.favorites = StorageManager.loadFavorites();
   window.appState.recentAccounts = StorageManager.loadRecentAccounts();
   window.appState.notes = StorageManager.loadNotes();
+  window.appState.activityCodes = StorageManager.loadActivityCodes();
+  window.appState.contributionHistory = StorageManager.loadContributionHistory();
 
-  const cachedCoa = StorageManager.loadMasterCoa();
-  if (cachedCoa && typeof updateCoaFromData === 'function') {
-    updateCoaFromData(cachedCoa);
+  const cachedGL = StorageManager.loadMasterGL();
+  if (cachedGL && typeof updateCoaFromData === 'function') {
+    updateCoaFromData(cachedGL);
   }
 
   // 3. Initialize Theme, PWA, Icons & Views
@@ -170,6 +172,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (typeof closeSearchModal === 'function') closeSearchModal();
       if (typeof closeAccountReferenceModal === 'function') closeAccountReferenceModal();
       if (typeof closeNoteModal === 'function') closeNoteModal();
+      if (typeof closeContributeModal === 'function') closeContributeModal();
       if (typeof closePwaInstallModal === 'function') closePwaInstallModal();
       if (typeof closeScriptModal === 'function') closeScriptModal();
       return;

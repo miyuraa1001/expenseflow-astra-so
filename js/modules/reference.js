@@ -1,81 +1,77 @@
 /**
  * js/modules/reference.js
- * ExpenseFlow — COA & Text BPH Reference Detail Modal, Favorites & History Controller
- * Menghubungkan Quick Reference, Book, Search, My Workspace, dan Notes secara utuh.
+ * ExpenseFlow v4 — Modal Detail Referensi GL Account & Teks BPH, Favorit & Riwayat
+ * Terhubung 100% ke Master GL Reference (12 kolom) + Referensi Kode Aktivitas (Kode YYY).
  */
 
 const QUICK_REFERENCE_ITEMS = [
   {
     key: 'galon',
     label: 'Air Galon',
-    subtitle: '701.02 · CAF / SWD',
+    subtitle: '70102000000 · CAF',
     icon: 'droplets',
     accent: 'sky',
-    coa: '701.02.00.000',
+    coa: '70102000000',
     activityCode: 'CAF',
-    defaultDesc: 'Pembelian air mineral galon operasional staf kantor cabang',
-    contextTip: 'Air galon ruang kerja staf masuk ke 701.02.00.000 (CAF). Jika khusus tamu/customer lounge showroom, gunakan 711.12.00.000 (SWD).',
-    alternateCode: '711.12.00.000',
-    alternateLabel: 'Lihat 711.12 (SWD Tamu)'
+    defaultDesc: 'AIR MINERAL GALON KARYAWAN CABANG',
+    contextTip: 'Air galon ruang kerja staf masuk ke 70102000000 (CAF). Jika khusus tamu/customer lounge showroom, gunakan 71112000000 (SWD).',
+    alternateCode: '71112000000',
+    alternateLabel: 'Lihat 71112000000 (SWD)'
   },
   {
     key: 'listrik',
     label: 'Token PLN',
-    subtitle: '720.01 · PLN',
+    subtitle: '72001000000 · PLN',
     icon: 'zap',
     accent: 'amber',
-    coa: '720.01.00.000',
+    coa: '72001000000',
     activityCode: 'PLN',
-    defaultDesc: 'Pembayaran token & rekening listrik PLN showroom cabang'
+    defaultDesc: 'BIAYA LISTRIK PLN SHOWROOM CABANG'
   },
   {
     key: 'ac',
     label: 'Cuci AC',
-    subtitle: '712.00.01 · RPR',
+    subtitle: '71200000000 · RPR',
     icon: 'wind',
     accent: 'cyan',
-    coa: '712.00.01.000',
+    coa: '71200000000',
     activityCode: 'RPR',
-    defaultDesc: 'Jasa servis berkala & cuci AC showroom ruang pamer',
-    contextTip: 'Jasa cuci & perbaikan AC (712.00.01.000) merupakan Obyek PPh Pasal 23. Pembelian sparepart fisik tanpa jasa masuk ke 712.00.00.000 (MNB).',
-    alternateCode: '712.00.00.000',
-    alternateLabel: 'Lihat 712.00 (Sparepart)'
+    defaultDesc: 'JASA SERVIS & CUCI AC SHOWROOM',
+    contextTip: 'Jasa cuci/perbaikan AC termasuk Obyek PPh Pasal 23. Gunakan RPR untuk perbaikan/servis atau MNB untuk pemeliharaan gedung rutin.'
   },
   {
     key: 'bbm',
     label: 'BBM Sales',
-    subtitle: '713.00 · FUL / PDI',
+    subtitle: '71300000000 · FUL',
     icon: 'fuel',
     accent: 'indigo',
-    coa: '713.00.00.000',
+    coa: '71300000000',
     activityCode: 'FUL',
-    defaultDesc: 'Pembelian BBM operasional kendaraan dinas sales cabang',
-    contextTip: 'BBM operasional armada dinas menggunakan 713.00.00.000 (FUL). Untuk BBM unit Test Drive / PDI gunakan 734.00.00.000 (PDI).',
-    alternateCode: '734.00.00.000',
-    alternateLabel: 'Lihat 734.00 (Test Drive)'
+    defaultDesc: 'BBM KENDARAAN OPERASIONAL SALES',
+    contextTip: 'BBM kendaraan operasional dinas masuk 71300000000 (FUL). Untuk solar genset gunakan kode GNS; untuk PDI unit baru gunakan PDI.',
+    alternateCode: '73400000000',
+    alternateLabel: 'Lihat 73400000000 (PDI)'
   },
   {
     key: 'lembur',
     label: 'Lembur',
-    subtitle: '701.02 · CAF / OVT',
+    subtitle: '70102000000 · CAF',
     icon: 'clock',
     accent: 'emerald',
-    coa: '701.02.00.000',
+    coa: '70102000000',
     activityCode: 'CAF',
-    defaultDesc: 'Konsumsi makan lembur & piket penutupan buku cabang',
-    contextTip: 'Konsumsi/nasi kotak lembur masuk 701.02.00.000 (CAF). Untuk kompensasi upah lembur tunai (Obyek PPh 21) gunakan 700.04.00.000 (OVT).',
-    alternateCode: '700.04.00.000',
-    alternateLabel: 'Lihat 700.04 (Upah OVT)'
+    defaultDesc: 'MAKAN LEMBUR KARYAWAN CABANG',
+    contextTip: 'Konsumsi makan lembur masuk 70102000000 (CAF). Untuk kompensasi upah lembur tunai gunakan kode LEM.'
   },
   {
     key: 'atk',
     label: 'ATK & SPK',
-    subtitle: '722.06 · ATK',
+    subtitle: '72206000000 · ATK',
     icon: 'file-text',
     accent: 'blue',
-    coa: '722.06.00.000',
+    coa: '72206000000',
     activityCode: 'ATK',
-    defaultDesc: 'Pengadaan kertas A4, alat tulis kantor & form SPK administrasi'
+    defaultDesc: 'ALAT TULIS KANTOR & FORM SPK CABANG'
   }
 ];
 
@@ -89,87 +85,76 @@ function escapeRefHtml(str) {
 }
 
 /**
- * Cari akun COA presisi dari Master COA live Google Spreadsheet
+ * Cari pola / akun dari live Master GL Reference berdasarkan ID_Pola (BPH-0001)
+ * atau GL_Account (70102000000, mendukung input titik lama 701.02.00.000)
  */
-function findCoaAccountByCode(code) {
-  const target = String(code || '').trim();
+function findCoaAccountByCode(codeOrId) {
+  const target = String(codeOrId || '').trim();
   if (!target) return null;
 
-  if (typeof getAllLeafAccounts === 'function') {
-    const all = getAllLeafAccounts();
-    const exact = all.find(a => a.code === target);
-    if (exact) return exact;
+  const list = (typeof getActiveCoaFlatList === 'function') ? getActiveCoaFlatList() : [];
+  const targetUpper = target.toUpperCase();
+  const digitsOnly = target.replace(/[^0-9]/g, '');
+
+  // 1. Cari exact ID_Pola (cth: BPH-0002)
+  let matched = list.find(r => String(r.idPola || '').toUpperCase() === targetUpper);
+
+  // 2. Cari exact GL_Account (11 digit) atau prefix digit jika dari format titik lama
+  if (!matched && digitsOnly.length >= 5) {
+    matched = list.find(r => r.glAccount === digitsOnly)
+      || list.find(r => r.glAccount.startsWith(digitsOnly) || digitsOnly.startsWith(r.glAccount));
   }
 
-  const flatList = (typeof getActiveCoaFlatList === 'function') ? getActiveCoaFlatList() : [];
-  const rawMatch = flatList.find(r =>
-    String(r.kodeSubSubBab || '').trim() === target ||
-    String(r.kodeSubBab || '').trim() === target ||
-    String(r.kodeCOA || '').trim() === target
-  );
-
-  if (rawMatch) {
-    const hasSubSub = rawMatch.kodeSubSubBab && rawMatch.kodeSubSubBab !== '-' && rawMatch.kodeSubSubBab.includes('.');
-    const name = hasSubSub ? rawMatch.namaSubSubBab : (rawMatch.namaSubBab && rawMatch.namaSubBab !== '-' ? rawMatch.namaSubBab : rawMatch.namaAkun);
-    const groupCode = rawMatch.kodeBab || target.slice(0, 3) || '720';
-    const groupName = rawMatch.kategoriBab || 'OPEX';
-    const subgroupName = (rawMatch.namaSubBab && rawMatch.namaSubBab !== '-') ? rawMatch.namaSubBab : groupName;
-    const subSubName = hasSubSub ? rawMatch.namaSubSubBab : '';
-
+  if (matched) {
+    const relatedPatterns = list.filter(r => r.glAccount === matched.glAccount).slice(0, 8);
     return {
-      code: target,
-      name: name || target,
-      groupCode,
-      groupName,
-      subgroupName,
-      subSubName,
-      hierarchyPath: subSubName && subSubName !== subgroupName
-        ? `${groupName} &rsaquo; ${subgroupName} &rsaquo; <span class="font-semibold text-slate-800 dark:text-slate-100">${subSubName}</span>`
-        : `${groupName} &rsaquo; <span class="font-semibold text-slate-800 dark:text-slate-100">${subgroupName}</span>`,
-      cc: rawMatch.catatanPosting || 'Opex',
-      tax: rawMatch.statusPajak || '-',
-      detail: rawMatch.detailPenjelasan || '',
-      example: rawMatch.contohRedaksi || '',
+      idPola: matched.idPola,
+      code: matched.glAccount,
+      name: matched.namaGLAccount || matched.aktivitasInti,
+      aktivitasInti: matched.aktivitasInti || matched.namaGLAccount,
+      groupCode: matched.glAccount.slice(0, 3) || '720',
+      kategoriBab: matched.kategoriBab || `BAB ${matched.glAccount.slice(0, 3)}`,
+      kodeYYY: matched.kodeYYY || '',
+      statusKode: matched.statusKode || (matched.kodeYYY ? 'LENGKAP' : 'PERLU_KODE_YYY'),
+      detail: matched.konteksPilihan || '',
+      templateBPH: matched.templateBPH || '',
+      example: matched.contohBPHRiil || '',
+      tax: matched.catatanAuditPajak || 'Bukan Obyek PPh',
+      skorPopularitas: matched.skorPopularitas || 0,
+      relatedPatterns,
       fromLiveMaster: true
     };
   }
 
-  // Fallback metadata jika master spreadsheet masih sinkronisasi di latar belakang
-  const intent = (window.intentKeywords || []).find(k => k.coa === target);
-  const groupCode = target.slice(0, 3) || '720';
-  const groupName = groupCode.startsWith('70')
-    ? 'EMPLOYEE COMPENSATION'
-    : groupCode.startsWith('71')
-      ? 'SELLING EXPENSES'
-      : 'GENERAL & ADMINISTRATION';
-
+  // Fallback jika sheet masih loading
+  const intent = (window.intentKeywords || []).find(k =>
+    k.coa === digitsOnly || (digitsOnly && k.coa.startsWith(digitsOnly))
+  );
+  const glCode = digitsOnly || target;
   return {
-    code: target,
-    name: intent ? intent.name.replace(`${target} - `, '') : `Akun COA ${target}`,
-    groupCode,
-    groupName,
-    subgroupName: intent ? intent.name.replace(`${target} - `, '') : groupName,
-    subSubName: '',
-    hierarchyPath: `${groupName} &rsaquo; <span class="font-semibold text-slate-800 dark:text-slate-100">${intent ? intent.name.replace(`${target} - `, '') : target}</span>`,
-    cc: 'Opex',
-    tax: '-',
+    idPola: '',
+    code: glCode,
+    name: intent ? intent.defaultDesc : `GL Account ${glCode}`,
+    aktivitasInti: intent ? intent.defaultDesc : glCode,
+    groupCode: glCode.slice(0, 3) || '720',
+    kategoriBab: `BAB ${glCode.slice(0, 3) || '720'}`,
+    kodeYYY: intent?.activityCode || '',
+    statusKode: intent?.activityCode ? 'LENGKAP' : 'PERLU_KODE_YYY',
     detail: '',
+    templateBPH: '',
     example: intent ? intent.defaultDesc : '',
+    tax: '-',
+    skorPopularitas: 0,
+    relatedPatterns: [],
     fromLiveMaster: false
   };
 }
 
-/**
- * Cek apakah kode akun tersimpan di Favorit
- */
 function isFavoriteAccount(code) {
   const target = String(code || '').trim();
-  return (window.appState.favorites || []).some(f => f.code === target);
+  return (window.appState.favorites || []).some(f => f.code === target || f.idPola === target);
 }
 
-/**
- * Toggle simpan / hapus akun dari daftar Favorit Workspace
- */
 function toggleFavoriteAccount(code, meta = {}) {
   const target = String(code || '').trim();
   if (!target) return false;
@@ -181,54 +166,46 @@ function toggleFavoriteAccount(code, meta = {}) {
   if (existsIdx !== -1) {
     current.splice(existsIdx, 1);
     isNowFavorite = false;
-    showToast(`Akun ${target} dihapus dari Favorit.`, 'info');
+    showToast(`GL ${target} dihapus dari Favorit.`, 'info');
   } else {
-    const resolved = findCoaAccountByCode(target);
-    const actCode = meta.activityCode || (typeof getDefaultActivityCode === 'function' ? getDefaultActivityCode(target, resolved?.name || meta.name || '') : 'OPX');
+    const resolved = findCoaAccountByCode(meta.idPola || target);
+    const actCode = meta.activityCode || resolved?.kodeYYY || (typeof getDefaultActivityCode === 'function' ? getDefaultActivityCode(target) : 'OPX');
     current.unshift({
-      code: target,
-      name: meta.name || resolved?.name || target,
+      code: resolved?.code || target,
+      idPola: meta.idPola || resolved?.idPola || '',
+      name: meta.name || resolved?.aktivitasInti || resolved?.name || target,
       groupCode: meta.groupCode || resolved?.groupCode || target.slice(0, 3),
       activityCode: actCode,
       savedAt: new Date().toISOString()
     });
     isNowFavorite = true;
-    showToast(`Akun ${target} disimpan ke Favorit Workspace.`, 'success');
+    showToast(`GL ${resolved?.code || target} disimpan ke Favorit Workspace.`, 'success');
   }
 
   window.appState.favorites = current;
   StorageManager.saveFavorites(current);
-
-  // Sync tombol bintang di modal referensi jika sedang terbuka
   syncReferenceFavButton(target);
-
-  // Perbarui tampilan My Workspace di Dashboard
   if (typeof renderMyWorkspace === 'function') renderMyWorkspace();
   if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
-
   return isNowFavorite;
 }
 
-/**
- * Catat riwayat akun terakhir dibuka (maks 10 akun terbaru)
- */
 function recordRecentAccount(accountObj) {
   if (!accountObj || !accountObj.code) return;
   const target = String(accountObj.code).trim();
   const current = (window.appState.recentAccounts || []).filter(r => r.code !== target);
 
-  const actCode = accountObj.activityCode || (typeof getDefaultActivityCode === 'function' ? getDefaultActivityCode(target, accountObj.name || '') : 'OPX');
   current.unshift({
     code: target,
+    idPola: accountObj.idPola || '',
     name: accountObj.name || target,
     groupCode: accountObj.groupCode || target.slice(0, 3),
-    activityCode: actCode,
+    activityCode: accountObj.activityCode || '',
     openedAt: new Date().toISOString()
   });
 
   window.appState.recentAccounts = current.slice(0, 10);
   StorageManager.saveRecentAccounts(window.appState.recentAccounts);
-
   if (typeof renderMyWorkspace === 'function') renderMyWorkspace();
 }
 
@@ -239,13 +216,10 @@ function syncReferenceFavButton(code) {
   btn.className = fav
     ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-500 border border-amber-500/30 transition-all active:scale-95'
     : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold glass-panel text-slate-600 dark:text-slate-300 hover:text-amber-500 transition-all active:scale-95';
-  btn.innerHTML = `<i data-lucide="star" class="w-3.5 h-3.5 ${fav ? 'fill-amber-400 text-amber-400' : ''}"></i><span>${fav ? 'Tersimpan' : 'Favorit'}</span>`;
+  btn.innerHTML = `<i data-lucide="star" class="w-3.5 h-3.5 ${fav ? 'fill-amber-400 text-amber-400' : ''}"></i><span class="hidden sm:inline">${fav ? 'Tersimpan' : 'Favorit'}</span>`;
   if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
 }
 
-/**
- * Buka quick reference berdasarkan key ('galon', 'listrik', 'ac', 'bbm', 'lembur', 'atk')
- */
 function openQuickReference(key) {
   const item = QUICK_REFERENCE_ITEMS.find(q => q.key === key);
   if (!item) return;
@@ -259,85 +233,93 @@ function openQuickReference(key) {
 }
 
 /**
- * Buka Modal Detail Referensi COA & Generator Text BPH 9-Karakter
+ * Buka Modal Detail Referensi GL Account & Generator Teks BPH 9-Karakter
  */
-function openAccountReferenceModal(code, opts = {}) {
+function openAccountReferenceModal(codeOrId, opts = {}) {
   const modal = document.getElementById('referenceDetailModal');
   const body = document.getElementById('referenceDetailBody');
   if (!modal || !body) return;
 
-  const acc = findCoaAccountByCode(code);
+  const acc = findCoaAccountByCode(codeOrId);
   if (!acc) {
-    showToast(`Akun ${code} belum ditemukan di Master COA.`, 'info');
+    showToast(`Data ${codeOrId} belum ditemukan di Master GL Reference.`, 'info');
     return;
   }
 
-  const intent = (window.intentKeywords || []).find(k => k.coa === acc.code);
-  const actCode = opts.activityCode || intent?.activityCode || (typeof getDefaultActivityCode === 'function' ? getDefaultActivityCode(acc.code, acc.name) : 'OPX');
   const spc = (typeof getSavedSubProfitCenter === 'function') ? getSavedSubProfitCenter() : 'V0001';
+  const actCode = opts.activityCode || acc.kodeYYY || (typeof getDefaultActivityCode === 'function' ? getDefaultActivityCode(acc.code, acc.name) : '');
+  const actMeaning = actCode && typeof getActivityCodeDescription === 'function' ? getActivityCodeDescription(actCode) : '';
+  const initialDesc = opts.defaultDesc || acc.aktivitasInti || acc.name;
+  const contextTip = opts.contextTip || '';
+  const initialBph = actCode ? `${spc}-${actCode} ${initialDesc}` : `${spc}- ${initialDesc}`;
 
-  let initialDesc = opts.defaultDesc || intent?.defaultDesc || '';
-  if (!initialDesc) {
-    if (acc.example && acc.example !== '-') {
-      initialDesc = acc.example.replace(/^[A-Z0-9]{5}-[A-Z0-9]{3}\s+/i, '').trim();
-    } else {
-      initialDesc = acc.name;
-    }
-  }
-
-  const contextTip = opts.contextTip || intent?.contextTip || '';
-  const initialBph = `${spc}-${actCode} ${initialDesc}`;
-
-  // Catat ke riwayat akun terakhir dibuka
   recordRecentAccount({
     code: acc.code,
-    name: acc.name,
+    idPola: acc.idPola,
+    name: acc.aktivitasInti || acc.name,
     groupCode: acc.groupCode,
     activityCode: actCode
   });
 
-  // Kategori BAB color & label
   const gCode = String(acc.groupCode || '720');
-  const babMeta = gCode.startsWith('70')
-    ? { label: '700 Employee Expense', cls: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/25' }
+  const babCls = gCode.startsWith('70')
+    ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
     : gCode.startsWith('71')
-      ? { label: '710 Selling Expense', cls: 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 border-indigo-500/25' }
-      : { label: '720 General & Admin', cls: 'bg-blue-500/12 text-blue-600 dark:text-blue-400 border-blue-500/25' };
+      ? 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 border-indigo-500/25'
+      : 'bg-blue-500/12 text-blue-600 dark:text-blue-400 border-blue-500/25';
 
-  const isTaxSubject = acc.tax && acc.tax.toLowerCase().includes('obyek pph') && !acc.tax.toLowerCase().includes('bukan obyek');
-  const taxBadgeClass = isTaxSubject
+  const isTaxSubject = acc.tax && acc.tax.toLowerCase().includes('obyek pph') && !acc.tax.toLowerCase().includes('bukan');
+  const taxBadgeCls = isTaxSubject
     ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 font-bold'
     : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 font-medium';
 
   const fav = isFavoriteAccount(acc.code);
-  const safeCodeJs = acc.code.replace(/'/g, "\\'");
-  const safeNameJs = (acc.name || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+  const safeCodeJs = escapeRefHtml(acc.code).replace(/'/g, "\\'");
+  const safeIdJs = escapeRefHtml(acc.idPola).replace(/'/g, "\\'");
+  const safeNameJs = escapeRefHtml(acc.aktivitasInti || acc.name).replace(/'/g, "\\'");
 
   const knownSpcs = ['V0001', 'V0002', 'V0003', 'V0004', 'V0005', 'SP22X', 'SSP01', 'DMS01'];
   const spcSelectVal = knownSpcs.includes(spc) ? spc : 'CUSTOM';
 
+  const relatedHtml = (acc.relatedPatterns && acc.relatedPatterns.length > 1) ? `
+    <div class="space-y-1.5">
+      <p class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Pola BPH Lain Pada GL ${escapeRefHtml(acc.code)}:</p>
+      <div class="flex flex-wrap gap-1.5">
+        ${acc.relatedPatterns.map(p => {
+          const isCurrent = p.idPola === acc.idPola;
+          return `
+            <button
+              type="button"
+              onclick="openAccountReferenceModal('${escapeRefHtml(p.idPola)}')"
+              class="px-2.5 py-1 rounded-lg text-[10px] font-mono transition-all border ${isCurrent ? 'bg-blue-600 text-white border-blue-600 font-bold' : 'glass-panel text-slate-600 dark:text-slate-300 border-slate-200/60 dark:border-white/10 hover:border-blue-500/50'}"
+            >
+              ${p.kodeYYY ? `[${escapeRefHtml(p.kodeYYY)}] ` : ''}${escapeRefHtml(p.aktivitasInti).slice(0, 28)}
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  ` : '';
+
   body.innerHTML = `
-    <!-- Header Identitas Akun -->
+    <!-- Header Identitas GL & Pola -->
     <div class="flex items-start justify-between gap-3 pb-3.5 border-b border-slate-200/60 dark:border-white/10">
       <div class="space-y-1.5 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
           <span class="px-3 py-1 rounded-xl font-mono font-bold text-sm sm:text-base bg-blue-600/12 text-blue-600 dark:text-blue-400 border border-blue-500/25">
             ${escapeRefHtml(acc.code)}
           </span>
-          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${babMeta.cls}">
-            ${babMeta.label}
+          ${acc.idPola ? `<span class="px-2 py-0.5 rounded-md font-mono text-[10px] font-bold bg-slate-500/10 text-slate-500 dark:text-slate-300 border border-slate-500/20">${escapeRefHtml(acc.idPola)}</span>` : ''}
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${babCls}">
+            ${escapeRefHtml(acc.kategoriBab)}
           </span>
-          ${acc.tax && acc.tax !== '-' ? `
-            <span class="px-2 py-0.5 rounded-lg text-[10px] font-mono border ${taxBadgeClass}">
-              ${escapeRefHtml(acc.tax)}
-            </span>
-          ` : ''}
+          ${acc.tax && acc.tax !== '-' ? `<span class="px-2 py-0.5 rounded-lg text-[10px] font-mono border ${taxBadgeCls}">${escapeRefHtml(acc.tax)}</span>` : ''}
         </div>
         <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-snug">
-          ${escapeRefHtml(acc.name)}
+          ${escapeRefHtml(acc.aktivitasInti || acc.name)}
         </h3>
         <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-          ${acc.hierarchyPath}
+          GL: ${escapeRefHtml(acc.name)}${actMeaning ? ` &bull; Kode ${escapeRefHtml(actCode)}: ${escapeRefHtml(actMeaning)}` : ''}
         </p>
       </div>
 
@@ -345,18 +327,13 @@ function openAccountReferenceModal(code, opts = {}) {
         <button
           id="refModalFavBtn"
           type="button"
-          onclick="toggleFavoriteAccount('${safeCodeJs}', { name: '${safeNameJs}', groupCode: '${gCode}', activityCode: '${actCode}' })"
+          onclick="toggleFavoriteAccount('${safeCodeJs}', { idPola: '${safeIdJs}', name: '${safeNameJs}', groupCode: '${gCode}', activityCode: '${escapeRefHtml(actCode)}' })"
           class="${fav ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-500 border border-amber-500/30 transition-all active:scale-95' : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold glass-panel text-slate-600 dark:text-slate-300 hover:text-amber-500 transition-all active:scale-95'}"
         >
           <i data-lucide="star" class="w-3.5 h-3.5 ${fav ? 'fill-amber-400 text-amber-400' : ''}"></i>
           <span class="hidden sm:inline">${fav ? 'Tersimpan' : 'Favorit'}</span>
         </button>
-        <button
-          type="button"
-          onclick="closeAccountReferenceModal()"
-          class="p-2 rounded-xl hover:bg-slate-500/10 text-slate-400 hover:text-slate-700 dark:hover:text-white transition-colors"
-          title="Tutup (ESC)"
-        >
+        <button type="button" onclick="closeAccountReferenceModal()" class="p-2 rounded-xl hover:bg-slate-500/10 text-slate-400 hover:text-slate-700 dark:hover:text-white transition-colors" title="Tutup (ESC)">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
@@ -370,9 +347,9 @@ function openAccountReferenceModal(code, opts = {}) {
           <span>Standar Teks BPH Astra DSO (9 Karakter Awalan)</span>
         </div>
         <div id="refBphBadge">
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 9-Char Valid
-          </span>
+          ${actCode.length === 3
+            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 9-Char Valid</span>`
+            : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/12 text-amber-600 dark:text-amber-400 border border-amber-500/25"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Perlu Kode YYY</span>`}
         </div>
       </div>
 
@@ -391,84 +368,50 @@ function openAccountReferenceModal(code, opts = {}) {
               <option value="DMS01" ${spcSelectVal === 'DMS01' ? 'selected' : ''}>DMS01 · DMS</option>
               <option value="CUSTOM" ${spcSelectVal === 'CUSTOM' ? 'selected' : ''}>Custom...</option>
             </select>
-            <input
-              id="refSpcInput"
-              type="text"
-              maxlength="5"
-              value="${escapeRefHtml(spc)}"
-              oninput="updateRefBphPreview()"
-              class="${spcSelectVal === 'CUSTOM' ? '' : 'hidden'} w-20 glass-input text-xs font-mono font-bold uppercase text-center px-2 py-2 rounded-xl focus:outline-none"
-              placeholder="V0001"
-            >
+            <input id="refSpcInput" type="text" maxlength="5" value="${escapeRefHtml(spc)}" oninput="updateRefBphPreview()" class="${spcSelectVal === 'CUSTOM' ? '' : 'hidden'} w-20 glass-input text-xs font-mono font-bold uppercase text-center px-2 py-2 rounded-xl focus:outline-none" placeholder="V0001">
           </div>
         </div>
 
         <div class="sm:col-span-2">
-          <label class="block text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400 mb-1">AKTIVITAS</label>
-          <input
-            id="refActInput"
-            type="text"
-            maxlength="3"
-            value="${escapeRefHtml(actCode)}"
-            oninput="updateRefBphPreview()"
-            class="w-full glass-input text-xs font-mono font-bold uppercase text-center px-2 py-2 rounded-xl focus:outline-none text-blue-600 dark:text-blue-400"
-          >
+          <label class="block text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400 mb-1">KODE YYY</label>
+          <input id="refActInput" type="text" maxlength="3" value="${escapeRefHtml(actCode)}" list="contribYyyDatalist" oninput="updateRefBphPreview()" class="w-full glass-input text-xs font-mono font-bold uppercase text-center px-2 py-2 rounded-xl focus:outline-none text-blue-600 dark:text-blue-400" placeholder="CAF">
         </div>
 
         <div class="sm:col-span-6">
           <label class="block text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400 mb-1">URAIAN TRANSAKSI BPH</label>
-          <input
-            id="refDescInput"
-            type="text"
-            value="${escapeRefHtml(initialDesc)}"
-            oninput="updateRefBphPreview()"
-            class="w-full glass-input text-xs px-3 py-2 rounded-xl focus:outline-none"
-          >
+          <input id="refDescInput" type="text" value="${escapeRefHtml(initialDesc)}" oninput="updateRefBphPreview()" class="w-full glass-input text-xs px-3 py-2 rounded-xl focus:outline-none">
         </div>
       </div>
 
       <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-0.5">
-        <input
-          id="refBphPreview"
-          type="text"
-          readonly
-          value="${escapeRefHtml(initialBph)}"
-          class="flex-1 font-mono text-xs sm:text-sm font-bold py-2.5 px-3.5 rounded-xl bg-white/90 dark:bg-slate-950/70 border border-blue-500/30 text-blue-700 dark:text-blue-300 select-all focus:outline-none"
-        >
-        <button
-          type="button"
-          onclick="copyRefModalBph()"
-          class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-blue-600/25 transition-all active:scale-95 flex-shrink-0"
-        >
+        <input id="refBphPreview" type="text" readonly value="${escapeRefHtml(initialBph)}" class="flex-1 font-mono text-xs sm:text-sm font-bold py-2.5 px-3.5 rounded-xl bg-white/90 dark:bg-slate-950/70 border border-blue-500/30 text-blue-700 dark:text-blue-300 select-all focus:outline-none">
+        <button type="button" onclick="copyRefModalBph()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-blue-600/25 transition-all active:scale-95 flex-shrink-0">
           <i data-lucide="copy" class="w-3.5 h-3.5"></i>
           <span>Salin Teks BPH</span>
         </button>
       </div>
     </div>
 
-    <!-- Detail Penjelasan & Coverage (Kolom G & H) -->
+    <!-- Detail Konteks, Contoh Riil & Pola Terkait -->
     <div class="space-y-2.5 text-xs">
-      ${acc.detail && acc.detail !== '-' ? `
+      ${acc.detail ? `
         <div class="p-3.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-slate-200/60 dark:border-white/10 space-y-1">
-          <div class="flex items-center gap-1.5 font-bold text-[11px] text-slate-800 dark:text-slate-100">
-            <i data-lucide="info" class="w-3.5 h-3.5 text-blue-500"></i>
-            <span>Penjelasan & Cakupan Akun (Master SO 2021)</span>
+          <div class="flex items-center justify-between gap-2 font-bold text-[11px] text-slate-800 dark:text-slate-100">
+            <span class="inline-flex items-center gap-1.5"><i data-lucide="info" class="w-3.5 h-3.5 text-blue-500"></i> Konteks Pilihan</span>
+            ${acc.skorPopularitas ? `<span class="font-mono text-[10px] text-slate-400">Frekuensi SAP: ${acc.skorPopularitas}x</span>` : ''}
           </div>
           <p class="text-slate-600 dark:text-slate-300 leading-relaxed">${escapeRefHtml(acc.detail)}</p>
         </div>
-      ` : !acc.fromLiveMaster ? `
-        <div class="p-3 rounded-2xl bg-blue-500/5 border border-blue-500/15 text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2">
-          <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-blue-500 flex-shrink-0"></i>
-          <span>Menampilkan referensi standar. Sinkronkan Master COA di halaman Book/Setting untuk detail lengkap Kolom G & H dari Spreadsheet.</span>
-        </div>
       ` : ''}
 
-      ${acc.example && acc.example !== '-' ? `
+      ${acc.example ? `
         <div class="px-3.5 py-2.5 rounded-xl bg-slate-500/5 border border-slate-500/15 text-[11px] flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-          <span class="font-semibold text-slate-700 dark:text-slate-200 flex-shrink-0">Contoh Redaksi Master:</span>
+          <span class="font-semibold text-slate-700 dark:text-slate-200 flex-shrink-0">Contoh BPH Riil:</span>
           <span class="font-mono text-slate-600 dark:text-slate-300 break-words">"${escapeRefHtml(acc.example)}"</span>
         </div>
       ` : ''}
+
+      ${relatedHtml}
 
       ${contextTip ? `
         <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-800 dark:text-amber-300 flex items-start justify-between gap-2.5 flex-wrap">
@@ -477,11 +420,7 @@ function openAccountReferenceModal(code, opts = {}) {
             <p class="leading-relaxed">${escapeRefHtml(contextTip)}</p>
           </div>
           ${opts.alternateCode ? `
-            <button
-              type="button"
-              onclick="openAccountReferenceModal('${opts.alternateCode}')"
-              class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-200 font-semibold text-[11px] transition-colors whitespace-nowrap"
-            >
+            <button type="button" onclick="openAccountReferenceModal('${opts.alternateCode}')" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-200 font-semibold text-[11px] transition-colors whitespace-nowrap">
               ${escapeRefHtml(opts.alternateLabel || opts.alternateCode)} &rarr;
             </button>
           ` : ''}
@@ -491,31 +430,26 @@ function openAccountReferenceModal(code, opts = {}) {
 
     <!-- Footer Actions -->
     <div class="pt-3 border-t border-slate-200/60 dark:border-white/10 flex items-center justify-between flex-wrap gap-2">
-      <div class="flex items-center gap-2">
-        <button
-          type="button"
-          onclick="copyAccountCode('${safeCodeJs}')"
-          class="px-3 py-2 rounded-xl glass-panel hover:text-blue-600 dark:hover:text-blue-400 text-xs font-semibold flex items-center gap-1.5 transition-all"
-        >
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <button type="button" onclick="copyAccountCode('${safeCodeJs}')" class="px-3 py-2 rounded-xl glass-panel hover:text-blue-600 dark:hover:text-blue-400 text-xs font-semibold flex items-center gap-1.5 transition-all">
           <i data-lucide="hash" class="w-3.5 h-3.5"></i>
-          <span>Salin Nomor Akun</span>
+          <span>Salin GL</span>
         </button>
 
-        <button
-          type="button"
-          onclick="createNoteFromReference('${safeCodeJs}', '${safeNameJs}')"
-          class="px-3 py-2 rounded-xl glass-panel hover:text-indigo-600 dark:hover:text-indigo-400 text-xs font-semibold flex items-center gap-1.5 transition-all"
-        >
+        ${acc.idPola ? `
+          <button type="button" onclick="closeAccountReferenceModal(); openEditPatternModal('${safeIdJs}')" class="px-3 py-2 rounded-xl glass-panel hover:text-amber-500 text-xs font-semibold flex items-center gap-1.5 transition-all">
+            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            <span>${acc.kodeYYY ? 'Edit Pola' : 'Lengkapi YYY'}</span>
+          </button>
+        ` : ''}
+
+        <button type="button" onclick="createNoteFromReference('${safeCodeJs}', '${safeNameJs}')" class="px-3 py-2 rounded-xl glass-panel hover:text-indigo-600 dark:hover:text-indigo-400 text-xs font-semibold flex items-center gap-1.5 transition-all">
           <i data-lucide="notebook-pen" class="w-3.5 h-3.5"></i>
           <span>Catat di Notes</span>
         </button>
       </div>
 
-      <button
-        type="button"
-        onclick="closeAccountReferenceModal(); jumpToCoaDictionary('${safeCodeJs}')"
-        class="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 text-xs font-semibold flex items-center gap-1.5 transition-all"
-      >
+      <button type="button" onclick="closeAccountReferenceModal(); jumpToCoaDictionary('${safeCodeJs}')" class="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 text-xs font-semibold flex items-center gap-1.5 transition-all">
         <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
         <span>Lihat di Book</span>
       </button>
@@ -523,6 +457,7 @@ function openAccountReferenceModal(code, opts = {}) {
   `;
 
   modal.classList.remove('hidden');
+  if (typeof populateContribDatalists === 'function') populateContribDatalists();
   if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
 }
 
@@ -540,9 +475,7 @@ function handleRefSpcPreset(val) {
   } else {
     inp.classList.add('hidden');
     inp.value = val;
-    if (typeof setGlobalSubProfitCenter === 'function') {
-      setGlobalSubProfitCenter(val);
-    }
+    if (typeof setGlobalSubProfitCenter === 'function') setGlobalSubProfitCenter(val);
     updateRefBphPreview();
   }
 }
@@ -604,7 +537,6 @@ function createNoteFromReference(code, name) {
   }
 }
 
-// Expose globally
 window.QUICK_REFERENCE_ITEMS = QUICK_REFERENCE_ITEMS;
 window.findCoaAccountByCode = findCoaAccountByCode;
 window.isFavoriteAccount = isFavoriteAccount;

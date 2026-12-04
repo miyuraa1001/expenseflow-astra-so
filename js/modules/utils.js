@@ -131,12 +131,15 @@ function toggleTheme() {
  * Reset local COA cache safely without affecting Google Sheets or Personal Notes
  */
 function resetLocalCache() {
-  if (confirm('Bersihkan cache Master COA di browser ini? Catatan pribadi dan Google Spreadsheet tidak akan terhapus.')) {
-    if (window.STORAGE_KEYS && window.STORAGE_KEYS.MASTER_COA) {
+  if (confirm('Bersihkan cache lokal Master GL & Kode YYY di browser ini? Catatan pribadi dan Google Spreadsheet tidak akan terhapus.')) {
+    if (window.STORAGE_KEYS) {
       localStorage.removeItem(window.STORAGE_KEYS.MASTER_COA);
+      localStorage.removeItem(window.STORAGE_KEYS.ACTIVITY_CODES);
+      localStorage.removeItem(window.STORAGE_KEYS.CONTRIBUTION_HISTORY);
     }
+    localStorage.removeItem('EF_MASTER_COA');
     localStorage.removeItem('astra_master_coa_cache');
-    showToast('Cache Master COA dibersihkan. Menyinkronkan ulang...', 'info');
+    showToast('Cache Master GL dibersihkan. Menyinkronkan ulang...', 'info');
     setTimeout(() => {
       window.location.reload();
     }, 700);

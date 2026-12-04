@@ -1,63 +1,118 @@
 /**
  * js/modules/api.js
- * Google Apps Script (GAS) Cloud Integration & Two-Way Sync
+ * ExpenseFlow v4 — Sinkronisasi 3-Sheet Database Realtime & Kontribusi Kolaboratif
+ * 1. Master GL Reference      (12 kolom pola BPH & GL Account)
+ * 2. Referensi Kode Aktivitas (88+ kode aktivitas 3-karakter YYY)
+ * 3. Log_Kontribusi_BPH       (15 kolom riwayat perubahan Nama & NPK)
  */
 
-function saveGasConfig() {
-  const url = document.getElementById('cfgGasUrl').value.trim();
-  const token = document.getElementById('cfgApiToken').value.trim();
-  
-  StorageManager.setGasUrl(url);
-  StorageManager.setApiToken(token);
-  showToast('Konfigurasi API Google Sheets disimpan!', 'success');
-  
-  if (url) {
-    fetchFromGoogleSheets(true);
-  }
+const SPREADSHEET_ID = '1wLDVXInlhwaaFr9Hs7uIN2VuPlwIkKED2G9ejFn7Tik';
+const SHEET_MASTER_GL = 'Master GL Reference';
+const SHEET_ACTIVITY_CODES = 'Referensi Kode Aktivitas';
+const SHEET_HISTORY_LOG = 'Log_Kontribusi_BPH';
+
+function buildGvizUrl(sheetName) {
+  return `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&headers=1&sheet=${encodeURIComponent(sheetName)}`;
 }
 
+function cleanCellVal(cell) {
+  if (!cell) return '';
+  const raw = cell.f !== undefined && cell.f !== null ? cell.f : cell.v;
+  return raw !== null && raw !== undefined ? String(raw).trim() : '';
+}
+
+function normalizeGlDigits(val) {
+  return String(val || '').replace(/\.0$/, '').replace(/\s+/g, '').trim();
+}
+
+/**
+ * Deteksi apakah halaman berjalan di origin Vercel yang memiliki /api/proxy
+ */
+function canUseVercelProxy() {
+  return (
+    window.location.protocol === 'https:' &&
+    !window.location.hostname.endsWith('github.io') &&
+    window.location.hostname !== 'localhost' &&
+    window.location.hostname !== '127.0.0.1'
+  );
+}
+
+/**
+ * Simpan konfigurasi GAS URL & Bearer Token dari menu Setting
+ */
+function saveGasConfig() {
+  const url = (document.getElementById('cfgGasUrl')?.value || '').trim();
+  const token = (document.getElementById('cfgApiToken')?.value || '').trim();
+
+  StorageManager.setGasUrl(url);
+  StorageManager.setApiToken(token);
+  showToast('Konfigurasi Endpoint Apps Script disimpan!', 'success');
+
+  fetchFromGoogleSheets(true);
+}
+
+/**
+ * Uji koneksi backend Apps Script (atau /api/proxy)
+ */
 async function testGasConnection() {
-  const url = document.getElementById('cfgGasUrl').value.trim();
-  if (!url) {
-    showToast('Masukkan URL Apps Script terlebih dahulu', 'error');
+  const manualUrl = (document.getElementById('cfgGasUrl')?.value || '').trim();
+  const targetUrl = manualUrl || (canUseVercelProxy() ? '/api/proxy' : '');
+
+  if (!targetUrl) {
+    showToast('Masukkan URL Web App Apps Script terlebih dahulu.', 'error');
     return;
   }
-  showToast('Menguji koneksi ke Google Apps Script...', 'info');
 
+  showToast('Menguji koneksi ke backend Apps Script...', 'info');
   try {
-    const res = await fetch(url);
+    const res = await fetch(targetUrl);
     const data = await res.json();
-    if (data.status === 'online') {
-      showToast(`Koneksi Sukses! Backend Astra SO online (v${data.version || '2.2'}).`, 'success');
+    if (data && data.status === 'online') {
+      const glCnt = data.counts?.masterGL ?? '-';
+      const actCnt = data.counts?.activityCodes ?? '-';
+      showToast(`Backend online (${data.version || 'v4.0'}) · ${glCnt} pola GL & ${actCnt} kode YYY.`, 'success');
       const dot = document.getElementById('sidebarSyncDot');
-      if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
     } else {
       showToast('Backend merespons namun format berbeda.', 'info');
     }
   } catch (err) {
-    showToast('Koneksi gagal. Pastikan deploy Web App: Anyone.', 'error');
+    showToast('Koneksi gagal. Pastikan Deploy Web App: Who has access = Anyone.', 'error');
   }
 }
 
+function toggleGasConfigCollapsible() {
+  const panel = document.getElementById('gasConfigCollapsible');
+  if (panel) panel.classList.toggle('hidden');
+}
+
+/**
+ * Update statistik pada halaman Setting
+ */
 function updateAccountViewStats() {
   const elCoa = document.getElementById('accStatsCoa');
   const elNotes = document.getElementById('accStatsNotes');
   const badge = document.getElementById('accountSyncStatusBadge');
   const url = StorageManager.getGasUrl();
 
-  const totalCoa = (Array.isArray(window.appState.masterCoa) && window.appState.masterCoa.length > 0)
-    ? window.appState.masterCoa.length
-    : 0;
-
+  const totalPatterns = Array.isArray(window.appState.masterGL) ? window.appState.masterGL.length : 0;
+  const totalAct = Array.isArray(window.appState.activityCodes) ? window.appState.activityCodes.length : 0;
   const totalNotes = Array.isArray(window.appState.notes) ? window.appState.notes.length : 0;
 
-  if (elCoa) elCoa.textContent = totalCoa > 0 ? `${totalCoa} Baris COA` : 'Belum Tersinkron';
+  if (elCoa) {
+    elCoa.textContent = totalPatterns > 0
+      ? `${totalPatterns} Pola · ${totalAct} Kode YYY`
+      : 'Belum Tersinkron';
+  }
   if (elNotes) elNotes.textContent = `${totalNotes} Catatan`;
 
   if (badge) {
-    if (totalCoa > 0 || url) {
-      badge.textContent = 'TERHUBUNG SPREADSHEET';
+    if (url || canUseVercelProxy()) {
+      badge.textContent = 'TWO-WAY SYNC AKTIF';
       badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 self-start sm:self-auto';
+    } else if (totalPatterns > 0) {
+      badge.textContent = 'LIVE READ · GVIZ';
+      badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 self-start sm:self-auto';
     } else {
       badge.textContent = 'MENUNGGU SINKRON';
       badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 self-start sm:self-auto';
@@ -65,164 +120,171 @@ function updateAccountViewStats() {
   }
 }
 
+/**
+ * Update status badge di halaman Book
+ */
 function updateCoaLiveStatusUi() {
   const badge = document.getElementById('coaLiveStatusBadge');
   const sub = document.getElementById('coaLiveStatusSubtitle');
-  const banner = document.getElementById('coaQuickConnectBanner');
-  const quickInput = document.getElementById('coaQuickGasUrlInput');
-  const url = StorageManager.getGasUrl();
-
-  const isLive = Array.isArray(window.appState.masterCoa) && window.appState.masterCoa.length > 0;
-  const count = isLive ? window.appState.masterCoa.length : (window.astraCoaFlatDatabase ? window.astraCoaFlatDatabase.length : 0);
-
-  if (quickInput && url && !quickInput.value) {
-    quickInput.value = url;
-  }
+  const glList = Array.isArray(window.appState.masterGL) ? window.appState.masterGL : [];
+  const actList = Array.isArray(window.appState.activityCodes) ? window.appState.activityCodes : [];
+  const isLive = glList.length > 0;
 
   if (badge) {
     if (isLive) {
-      badge.textContent = `🟢 REALTIME DATABASE (${count} BARIS)`;
-      badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30';
-    } else if (url) {
-      badge.textContent = '🟡 MENYINKRONKAN...';
-      badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 animate-pulse';
+      badge.textContent = `LIVE DATABASE (${glList.length} POLA · ${actList.length} YYY)`;
+      badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 whitespace-nowrap';
     } else {
-      badge.textContent = '⚠️ CADANGAN LOKAL';
-      badge.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30';
+      badge.textContent = 'MENYINKRONKAN...';
+      badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 whitespace-nowrap';
     }
   }
 
   if (sub) {
     if (isLive) {
-      sub.textContent = 'Tersinkronisasi 100% Realtime dari Tab "COA OPEX 2021 Presisi Full" Google Spreadsheet';
-    } else if (url) {
-      sub.textContent = 'Sedang menghubungi backend Google Apps Script...';
+      const perluKode = glList.filter(r => r.statusKode !== 'LENGKAP').length;
+      sub.textContent = `Master GL Reference (${glList.length} pola, ${perluKode} perlu kode YYY) · Referensi Kode Aktivitas (${actList.length} kode)`;
     } else {
-      sub.textContent = 'Menampilkan database cadangan lokal (Sinkronisasi diatur pada menu Setting).';
-    }
-  }
-
-  if (banner) {
-    if (url && isLive) {
-      banner.classList.add('hidden');
-    } else {
-      banner.classList.remove('hidden');
+      sub.textContent = 'Menghubungkan ke Master GL Reference & Referensi Kode Aktivitas...';
     }
   }
 }
 
-function connectCoaQuickUrl() {
-  const input = document.getElementById('coaQuickGasUrlInput');
-  if (!input) return;
-  const url = input.value.trim();
-  if (!url) {
-    showToast('Masukkan URL Web App Google Apps Script terlebih dahulu', 'error');
-    return;
-  }
+// ==============================================================================
+// DIRECT GVIZ PARSERS (3 SHEETS)
+// ==============================================================================
 
-  StorageManager.setGasUrl(url);
-  const cfgInput = document.getElementById('cfgGasUrl');
-  if (cfgInput) cfgInput.value = url;
-
-  showToast('Menghubungkan ke Google Spreadsheet...', 'info');
-  updateCoaLiveStatusUi();
-  fetchFromGoogleSheets(true);
-}
-
-function toggleGasConfigCollapsible() {
-  const panel = document.getElementById('gasConfigCollapsible');
-  if (panel) {
-    panel.classList.toggle('hidden');
-  }
-}
-
-const SPREADSHEET_ID = "1wLDVXInlhwaaFr9Hs7uIN2VuPlwIkKED2G9ejFn7Tik";
-const MASTER_COA_SHEET = "COA OPEX 2021 Presisi Full";
-const GVIZ_COA_URL = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&headers=1&sheet=${encodeURIComponent(MASTER_COA_SHEET)}`;
-
-async function fetchDirectGvizCoa() {
+async function fetchGvizTable(sheetName) {
   try {
-    const res = await fetch(GVIZ_COA_URL);
+    const res = await fetch(buildGvizUrl(sheetName));
     if (!res.ok) return null;
     const text = await res.text();
     const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]+)\);/);
     if (!match) return null;
     const json = JSON.parse(match[1]);
-    const rows = json.table && json.table.rows;
-    if (!Array.isArray(rows) || rows.length === 0) return null;
-
-    let currentBabCode = '';
-    let currentBabName = '';
-    let currentSubBabCode = '';
-    let currentSubBabName = '';
-    const parsedList = [];
-
-    rows.forEach(r => {
-      const c = r.c || [];
-      const val = idx => (c[idx] && c[idx].v !== null && c[idx].v !== undefined) ? String(c[idx].v).trim() : '';
-
-      const rawBabCode = val(0);
-      const rawBabName = val(1);
-      const rawSubCode = val(2);
-      const rawSubName = val(3);
-      const rawSubSubCode = val(4);
-      const rawSubSubName = val(5);
-      const detail = val(6);
-      const example = val(7);
-      const tax = val(8);
-      const note = val(9);
-
-      if (rawBabCode && rawBabCode !== '-') {
-        currentBabCode = rawBabCode;
-        currentBabName = rawBabName || currentBabName;
-        currentSubBabCode = '';
-        currentSubBabName = '';
-      }
-      if (rawSubCode && rawSubCode !== '-') {
-        currentSubBabCode = rawSubCode;
-        currentSubBabName = rawSubName || currentSubBabName;
-      }
-
-      let kodeCOA = '';
-      let namaAkun = '';
-      if (rawSubSubCode && rawSubSubCode !== '-') {
-        kodeCOA = rawSubSubCode;
-        namaAkun = rawSubSubName || currentSubBabName || currentBabName;
-      } else if (rawSubCode && rawSubCode !== '-') {
-        kodeCOA = rawSubCode;
-        namaAkun = rawSubName || currentBabName;
-      } else if (rawBabCode && rawBabCode !== '-') {
-        kodeCOA = rawBabCode;
-        namaAkun = rawBabName;
-      }
-
-      if (!kodeCOA) return;
-
-      parsedList.push({
-        kodeCOA,
-        namaAkun,
-        kodeBab: currentBabCode || rawBabCode,
-        kategoriBab: currentBabName || rawBabName,
-        kodeSubBab: currentSubBabCode || rawSubCode,
-        namaSubBab: currentSubBabName || rawSubName,
-        kodeSubSubBab: rawSubSubCode,
-        namaSubSubBab: rawSubSubName,
-        detailPenjelasan: detail,
-        contohRedaksi: example,
-        statusPajak: tax || '-',
-        catatanPosting: note
-      });
-    });
-
-    return parsedList;
+    return (json.table && Array.isArray(json.table.rows)) ? json.table.rows : [];
   } catch (err) {
-    console.warn('Direct GViz fetch error:', err);
+    console.warn(`GViz fetch failed for "${sheetName}":`, err);
     return null;
   }
 }
 
+async function fetchDirectGvizAll() {
+  const [glRows, actRows, logRows] = await Promise.all([
+    fetchGvizTable(SHEET_MASTER_GL),
+    fetchGvizTable(SHEET_ACTIVITY_CODES),
+    fetchGvizTable(SHEET_HISTORY_LOG)
+  ]);
+
+  let masterGL = null;
+  if (Array.isArray(glRows) && glRows.length > 0) {
+    masterGL = [];
+    glRows.forEach((r, idx) => {
+      const c = r.c || [];
+      const idPola = cleanCellVal(c[0]);
+      const glAccount = normalizeGlDigits(cleanCellVal(c[1]));
+      if (!idPola && !glAccount) return;
+      if (idPola.toLowerCase() === 'id_pola') return;
+
+      const kodeYYY = cleanCellVal(c[4]).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
+      const statusKode = cleanCellVal(c[5]) || (kodeYYY.length === 3 ? 'LENGKAP' : 'PERLU_KODE_YYY');
+      const skorRaw = parseInt(cleanCellVal(c[11]).replace(/[^0-9]/g, ''), 10);
+
+      masterGL.push({
+        rowNumber: idx + 2,
+        idPola,
+        glAccount,
+        namaGLAccount: cleanCellVal(c[2]),
+        kategoriBab: cleanCellVal(c[3]),
+        kodeYYY,
+        statusKode,
+        aktivitasInti: cleanCellVal(c[6]),
+        konteksPilihan: cleanCellVal(c[7]),
+        templateBPH: cleanCellVal(c[8]),
+        contohBPHRiil: cleanCellVal(c[9]),
+        catatanAuditPajak: cleanCellVal(c[10]),
+        skorPopularitas: isNaN(skorRaw) ? 0 : skorRaw
+      });
+    });
+  }
+
+  let activityCodes = null;
+  if (Array.isArray(actRows) && actRows.length > 0) {
+    activityCodes = [];
+    actRows.forEach((r, idx) => {
+      const c = r.c || [];
+      const kodeYYY = cleanCellVal(c[0]).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
+      const keteranganAktivitas = cleanCellVal(c[1]);
+      if (!kodeYYY || cleanCellVal(c[0]).toLowerCase() === 'kode_yyy') return;
+      activityCodes.push({
+        rowNumber: idx + 2,
+        kodeYYY,
+        keteranganAktivitas
+      });
+    });
+  }
+
+  let historyLogs = null;
+  if (Array.isArray(logRows)) {
+    historyLogs = [];
+    for (let i = logRows.length - 1; i >= 0; i--) {
+      const c = logRows[i].c || [];
+      const idLog = cleanCellVal(c[0]);
+      if (!idLog || idLog.toLowerCase() === 'id_log') continue;
+      historyLogs.push({
+        idLog,
+        timestamp: cleanCellVal(c[1]),
+        namaKontributor: cleanCellVal(c[2]),
+        npk: cleanCellVal(c[3]),
+        cabangSpc: cleanCellVal(c[4]),
+        jenisAksi: cleanCellVal(c[5]),
+        sheetTarget: cleanCellVal(c[6]),
+        idTarget: cleanCellVal(c[7]),
+        glAccount: normalizeGlDigits(cleanCellVal(c[8])),
+        kodeYYY: cleanCellVal(c[9]).toUpperCase().slice(0, 3),
+        ringkasanPerubahan: cleanCellVal(c[10]),
+        dataSebelum: cleanCellVal(c[11]),
+        dataSesudah: cleanCellVal(c[12]),
+        alasanCatatan: cleanCellVal(c[13]),
+        statusReview: cleanCellVal(c[14]) || 'LIVE_AUTO'
+      });
+    }
+  }
+
+  return { masterGL, activityCodes, historyLogs };
+}
+
+/**
+ * Terapkan seluruh data 3-sheet ke state aplikasi, cache lokal, dan refresh semua tampilan
+ */
+function applyDatabaseSnapshot(masterGL, activityCodes, historyLogs) {
+  if (Array.isArray(masterGL) && masterGL.length > 0) {
+    window.appState.masterGL = masterGL;
+    window.appState.masterCoa = masterGL;
+    StorageManager.saveMasterGL(masterGL);
+  }
+  if (Array.isArray(activityCodes) && activityCodes.length > 0) {
+    window.appState.activityCodes = activityCodes;
+    StorageManager.saveActivityCodes(activityCodes);
+  }
+  if (Array.isArray(historyLogs)) {
+    window.appState.contributionHistory = historyLogs;
+    StorageManager.saveContributionHistory(historyLogs);
+  }
+
+  if (typeof updateCoaFromData === 'function') {
+    updateCoaFromData(window.appState.masterGL);
+  }
+  updateAccountViewStats();
+  updateCoaLiveStatusUi();
+  if (typeof renderDashboard === 'function') renderDashboard();
+}
+
+/**
+ * Sinkronisasi Utama: Coba Apps Script / Proxy (?action=GET_ALL) -> Fallback Direct GViz 3-Sheet
+ */
 async function fetchFromGoogleSheets(showNotification = true) {
-  const url = StorageManager.getGasUrl();
+  const gasUrl = StorageManager.getGasUrl();
   window.appState.coaLoading = true;
   if (typeof renderDashboard === 'function') renderDashboard();
 
@@ -238,56 +300,55 @@ async function fetchFromGoogleSheets(showNotification = true) {
   if (statusLabel) statusLabel.textContent = 'Menyinkronkan...';
   if (btnAccountSync) btnAccountSync.classList.add('opacity-75', 'pointer-events-none');
 
-  let coaSuccess = false;
+  let synced = false;
 
   try {
-    if (url) {
-      const fetchCoaUrl = url + (url.includes('?') ? '&' : '?') + 'action=GET_MASTER_COA';
-      const resCoa = await fetch(fetchCoaUrl).then(r => r.json()).catch(() => null);
-
-      if (resCoa && resCoa.status === 'success' && Array.isArray(resCoa.data) && resCoa.data.length > 0) {
-        window.appState.masterCoa = resCoa.data;
-        StorageManager.saveMasterCoa(window.appState.masterCoa);
-        if (typeof updateCoaFromData === 'function') {
-          updateCoaFromData(window.appState.masterCoa, resCoa.tree || null);
+    // Prioritas 1: GAS Web App URL atau Vercel Proxy (?action=GET_ALL)
+    const apiBase = gasUrl || (canUseVercelProxy() ? '/api/proxy' : '');
+    if (apiBase) {
+      try {
+        const sep = apiBase.includes('?') ? '&' : '?';
+        const res = await fetch(`${apiBase}${sep}action=GET_ALL&historyLimit=60`);
+        if (res.ok) {
+          const json = await res.json();
+          if (json && json.status === 'success' && Array.isArray(json.masterGL) && json.masterGL.length > 0) {
+            applyDatabaseSnapshot(json.masterGL, json.activityCodes, json.recentHistory);
+            synced = true;
+          }
         }
-        coaSuccess = true;
+      } catch (gasErr) {
+        console.warn('GAS GET_ALL fallback ke GViz:', gasErr);
       }
     }
 
-    // Tarik langsung Master COA via Google Spreadsheet GViz (Live Public)
-    if (!coaSuccess) {
-      const gvizData = await fetchDirectGvizCoa();
-      if (Array.isArray(gvizData) && gvizData.length > 0) {
-        window.appState.masterCoa = gvizData;
-        StorageManager.saveMasterCoa(gvizData);
-        if (typeof updateCoaFromData === 'function') {
-          updateCoaFromData(gvizData);
-        }
-        coaSuccess = true;
+    // Prioritas 2: Direct Google Sheets GViz Live untuk 3 tab sekaligus
+    if (!synced) {
+      const gviz = await fetchDirectGvizAll();
+      if (gviz.masterGL && gviz.masterGL.length > 0) {
+        applyDatabaseSnapshot(gviz.masterGL, gviz.activityCodes, gviz.historyLogs);
+        synced = true;
       }
     }
 
     const dot = document.getElementById('sidebarSyncDot');
-    if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-    if (statusLabel) statusLabel.textContent = coaSuccess ? 'Tersinkron' : 'Sinkron COA';
-
-    updateAccountViewStats();
-    updateCoaLiveStatusUi();
+    if (dot) dot.className = synced ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-amber-500';
+    if (statusLabel) statusLabel.textContent = synced ? 'Tersinkron' : 'Cache Lokal';
 
     if (showNotification) {
-      if (coaSuccess) {
-        showToast(`Berhasil memuat ${window.appState.masterCoa.length} baris Master COA dari Google Sheets!`, 'success');
+      if (synced) {
+        showToast(
+          `Sinkron sukses: ${window.appState.masterGL.length} pola GL & ${window.appState.activityCodes.length} kode YYY.`,
+          'success'
+        );
       } else {
-        showToast('Tidak dapat menjangkau Google Sheets. Menampilkan data cache lokal.', 'info');
+        showToast('Tidak dapat menjangkau Google Sheets. Menampilkan cache lokal.', 'info');
       }
     }
   } catch (err) {
-    console.warn('Sync read error:', err);
+    console.warn('Sync error:', err);
     if (statusLabel) statusLabel.textContent = 'Cache Lokal';
-    updateCoaLiveStatusUi();
     if (showNotification) {
-      showToast('Gagal menarik data dari Google Sheets. Menampilkan cache lokal.', 'info');
+      showToast('Gagal sinkronisasi. Menampilkan data tersimpan lokal.', 'info');
     }
   } finally {
     window.appState.coaLoading = false;
@@ -299,26 +360,54 @@ async function fetchFromGoogleSheets(showNotification = true) {
   }
 }
 
-async function syncToGoogleSheets(item) {
-  const url = StorageManager.getGasUrl();
+/**
+ * Kirim Kontribusi Kolaboratif (Tambah Pola, Lengkapi Kode YYY, Tambah Kode Aktivitas) ke kode.gs
+ * Wajib menyertakan Nama & NPK tanpa perlu login.
+ */
+async function submitContributionToBackend(action, payload) {
+  const gasUrl = StorageManager.getGasUrl();
   const token = StorageManager.getApiToken();
-  if (!url) return;
+  const useProxy = !gasUrl && canUseVercelProxy();
+
+  if (!gasUrl && !useProxy) {
+    return {
+      status: 'error',
+      needsConfig: true,
+      message: 'URL Web App Google Apps Script belum diatur. Silakan tempel URL & Token di menu Setting terlebih dahulu.'
+    };
+  }
 
   try {
-    await fetch(url, {
+    const endpoint = useProxy ? '/api/proxy' : gasUrl;
+    const reqBody = { action, payload };
+    if (token) reqBody.token = token;
+
+    const response = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({
-        token,
-        action: 'ADD_TRANSACTION',
-        payload: item
-      })
+      headers: {
+        'Content-Type': useProxy ? 'application/json' : 'text/plain;charset=utf-8'
+      },
+      body: JSON.stringify(reqBody)
     });
-    showToast('Tercatat di Google Sheets Astra SO!', 'success');
-    const dot = document.getElementById('sidebarSyncDot');
-    if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
-  } catch (e) {
-    console.warn('Sync background pending:', e);
+
+    const text = await response.text();
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = { status: 'error', message: 'Respons backend tidak valid.' };
+    }
+
+    if (parsed.status === 'success') {
+      // Langsung refresh database 3-sheet agar perubahan & log history langsung tampil
+      fetchFromGoogleSheets(false);
+    }
+    return parsed;
+  } catch (err) {
+    return {
+      status: 'error',
+      message: 'Gagal mengirim perubahan ke Google Spreadsheet: ' + err.message
+    };
   }
 }
 
@@ -327,13 +416,13 @@ function triggerManualSync() {
 }
 
 // Expose globally
+window.normalizeGlDigits = normalizeGlDigits;
 window.saveGasConfig = saveGasConfig;
 window.testGasConnection = testGasConnection;
-window.fetchFromGoogleSheets = fetchFromGoogleSheets;
-window.syncToGoogleSheets = syncToGoogleSheets;
-window.triggerManualSync = triggerManualSync;
+window.toggleGasConfigCollapsible = toggleGasConfigCollapsible;
 window.updateAccountViewStats = updateAccountViewStats;
 window.updateCoaLiveStatusUi = updateCoaLiveStatusUi;
-window.connectCoaQuickUrl = connectCoaQuickUrl;
-window.toggleGasConfigCollapsible = toggleGasConfigCollapsible;
-
+window.applyDatabaseSnapshot = applyDatabaseSnapshot;
+window.fetchFromGoogleSheets = fetchFromGoogleSheets;
+window.submitContributionToBackend = submitContributionToBackend;
+window.triggerManualSync = triggerManualSync;

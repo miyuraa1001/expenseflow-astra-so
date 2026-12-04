@@ -1,407 +1,230 @@
 /**
  * js/modules/coa.js
- * Chart of Accounts (COA) Master Database Renderer & Controller
- * Mendukung Tampilan Tabel Database Presisi 10-Kolom yang Cepat, Mulus,
- * Dilengkapi Paginasi Ringan (Bebas Crash), Expandable Details, Debounced Search,
- * serta Integrasi Cepat ke Form Pencatatan Beban
+ * ExpenseFlow v4 — Book Master GL Reference, Referensi Kode Aktivitas (YYY) & Riwayat Perubahan
+ * Mempertahankan desain UI glassmorphism & kontras tabel yang sudah ada, diselaraskan 100%
+ * dengan struktur 3-sheet Google Spreadsheet terbaru.
  */
 
-// State internal tampilan Kamus COA
 const coaViewState = {
-  mode: 'table',          // 'table' (default) atau 'tree'
+  mode: 'table',            // 'table' | 'tree' | 'codes' | 'history'
   keyword: '',
-  activeBab: 'ALL',        // 'ALL', '700', '710', '720'
+  activeBab: 'ALL',         // 'ALL' | '700' | '710' | '720' | 'PERLU_KODE'
   page: 1,
-  pageSize: 25,           // 25, 50, 100, atau 9999 (Semua)
-  expandedIndices: new Set(), // Set of indices yang sedang terbuka detailnya
-  expandedTreeSubBabs: new Set() // Set of Sub-Bab IDs yang terbuka di tampilan Hierarki
+  pageSize: 25,
+  expandedIds: new Set(),
+  expandedTreeGroups: new Set()
 };
 
 let coaSearchDebounceTimer = null;
-let currentRenderedRows = [];
+
+function escCoaHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 /**
- * Mengambil daftar data flat COA (dari Google Sheets cache atau database baku Astra)
+ * Ambil daftar aktif Master GL Reference (12 kolom)
  */
 function getActiveCoaFlatList() {
-  if (Array.isArray(window.appState.masterCoa) && window.appState.masterCoa.length > 0) {
-    return window.appState.masterCoa;
+  if (Array.isArray(window.appState.masterGL) && window.appState.masterGL.length > 0) {
+    return window.appState.masterGL;
   }
   return [];
 }
 
 /**
- * Mengubah flat list dari Google Spreadsheet menjadi hierarki pohon COA bertingkat
+ * Klasifikasikan baris ke kelompok BAB utama ('700' | '710' | '720')
  */
-function buildCoaTreeFromFlatList(flatList) {
-  if (!Array.isArray(flatList) || flatList.length === 0) return null;
+function classifyBabBucket(row) {
+  const code = String(row.glAccount || row.kategoriBab || '').trim();
+  if (code.startsWith('70')) return '700';
+  if (code.startsWith('71')) return '710';
+  return '720';
+}
 
-  const subBabsWithChildren = new Set();
-  flatList.forEach(item => {
-    const subSub = item.kodeSubSubBab && String(item.kodeSubSubBab).trim() !== '-' ? String(item.kodeSubSubBab).trim() : '';
-    const sub = item.kodeSubBab && String(item.kodeSubBab).trim() !== '-' ? String(item.kodeSubBab).trim() : '';
-    if (subSub && sub) {
-      subBabsWithChildren.add(sub);
-    }
-  });
-
-  const babGroups = {};
-
-  flatList.forEach(item => {
-    const rawBabCode = String(item.kodeBab || '').trim();
-    const rawBabName = String(item.kategoriBab || '').trim();
-    const rawSubBabCode = String(item.kodeSubBab || '').trim();
-    const rawSubBabName = String(item.namaSubBab || '').trim();
-    const rawSubSubCode = String(item.kodeSubSubBab || '').trim();
-    const rawSubSubName = String(item.namaSubSubBab || '').trim();
-
-    if ((!rawSubBabCode || rawSubBabCode === '-') && (!rawSubSubCode || rawSubSubCode === '-')) {
-      return;
-    }
-
-    const babCode = rawBabCode || '720';
-    const babName = rawBabName || (babCode.startsWith('70') ? 'EMPLOYEE COMPENSATION' : babCode.startsWith('71') ? 'SELLING EXPENSES (SE)' : 'GENERAL & ADMINISTRATIVE (G&A)');
-    const color = babCode.startsWith('70') ? 'emerald' : babCode.startsWith('71') ? 'indigo' : 'blue';
-
-    if (!babGroups[babCode]) {
-      babGroups[babCode] = {
-        groupCode: babCode,
-        groupName: babName,
-        color: color,
-        subgroupsMap: {}
-      };
-    }
-
-    const subBabCode = rawSubBabCode && rawSubBabCode !== '-' ? rawSubBabCode : babCode;
-    const subBabName = rawSubBabName && rawSubBabName !== '-' ? rawSubBabName : 'Beban Operasional';
-
-    if (!babGroups[babCode].subgroupsMap[subBabCode]) {
-      babGroups[babCode].subgroupsMap[subBabCode] = {
-        code: subBabCode,
-        name: subBabName,
-        accounts: []
-      };
-    }
-
-    let accCode = '';
-    let accName = '';
-
-    if (rawSubSubCode && rawSubSubCode !== '-') {
-      accCode = rawSubSubCode;
-      accName = rawSubSubName;
-    } else if (rawSubBabCode && rawSubBabCode !== '-') {
-      if (subBabsWithChildren.has(rawSubBabCode)) {
-        return;
-      }
-      accCode = rawSubBabCode;
-      accName = rawSubBabName;
-    }
-
-    if (accCode && accName) {
-      const exists = babGroups[babCode].subgroupsMap[subBabCode].accounts.some(a => a.code === accCode);
-      if (!exists) {
-        babGroups[babCode].subgroupsMap[subBabCode].accounts.push({
-          code: accCode,
-          name: accName,
-          cc: item.catatanPosting || 'Opex',
-          tax: item.statusPajak || '-',
-          detail: item.detailPenjelasan || '',
-          example: item.contohRedaksi || ''
-        });
-      }
-    }
-  });
-
-  return Object.values(babGroups).map(group => ({
-    groupCode: group.groupCode,
-    groupName: group.groupName,
-    color: group.color,
-    subgroups: Object.values(group.subgroupsMap).filter(sg => sg.accounts.length > 0)
-  }));
+function matchesBabFilter(row, babFilter) {
+  if (!babFilter || babFilter === 'ALL') return true;
+  if (babFilter === 'PERLU_KODE') {
+    return row.statusKode !== 'LENGKAP' || !row.kodeYYY;
+  }
+  return classifyBabBucket(row) === babFilter;
 }
 
 /**
- * Update state master COA dan refresh tampilan UI
+ * Update state & re-render seluruh view Book
  */
-function updateCoaFromData(coaList, coaTree = null) {
-  if (Array.isArray(coaList)) {
-    window.appState.masterCoa = coaList;
+function updateCoaFromData(glList) {
+  if (Array.isArray(glList)) {
+    window.appState.masterGL = glList;
+    window.appState.masterCoa = glList;
   }
-
-  if (coaTree && Array.isArray(coaTree) && coaTree.length > 0) {
-    window.appState.masterCoaTree = coaTree;
-  } else if (Array.isArray(coaList) && coaList.length > 0) {
-    window.appState.masterCoaTree = buildCoaTreeFromFlatList(coaList);
-  }
-
   coaViewState.page = 1;
-  coaViewState.expandedIndices.clear();
+  coaViewState.expandedIds.clear();
   renderCoaView();
-  populateCoaDropdown(coaList);
   if (typeof renderDashboard === 'function') renderDashboard();
   if (typeof updateAccountViewStats === 'function') updateAccountViewStats();
 }
 
 /**
- * Sinkronkan dropdown pilihan akun pada formulir Catat Beban (#fAkunCoa)
- */
-function populateCoaDropdown(coaList) {
-  const selectEl = document.getElementById('fAkunCoa');
-  if (!selectEl) return;
-
-  const flatList = getActiveCoaFlatList();
-  const currentValue = selectEl.value;
-
-  if (flatList.length > 0) {
-    const babGroups = {};
-    flatList.forEach(item => {
-      let code = '';
-      let name = '';
-      if (item.kodeSubSubBab && item.kodeSubSubBab !== '-') {
-        code = item.kodeSubSubBab;
-        name = item.namaSubSubBab;
-      } else if (item.kodeSubBab && item.kodeSubBab !== '-' && (!item.catatanPosting || !item.catatanPosting.toLowerCase().includes('sub-bab'))) {
-        code = item.kodeSubBab;
-        name = item.namaSubBab;
-      }
-
-      if (!code || !name) return;
-
-      const bab = item.kodeBab || '720';
-      const babName = item.kategoriBab || 'OPEX';
-      if (!babGroups[bab]) {
-        babGroups[bab] = { name: babName, accounts: [] };
-      }
-      if (!babGroups[bab].accounts.some(a => a.code === code)) {
-        babGroups[bab].accounts.push({ code, name });
-      }
-    });
-
-    let html = '<option value="">-- Pilih Akun COA Astra SO --</option>';
-    Object.keys(babGroups).sort().forEach(bab => {
-      html += `<optgroup label="${bab} - ${babGroups[bab].name}">`;
-      babGroups[bab].accounts.forEach(acc => {
-        html += `<option value="${acc.code}">${acc.code} - ${acc.name}</option>`;
-      });
-      html += `</optgroup>`;
-    });
-
-    selectEl.innerHTML = html;
-    if (currentValue) selectEl.value = currentValue;
-    return;
-  }
-
-  const tree = window.appState.masterCoaTree || window.astraCoaDatabase;
-  if (!tree || tree.length === 0) return;
-
-  let html = '<option value="">-- Pilih Akun COA Astra SO --</option>';
-  tree.forEach(group => {
-    html += `<optgroup label="${group.groupCode} - ${group.groupName}">`;
-    group.subgroups.forEach(sg => {
-      sg.accounts.forEach(acc => {
-        html += `<option value="${acc.code}">${acc.code} - ${acc.name}</option>`;
-      });
-    });
-    html += `</optgroup>`;
-  });
-
-  selectEl.innerHTML = html;
-  if (currentValue) selectEl.value = currentValue;
-}
-
-/**
- * Render Kamus COA Utama
+ * Router render utama halaman Book (4 Mode: Tabel Pola BPH, Hierarki GL, Kode YYY, Riwayat)
  */
 function renderCoaView() {
-  const container = document.getElementById('coaMainContainer') || document.getElementById('coaTreeContainer');
+  const container = document.getElementById('coaMainContainer');
   if (!container) return;
 
-  if (typeof updateCoaLiveStatusUi === 'function') {
-    updateCoaLiveStatusUi();
+  if (typeof updateCoaLiveStatusUi === 'function') updateCoaLiveStatusUi();
+
+  // Tampilkan atau sembunyikan BAB pills sesuai tab aktif
+  const babPillsBar = document.getElementById('coaBabPillsBar');
+  if (babPillsBar) {
+    babPillsBar.classList.toggle('hidden', coaViewState.mode === 'codes' || coaViewState.mode === 'history');
   }
 
-  if (coaViewState.mode === 'table') {
-    renderCoaTable(container, coaViewState.keyword, coaViewState.activeBab);
-  } else {
+  if (coaViewState.mode === 'codes') {
+    renderActivityCodesView(container, coaViewState.keyword);
+  } else if (coaViewState.mode === 'history') {
+    renderContributionHistoryView(container, coaViewState.keyword);
+  } else if (coaViewState.mode === 'tree') {
     renderCoaTree(container, coaViewState.keyword, coaViewState.activeBab);
+  } else {
+    renderCoaTable(container, coaViewState.keyword, coaViewState.activeBab);
   }
+
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
 }
 
 /**
- * Render Tampilan Tabel Database Interaktif & Ringan (Paginasi 25 Baris, Bebas Freeze/Crash)
+ * MODE 1: TABEL MASTER GL REFERENCE (12 KOLOM)
  */
 function renderCoaTable(container, filterKeyword = '', babFilter = 'ALL') {
-  const kw = (filterKeyword || '').toLowerCase().trim();
   const rawList = getActiveCoaFlatList();
-
-  // 1. Filter Data
-  const filteredList = rawList.filter(row => {
-    if (babFilter !== 'ALL') {
-      const rowBab = String(row.kodeBab || '').trim();
-      if (babFilter === '700' && !rowBab.startsWith('70')) return false;
-      if (babFilter === '710' && !rowBab.startsWith('71')) return false;
-      if (babFilter === '720' && !(rowBab.startsWith('72') || rowBab.startsWith('73') || rowBab.startsWith('74') || rowBab.startsWith('79'))) return false;
-      if (!['700', '710', '720'].includes(babFilter) && !rowBab.startsWith(babFilter)) return false;
-    }
-
-    if (kw === '') return true;
-
-    return (
-      String(row.kodeBab || '').toLowerCase().includes(kw) ||
-      String(row.kategoriBab || '').toLowerCase().includes(kw) ||
-      String(row.kodeSubBab || '').toLowerCase().includes(kw) ||
-      String(row.namaSubBab || '').toLowerCase().includes(kw) ||
-      String(row.kodeSubSubBab || '').toLowerCase().includes(kw) ||
-      String(row.namaSubSubBab || '').toLowerCase().includes(kw) ||
-      String(row.detailPenjelasan || '').toLowerCase().includes(kw) ||
-      String(row.contohRedaksi || '').toLowerCase().includes(kw) ||
-      String(row.statusPajak || '').toLowerCase().includes(kw) ||
-      String(row.catatanPosting || '').toLowerCase().includes(kw)
-    );
-  });
-
-  currentRenderedRows = filteredList;
+  const kw = (filterKeyword || '').toLowerCase().trim();
+  const kwDigits = kw.replace(/[^0-9]/g, '');
 
   if (rawList.length === 0) {
     container.innerHTML = `
-      <div class="p-12 text-center glass-panel rounded-2xl space-y-3">
-        <svg class="w-10 h-10 mx-auto text-blue-500 animate-spin" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
-        <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">Menyinkronkan Database dari Google Spreadsheet...</p>
-        <p class="text-xs text-slate-500">Menghubungkan langsung ke tab "COA OPEX 2021 Presisi Full". Data akan muncul dalam sekejap.</p>
-        <button onclick="fetchFromGoogleSheets(true)" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-500 transition-all">Muat Ulang Sekarang</button>
+      <div class="p-8 rounded-2xl glass-panel text-center space-y-2.5 border border-slate-200/60 dark:border-white/10">
+        <div class="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center mx-auto">
+          <i data-lucide="refresh-cw" class="w-5 h-5 ${window.appState.coaLoading ? 'animate-spin' : ''}"></i>
+        </div>
+        <h4 class="text-sm font-bold text-slate-900 dark:text-white">
+          ${window.appState.coaLoading ? 'Menyinkronkan Master GL Reference...' : 'Database Master GL Belum Dimuat'}
+        </h4>
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          Klik tombol Sinkron Sheet di atas untuk menarik data terbaru dari Google Spreadsheet.
+        </p>
       </div>
     `;
     return;
   }
 
-  if (filteredList.length === 0) {
+  // Filter data
+  const filtered = rawList.filter(row => {
+    if (!matchesBabFilter(row, babFilter)) return false;
+    if (!kw) return true;
+
+    const hay = `${row.idPola} ${row.glAccount} ${row.namaGLAccount} ${row.kategoriBab} ${row.kodeYYY} ${row.statusKode} ${row.aktivitasInti} ${row.konteksPilihan} ${row.contohBPHRiil} ${row.catatanAuditPajak}`.toLowerCase();
+    if (hay.includes(kw)) return true;
+    if (kwDigits.length >= 3 && row.glAccount.includes(kwDigits)) return true;
+    return false;
+  });
+
+  if (filtered.length === 0) {
+    const safeKw = escCoaHtml(filterKeyword).replace(/'/g, "\\'");
     container.innerHTML = `
-      <div class="p-12 text-center glass-panel rounded-2xl space-y-3">
-        <svg class="w-10 h-10 mx-auto text-slate-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
-        <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">Tidak ada data COA yang cocok</p>
-        <p class="text-xs text-slate-500">Kata kunci "${filterKeyword}" tidak ditemukan pada database COA Astra SO.</p>
-        <button onclick="handleCoaSearchInput(''); document.getElementById('coaFilterInput').value='';" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-500 transition-all">Reset Pencarian</button>
+      <div class="p-8 text-center glass-panel rounded-2xl space-y-3 border border-slate-200/60 dark:border-white/10">
+        <p class="text-xs text-slate-500 dark:text-slate-400">Kata kunci <strong>"${escCoaHtml(filterKeyword)}"</strong> belum ditemukan pada Master GL Reference.</p>
+        <div class="flex items-center justify-center gap-2 flex-wrap">
+          <button onclick="handleCoaSearchInput(''); const i=document.getElementById('coaFilterInput'); if(i) i.value=''; setCoaBabFilter('ALL');" class="px-3 py-1.5 rounded-xl glass-panel text-xs font-semibold hover:text-blue-500">
+            Reset Filter
+          </button>
+          <button onclick="openContributeModal('ADD_PATTERN', { aktivitasInti: '${safeKw}' })" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Tambah Pola Baru (Nama + NPK)</span>
+          </button>
+        </div>
       </div>
     `;
     return;
   }
 
-  // 2. Hitung Paginasi
-  const totalItems = filteredList.length;
+  // Paginasi
+  const totalItems = filtered.length;
   const pageSize = coaViewState.pageSize;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  
-  if (coaViewState.page > totalPages) {
-    coaViewState.page = totalPages;
-  }
+  if (coaViewState.page > totalPages) coaViewState.page = totalPages;
+
   const currentPage = coaViewState.page;
   const startIndex = (currentPage - 1) * pageSize;
   const endIndex = Math.min(totalItems, startIndex + pageSize);
-  const pageItems = filteredList.slice(startIndex, endIndex);
+  const pageItems = filtered.slice(startIndex, endIndex);
 
-  // 3. Render Baris-baris Tabel
-  const tableRowsHtml = pageItems.map((row, idxOnPage) => {
-    const globalIdx = startIndex + idxOnPage;
-    const isBabHeader = (!row.kodeSubBab || row.kodeSubBab === '-') && (!row.kodeSubSubBab || row.kodeSubSubBab === '-');
-    const isSubBabHeader = row.kodeSubBab && row.kodeSubBab !== '-' && (!row.kodeSubSubBab || row.kodeSubSubBab === '-') && String(row.catatanPosting || '').toLowerCase().includes('sub-bab');
-    const isLeaf = (row.kodeSubSubBab && row.kodeSubSubBab !== '-') || (!isBabHeader && !isSubBabHeader);
+  const tableRowsHtml = pageItems.map((row, idx) => {
+    const num = startIndex + idx + 1;
+    const isExpanded = coaViewState.expandedIds.has(row.idPola);
+    const bucket = classifyBabBucket(row);
 
-    const postingCode = (row.kodeSubSubBab && row.kodeSubSubBab !== '-') ? row.kodeSubSubBab : (row.kodeSubBab && row.kodeSubBab !== '-' ? row.kodeSubBab : '');
-    const postingName = (row.namaSubSubBab && row.namaSubSubBab !== '-') ? row.namaSubSubBab : (row.namaSubBab && row.namaSubBab !== '-' ? row.namaSubBab : row.kategoriBab);
+    const babBadgeCls = bucket === '700'
+      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+      : bucket === '710'
+        ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20'
+        : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20';
 
-    const isExpanded = coaViewState.expandedIndices.has(globalIdx);
+    const hasYyy = row.kodeYYY && row.kodeYYY.length === 3;
+    const yyyMeaning = hasYyy && typeof getActivityCodeDescription === 'function'
+      ? getActivityCodeDescription(row.kodeYYY)
+      : '';
 
-    // Kategori BAB Pill Theme
-    const babCode = String(row.kodeBab || '720').trim();
-    let babBadgeColor = 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20';
-    if (babCode.startsWith('70')) {
-      babBadgeColor = 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20';
-    } else if (babCode.startsWith('71')) {
-      babBadgeColor = 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20';
-    }
+    const yyyBadgeHtml = hasYyy
+      ? `<span class="px-2 py-0.5 rounded-md font-mono font-bold text-[11px] bg-blue-600/12 text-blue-600 dark:text-blue-400 border border-blue-500/25" title="${escCoaHtml(yyyMeaning)}">${escCoaHtml(row.kodeYYY)}</span>`
+      : `<button type="button" onclick="event.stopPropagation(); openEditPatternModal('${escCoaHtml(row.idPola)}')" class="px-2 py-0.5 rounded-md font-mono font-bold text-[10px] bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 transition-colors whitespace-nowrap" title="Klik untuk melengkapi Kode YYY">+ Isi YYY</button>`;
 
-    // Badge Pajak
-    let taxBadge = `<span class="text-slate-400 text-[10px]">-</span>`;
-    const tax = String(row.statusPajak || '').trim();
-    if (tax && tax !== '-') {
-      if (tax.toLowerCase().includes('bukan') || tax.toLowerCase().includes('non')) {
-        taxBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-500/10 text-slate-500 dark:text-slate-400 border border-slate-500/20 whitespace-nowrap">${tax}</span>`;
-      } else if (tax.toLowerCase().includes('pph 23') || tax.toLowerCase().includes('pph 21')) {
-        taxBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 whitespace-nowrap">${tax}</span>`;
-      } else if (tax.toLowerCase().includes('ppn') || tax.toLowerCase().includes('4(2)')) {
-        taxBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 whitespace-nowrap">${tax}</span>`;
-      } else {
-        taxBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-500 border border-blue-500/20 whitespace-nowrap">${tax}</span>`;
-      }
-    }
+    const tax = row.catatanAuditPajak || '';
+    const isObyekPph = tax.toLowerCase().includes('obyek pph') && !tax.toLowerCase().includes('bukan');
+    const taxBadgeHtml = tax
+      ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap border ${isObyekPph ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/25' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20'}">${escCoaHtml(tax)}</span>`
+      : `<span class="text-slate-400 text-[10px]">-</span>`;
 
-    // Badge Posting / Tipe
-    let postingBadge = `<span class="text-slate-400 text-[10px]">-</span>`;
-    const posting = String(row.catatanPosting || '').trim();
-    if (posting) {
-      if (posting.includes('Category') || isBabHeader) {
-        postingBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">BAB Header</span>`;
-      } else if (posting.includes('SAP-HR')) {
-        postingBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-500/10 text-sky-500 border border-sky-500/20 whitespace-nowrap">SAP-HR</span>`;
-      } else if (isSubBabHeader) {
-        postingBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-500/10 text-slate-500 border border-slate-500/20">Sub-Bab</span>`;
-      } else {
-        postingBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">Opex Leaf</span>`;
-      }
-    }
+    const safeId = escCoaHtml(row.idPola).replace(/'/g, "\\'");
 
-    // Row Background Styling
-    let rowBg = 'hover:bg-blue-500/5 transition-all border-b border-slate-200/40 dark:border-white/5';
-    if (isBabHeader) {
-      rowBg = 'bg-slate-100/70 dark:bg-white/5 font-semibold border-b border-slate-200/70 dark:border-white/10';
-    } else if (isExpanded) {
-      rowBg = 'bg-blue-500/10 dark:bg-blue-500/15 border-b border-blue-500/30';
-    }
-
-    // Detail Expand Content (Hanya render jika dibuka untuk hemat memori)
-    let expandedDrawerHtml = '';
+    let expandedHtml = '';
     if (isExpanded) {
-      expandedDrawerHtml = `
-        <tr class="bg-blue-500/5 dark:bg-blue-500/10 border-b border-blue-500/20 animate-fadeIn">
-          <td colspan="7" class="p-3 sm:p-5">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 text-xs font-sans">
-              <!-- Detail Penjelasan & Coverage -->
-              <div class="p-3 sm:p-3.5 rounded-xl bg-white/70 dark:bg-slate-900/60 border border-slate-200/60 dark:border-white/10 space-y-1.5 shadow-sm">
-                <div class="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200">
-                  <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg>
-                  <span>Detail Penjelasan & Cakupan Beban</span>
+      expandedHtml = `
+        <tr class="bg-blue-500/5 dark:bg-blue-500/10 border-b border-blue-500/20">
+          <td colspan="7" class="p-3.5 sm:p-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-sans">
+              <div class="p-3.5 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-white/10 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-slate-800 dark:text-slate-100">Konteks Pilihan & Audit</span>
+                  <span class="font-mono text-[10px] text-slate-400">${escCoaHtml(row.idPola)} · Skor SAP: ${row.skorPopularitas}</span>
                 </div>
-                <p class="text-slate-600 dark:text-slate-300 leading-relaxed text-xs">
-                  ${row.detailPenjelasan && row.detailPenjelasan !== '-' ? row.detailPenjelasan : 'Tidak ada catatan penjelasan khusus.'}
-                </p>
-                <div class="pt-2 flex items-center gap-2 text-[11px] text-slate-500 font-mono">
-                  <span>Sub-Bab: <strong>${row.namaSubBab || '-'}</strong> (${row.kodeSubBab || '-'})</span>
-                </div>
+                <p class="text-slate-600 dark:text-slate-300 leading-relaxed">${escCoaHtml(row.konteksPilihan || '-')}</p>
+                ${yyyMeaning ? `<p class="text-[11px] font-mono text-blue-600 dark:text-blue-400">Kode ${escCoaHtml(row.kodeYYY)}: ${escCoaHtml(yyyMeaning)}</p>` : ''}
+                <p class="text-[11px] text-slate-500 font-mono">Kategori: <strong>${escCoaHtml(row.kategoriBab || '-')}</strong></p>
               </div>
 
-              <!-- Contoh Redaksi Teks & Catatan Posting -->
-              <div class="p-3 sm:p-3.5 rounded-xl bg-white/70 dark:bg-slate-900/60 border border-slate-200/60 dark:border-white/10 space-y-2 shadow-sm flex flex-col justify-between">
-                <div>
-                  <div class="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200 mb-1">
-                    <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
-                    <span>Contoh Redaksi Teks Voucher / BPH Baku</span>
+              <div class="p-3.5 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-white/10 space-y-2 flex flex-col justify-between">
+                <div class="space-y-1.5">
+                  <span class="font-bold text-slate-800 dark:text-slate-100 block">Template & Contoh Teks BPH Riil</span>
+                  <div class="font-mono text-[11px] text-blue-700 dark:text-blue-300 bg-blue-500/10 px-2.5 py-2 rounded-lg border border-blue-500/20 break-words">
+                    ${escCoaHtml(row.contohBPHRiil || row.templateBPH || '-')}
                   </div>
-                  <p class="font-mono text-xs text-blue-600 dark:text-blue-400 bg-blue-500/5 dark:bg-blue-500/15 p-2 rounded-lg border border-blue-500/20">
-                    ${row.contohRedaksi && row.contohRedaksi !== '-' ? `"${row.contohRedaksi}"` : 'Format redaksi bebas sesuai transaksi operasional cabang.'}
-                  </p>
+                  <p class="text-[10px] font-mono text-slate-400 break-words">Template: ${escCoaHtml(row.templateBPH || '-')}</p>
                 </div>
-                
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 text-[11px]">
-                  <span class="text-slate-500 font-mono">Status Pajak: <strong>${row.statusPajak || '-'}</strong></span>
-                  ${postingCode ? `
-                    <button 
-                      type="button" 
-                      onclick="useCoaRow(${globalIdx})" 
-                      class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold transition-all shadow-sm flex items-center justify-center gap-1.5 w-full sm:w-auto"
-                    >
-                      <span>Buka Detail & Teks BPH</span>
-                    </button>
-                  ` : ''}
+
+                <div class="flex items-center justify-end gap-2 pt-1.5 flex-wrap">
+                  <button type="button" onclick="openEditPatternModal('${safeId}')" class="px-3 py-1.5 rounded-lg glass-panel hover:text-blue-500 text-xs font-semibold inline-flex items-center gap-1.5">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    <span>${hasYyy ? 'Edit Pola' : 'Lengkapi Kode YYY'}</span>
+                  </button>
+                  <button type="button" onclick="openAccountReferenceModal('${safeId}')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5">
+                    <i data-lucide="file-badge-2" class="w-3.5 h-3.5"></i>
+                    <span>Buka Generator BPH</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -411,195 +234,101 @@ function renderCoaTable(container, filterKeyword = '', babFilter = 'ALL') {
     }
 
     return `
-      <tr class="${rowBg} cursor-pointer group" onclick="toggleCoaRowDetail(${globalIdx})">
-        <!-- 1. No -->
-        <td class="py-2.5 sm:py-3 px-2 sm:px-3 text-center font-mono text-[11px] text-slate-400 select-none">${globalIdx + 1}</td>
-        
-        <!-- 2. Kode Akun -->
-        <td class="py-2.5 sm:py-3 px-2.5 sm:px-3.5 font-mono font-bold text-xs text-blue-600 dark:text-blue-400 whitespace-nowrap">
-          <div class="flex items-center gap-1.5">
-            <span>${postingCode || row.kodeBab || '-'}</span>
-            ${postingCode ? `
-              <button 
-                type="button" 
-                onclick="event.stopPropagation(); copyCoaCode('${postingCode}')" 
-                title="Salin kode" 
-                class="opacity-0 group-hover:opacity-100 p-0.5 rounded text-slate-400 hover:text-blue-500 transition-opacity"
-              >
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125H4.125A1.125 1.125 0 013 20.625V7.875c0-.621.504-1.125 1.125-1.125H7.5m8.25 10.375l3.75-3.75m0 0l-3.75-3.75m3.75 3.75H10.5"/></svg>
-              </button>
-            ` : ''}
-          </div>
-        </td>
+      <tr class="${isExpanded ? 'bg-blue-500/10 dark:bg-blue-500/15 border-b border-blue-500/30' : 'hover:bg-blue-500/5 transition-all border-b border-slate-200/40 dark:border-white/5'} cursor-pointer group" onclick="toggleCoaRowDetail('${safeId}')">
+        <td class="py-2.5 sm:py-3 px-2 sm:px-3 text-center font-mono text-[11px] text-slate-400 select-none">${num}</td>
 
-        <!-- 3. Nama Akun -->
-        <td class="py-2.5 sm:py-3 px-2.5 sm:px-3.5 text-xs text-slate-900 dark:text-white font-medium min-w-[170px] sm:min-w-[200px]">
-          <div class="flex items-center gap-2">
-            <span class="font-semibold">${postingName}</span>
-            ${row.detailPenjelasan && row.detailPenjelasan !== '-' ? `
-              <span class="text-[10px] text-slate-400 font-normal hidden lg:inline truncate max-w-[220px]">
-                &bull; ${row.detailPenjelasan}
-              </span>
-            ` : ''}
-          </div>
-        </td>
-
-        <!-- 4. Kategori BAB -->
         <td class="py-2.5 sm:py-3 px-2.5 sm:px-3.5 whitespace-nowrap">
-          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${babBadgeColor}">
-            BAB ${row.kodeBab || '-'}
+          <div class="flex items-center gap-1.5">
+            <span class="font-mono font-bold text-xs text-blue-600 dark:text-blue-400">${escCoaHtml(row.glAccount)}</span>
+            <button type="button" onclick="event.stopPropagation(); copyCoaCode('${escCoaHtml(row.glAccount)}')" title="Salin GL Account" class="opacity-0 group-hover:opacity-100 p-0.5 rounded text-slate-400 hover:text-blue-500 transition-opacity">
+              <i data-lucide="copy" class="w-3 h-3"></i>
+            </button>
+          </div>
+          <span class="text-[10px] font-mono text-slate-400">${escCoaHtml(row.idPola)}</span>
+        </td>
+
+        <td class="py-2.5 sm:py-3 px-2.5 sm:px-3.5 min-w-[200px]">
+          <p class="text-xs font-bold text-slate-900 dark:text-white leading-snug">${escCoaHtml(row.aktivitasInti || row.namaGLAccount)}</p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[280px]">${escCoaHtml(row.namaGLAccount)}</p>
+        </td>
+
+        <td class="py-2.5 sm:py-3 px-2.5 sm:px-3.5 text-center whitespace-nowrap">
+          ${yyyBadgeHtml}
+        </td>
+
+        <td class="py-2.5 sm:py-3 px-2.5 sm:px-3.5 whitespace-nowrap">
+          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${babBadgeCls}">
+            ${escCoaHtml(row.kategoriBab || ('BAB ' + bucket))}
           </span>
         </td>
 
-        <!-- 5. Status Pajak -->
-        <td class="py-2.5 sm:py-3 px-2 sm:px-3 text-center whitespace-nowrap">${taxBadge}</td>
+        <td class="py-2.5 sm:py-3 px-2 sm:px-3 text-center whitespace-nowrap">
+          ${taxBadgeHtml}
+        </td>
 
-        <!-- 6. Catatan Sistem -->
-        <td class="py-2.5 sm:py-3 px-2 sm:px-3 text-center whitespace-nowrap">${postingBadge}</td>
-
-        <!-- 7. Aksi Interaktif -->
         <td class="py-2.5 sm:py-3 px-2 sm:px-3 text-right whitespace-nowrap" onclick="event.stopPropagation()">
           <div class="flex items-center gap-1.5 justify-end">
-            ${isLeaf && postingCode ? `
-              <button 
-                type="button" 
-                onclick="useCoaRow(${globalIdx})" 
-                class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold transition-all shadow-sm flex items-center gap-1 active:scale-95"
-                title="Buka detail nomor akun & generator Teks BPH"
-              >
-                <span>BPH</span>
-              </button>
-            ` : ''}
-            
-            <button 
-              type="button" 
-              onclick="toggleCoaRowDetail(${globalIdx})" 
-              class="p-1 rounded-lg border border-slate-200 dark:border-white/10 text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 transition-all text-[11px] flex items-center gap-1"
-              title="Lihat detail penjelasan & coverage"
-            >
-              <svg class="w-3.5 h-3.5 transform transition-transform ${isExpanded ? 'rotate-180 text-blue-500' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+            <button type="button" onclick="openAccountReferenceModal('${safeId}')" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold transition-all shadow-sm active:scale-95" title="Buka Detail & Generator Teks BPH">
+              BPH
+            </button>
+            <button type="button" onclick="openEditPatternModal('${safeId}')" class="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-black/5 dark:hover:bg-white/5 transition-all" title="Edit / Lengkapi Kode YYY">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
             </button>
           </div>
         </td>
       </tr>
-      ${expandedDrawerHtml}
+      ${expandedHtml}
     `;
   }).join('');
 
-  // 4. Render Kontrol Paginasi
-  let paginationControlsHtml = '';
-  if (totalPages > 1 || totalItems > 25) {
-    paginationControlsHtml = `
-      <div class="px-3.5 sm:px-4 py-2.5 sm:py-3 border-t border-slate-200/60 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 bg-black/5 dark:bg-white/5 text-[11px] sm:text-xs font-mono">
-        <!-- Info Rentang Data -->
-        <div class="text-slate-500 dark:text-slate-400">
-          Menampilkan <strong class="text-slate-900 dark:text-white">${startIndex + 1}</strong> - <strong class="text-slate-900 dark:text-white">${endIndex}</strong> dari <strong class="text-slate-900 dark:text-white">${totalItems}</strong> baris akun
+  const paginationHtml = (totalPages > 1 || totalItems > 25) ? `
+    <div class="px-3.5 sm:px-4 py-2.5 sm:py-3 border-t border-slate-200/60 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-black/5 dark:bg-white/5 text-[11px] sm:text-xs font-mono">
+      <div class="text-slate-500 dark:text-slate-400">
+        Menampilkan <strong class="text-slate-900 dark:text-white">${startIndex + 1}</strong> - <strong class="text-slate-900 dark:text-white">${endIndex}</strong> dari <strong class="text-slate-900 dark:text-white">${totalItems}</strong> pola
+      </div>
+      <div class="flex items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto">
+        <div class="flex items-center gap-1.5 text-slate-500">
+          <span>Baris:</span>
+          <select onchange="setCoaPageSize(Number(this.value))" class="glass-input px-2 py-1 rounded-lg text-xs font-mono focus:outline-none">
+            <option value="25" ${pageSize === 25 ? 'selected' : ''}>25</option>
+            <option value="50" ${pageSize === 50 ? 'selected' : ''}>50</option>
+            <option value="100" ${pageSize === 100 ? 'selected' : ''}>100</option>
+            <option value="9999" ${pageSize >= 9999 ? 'selected' : ''}>Semua</option>
+          </select>
         </div>
-
-        <!-- Tombol Halaman & Pilihan Baris -->
-        <div class="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3 w-full sm:w-auto">
-          <!-- Pilihan Baris per Halaman -->
-          <div class="flex items-center gap-1.5 text-slate-500">
-            <span>Baris:</span>
-            <select 
-              onchange="setCoaPageSize(Number(this.value))" 
-              class="glass-input px-2 py-1 rounded-lg text-xs font-mono focus:outline-none"
-            >
-              <option value="25" ${pageSize === 25 ? 'selected' : ''}>25</option>
-              <option value="50" ${pageSize === 50 ? 'selected' : ''}>50</option>
-              <option value="100" ${pageSize === 100 ? 'selected' : ''}>100</option>
-              <option value="9999" ${pageSize >= 9999 ? 'selected' : ''}>Semua</option>
-            </select>
-          </div>
-
-          <!-- Navigasi Page -->
-          <div class="flex items-center gap-1">
-            <button 
-              type="button" 
-              onclick="setCoaPage(${currentPage - 1})" 
-              ${currentPage === 1 ? 'disabled class="px-2.5 py-1 rounded-lg border border-slate-200/40 dark:border-white/5 text-slate-300 dark:text-slate-600 cursor-not-allowed"' : 'class="px-2.5 py-1 rounded-lg border border-slate-200/60 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 transition-all"'}
-            >
-              &larr; Prev
-            </button>
-
-            <span class="px-2.5 py-1 rounded-lg bg-blue-600/10 text-blue-600 dark:text-blue-400 font-bold border border-blue-500/20">
-              ${currentPage} / ${totalPages}
-            </span>
-
-            <button 
-              type="button" 
-              onclick="setCoaPage(${currentPage + 1})" 
-              ${currentPage === totalPages ? 'disabled class="px-2.5 py-1 rounded-lg border border-slate-200/40 dark:border-white/5 text-slate-300 dark:text-slate-600 cursor-not-allowed"' : 'class="px-2.5 py-1 rounded-lg border border-slate-200/60 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 transition-all"'}
-            >
-              Next &rarr;
-            </button>
-          </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="setCoaPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled class="px-2.5 py-1 rounded-lg border border-slate-200/40 dark:border-white/5 text-slate-300 dark:text-slate-600 cursor-not-allowed"' : 'class="px-2.5 py-1 rounded-lg border border-slate-200/60 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300"'}>&larr; Prev</button>
+          <span class="px-2 font-bold text-slate-800 dark:text-white">${currentPage}/${totalPages}</span>
+          <button onclick="setCoaPage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled class="px-2.5 py-1 rounded-lg border border-slate-200/40 dark:border-white/5 text-slate-300 dark:text-slate-600 cursor-not-allowed"' : 'class="px-2.5 py-1 rounded-lg border border-slate-200/60 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300"'}>Next &rarr;</button>
         </div>
       </div>
-    `;
-  }
+    </div>
+  ` : '';
 
-  const isLiveDb = Array.isArray(window.appState.masterCoa) && window.appState.masterCoa.length > 0;
-
-  // 5. Rakit Keseluruhan Tampilan Tabel
   container.innerHTML = `
     <div class="glass-panel rounded-2xl overflow-hidden shadow-sm border border-slate-200/70 dark:border-white/10">
-      <!-- Top Info Bar -->
-      <div class="px-3.5 sm:px-5 py-2.5 sm:py-3 border-b border-slate-200/60 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2 bg-black/5 dark:bg-white/5">
+      <div class="px-3.5 sm:px-5 py-2.5 sm:py-3 border-b border-slate-200/60 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-1 bg-black/5 dark:bg-white/5">
         <div class="flex items-center gap-2 text-[11px] sm:text-xs font-mono">
-          <span class="w-2 h-2 rounded-full ${isLiveDb ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}"></span>
-          <span class="font-bold text-slate-800 dark:text-slate-200">${isLiveDb ? 'Spreadsheet Realtime' : 'Database COA Astra SO'}</span>
-          <span class="text-slate-400 dark:text-slate-500">&bull; ${totalItems} Baris</span>
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span class="font-bold text-slate-800 dark:text-slate-200">Master GL Reference</span>
+          <span class="text-slate-400">&bull; ${totalItems} Pola BPH</span>
         </div>
         <div class="text-[10px] sm:text-[11px] text-slate-400 font-mono">
-          Tap baris untuk detail penjelasan & coverage
+          Tap baris untuk konteks & contoh BPH riil
         </div>
       </div>
 
-      <!-- Responsive Table Grid -->
-      <div class="overflow-x-auto max-h-[72vh] overflow-y-auto">
+      <div class="overflow-x-auto max-h-[70vh] overflow-y-auto custom-scrollbar">
         <table class="w-full text-left border-collapse">
           <thead class="sticky top-0 z-20 shadow-sm">
             <tr class="text-[10px] sm:text-[11px] font-mono tracking-wider select-none">
-              <th class="py-2.5 sm:py-3.5 px-2 sm:px-3 text-center w-10 sm:w-12 bg-slate-200/95 dark:bg-[#0c1322] text-slate-600 dark:text-slate-300 border-b-2 border-blue-600 dark:border-blue-500 border-r border-slate-300/70 dark:border-white/10 font-bold backdrop-blur-md">
-                <span class="inline-flex items-center justify-center">#</span>
-              </th>
-              <th class="py-2.5 sm:py-3.5 px-2.5 sm:px-3.5 whitespace-nowrap bg-slate-200/95 dark:bg-[#0c1322] border-b-2 border-blue-600 dark:border-blue-500 border-r border-slate-300/70 dark:border-white/10 font-bold backdrop-blur-md">
-                <div class="flex items-center gap-1.5 text-blue-700 dark:text-blue-400">
-                  <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 8.25h13.5m-13.5 7.5h13.5"/></svg>
-                  <span>KODE COA</span>
-                </div>
-              </th>
-              <th class="py-2.5 sm:py-3.5 px-2.5 sm:px-3.5 whitespace-nowrap bg-slate-200/95 dark:bg-[#0c1322] border-b-2 border-blue-600 dark:border-blue-500 border-r border-slate-300/70 dark:border-white/10 font-bold backdrop-blur-md">
-                <div class="flex items-center gap-1.5 text-slate-800 dark:text-slate-100">
-                  <svg class="w-3.5 h-3.5 flex-shrink-0 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
-                  <span>NAMA AKUN & SUB-BAB</span>
-                </div>
-              </th>
-              <th class="py-2.5 sm:py-3.5 px-2.5 sm:px-3.5 whitespace-nowrap bg-slate-200/95 dark:bg-[#0c1322] border-b-2 border-blue-600 dark:border-blue-500 border-r border-slate-300/70 dark:border-white/10 font-bold backdrop-blur-md">
-                <div class="flex items-center gap-1.5 text-indigo-700 dark:text-indigo-400">
-                  <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z"/></svg>
-                  <span>KATEGORI BAB</span>
-                </div>
-              </th>
-              <th class="py-2.5 sm:py-3.5 px-2.5 sm:px-3.5 text-center whitespace-nowrap bg-slate-200/95 dark:bg-[#0c1322] border-b-2 border-blue-600 dark:border-blue-500 border-r border-slate-300/70 dark:border-white/10 font-bold backdrop-blur-md">
-                <div class="inline-flex items-center justify-center gap-1.5 text-amber-700 dark:text-amber-400">
-                  <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
-                  <span>STATUS PAJAK</span>
-                </div>
-              </th>
-              <th class="py-2.5 sm:py-3.5 px-2.5 sm:px-3.5 text-center whitespace-nowrap bg-slate-200/95 dark:bg-[#0c1322] border-b-2 border-blue-600 dark:border-blue-500 border-r border-slate-300/70 dark:border-white/10 font-bold backdrop-blur-md">
-                <div class="inline-flex items-center justify-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-                  <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12"/></svg>
-                  <span>TIPE AKUN</span>
-                </div>
-              </th>
-              <th class="py-2.5 sm:py-3.5 px-2.5 sm:px-3.5 text-right whitespace-nowrap w-24 sm:w-28 bg-slate-200/95 dark:bg-[#0c1322] border-b-2 border-blue-600 dark:border-blue-500 font-bold backdrop-blur-md">
-                <div class="inline-flex items-center justify-end gap-1.5 text-slate-700 dark:text-slate-300 w-full">
-                  <svg class="w-3.5 h-3.5 flex-shrink-0 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
-                  <span>AKSI</span>
-                </div>
-              </th>
+              <th class="py-3 px-2.5 text-center w-10 bg-slate-200/95 dark:bg-[#0c1322] text-slate-600 dark:text-slate-300 border-b-2 border-blue-600 dark:border-blue-500 border-r border-slate-300/70 dark:border-white/10 font-bold">#</th>
+              <th class="py-3 px-3 whitespace-nowrap bg-slate-200/95 dark:bg-[#0c1322] text-blue-700 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-500 border-r border-slate-300/70 dark:border-white/10 font-bold">GL ACCOUNT</th>
+              <th class="py-3 px-3 whitespace-nowrap bg-slate-200/95 dark:bg-[#0c1322] text-slate-800 dark:text-slate-100 border-b-2 border-blue-600 dark:border-blue-500 border-r border-slate-300/70 dark:border-white/10 font-bold">AKTIVITAS & NAMA GL</th>
+              <th class="py-3 px-3 text-center whitespace-nowrap bg-slate-200/95 dark:bg-[#0c1322] text-sky-700 dark:text-sky-400 border-b-2 border-blue-600 dark:border-blue-500 border-r border-slate-300/70 dark:border-white/10 font-bold">KODE YYY</th>
+              <th class="py-3 px-3 whitespace-nowrap bg-slate-200/95 dark:bg-[#0c1322] text-indigo-700 dark:text-indigo-400 border-b-2 border-blue-600 dark:border-blue-500 border-r border-slate-300/70 dark:border-white/10 font-bold">KATEGORI BAB</th>
+              <th class="py-3 px-3 text-center whitespace-nowrap bg-slate-200/95 dark:bg-[#0c1322] text-amber-700 dark:text-amber-400 border-b-2 border-blue-600 dark:border-blue-500 border-r border-slate-300/70 dark:border-white/10 font-bold">PAJAK / AUDIT</th>
+              <th class="py-3 px-3 text-right whitespace-nowrap w-24 bg-slate-200/95 dark:bg-[#0c1322] text-slate-700 dark:text-slate-300 border-b-2 border-blue-600 dark:border-blue-500 font-bold">AKSI</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200/40 dark:divide-white/5 font-sans">
@@ -607,467 +336,351 @@ function renderCoaTable(container, filterKeyword = '', babFilter = 'ALL') {
           </tbody>
         </table>
       </div>
-
-      <!-- Pagination Footer -->
-      ${paginationControlsHtml}
+      ${paginationHtml}
     </div>
   `;
 }
 
 /**
- * Helper untuk warna badge status pajak
- */
-function getCoaTaxBadgeClass(tax) {
-  const t = String(tax || '').toLowerCase();
-  if (t.includes('bukan') || t.includes('non')) {
-    return 'bg-slate-500/10 text-slate-500 dark:text-slate-400 border border-slate-500/20';
-  } else if (t.includes('pph 23') || t.includes('pph 21')) {
-    return 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20';
-  } else if (t.includes('ppn') || t.includes('4(2)')) {
-    return 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20';
-  }
-  return 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20';
-}
-
-/**
- * Toggle Accordion Sub-Bab pada tampilan Hierarki
- */
-function toggleSubBabAccordion(sgId) {
-  if (!coaViewState.expandedTreeSubBabs) {
-    coaViewState.expandedTreeSubBabs = new Set();
-  }
-
-  const isCurrentlyOpen = coaViewState.expandedTreeSubBabs.has(sgId);
-  const willBeOpen = !isCurrentlyOpen;
-
-  if (willBeOpen) {
-    coaViewState.expandedTreeSubBabs.add(sgId);
-  } else {
-    coaViewState.expandedTreeSubBabs.delete(sgId);
-  }
-
-  const panel = document.getElementById(`panel-${sgId}`);
-  const chevron = document.getElementById(`chevron-${sgId}`);
-
-  if (panel) {
-    panel.classList.toggle('hidden', !willBeOpen);
-  }
-  if (chevron) {
-    chevron.classList.toggle('rotate-180', willBeOpen);
-    chevron.classList.toggle('text-blue-500', willBeOpen);
-  }
-}
-
-/**
- * Buka atau tutup semua Sub-Bab sekaligus
- */
-function expandAllSubBabs(expand = true) {
-  if (!coaViewState.expandedTreeSubBabs) {
-    coaViewState.expandedTreeSubBabs = new Set();
-  }
-
-  const container = document.getElementById('coaMainContainer') || document.getElementById('coaTreeContainer');
-  if (!container) return;
-
-  const panels = container.querySelectorAll('[id^="panel-"]');
-  const chevrons = container.querySelectorAll('[id^="chevron-"]');
-
-  panels.forEach(p => {
-    const sgId = p.id.replace('panel-', '');
-    if (expand) {
-      coaViewState.expandedTreeSubBabs.add(sgId);
-      p.classList.remove('hidden');
-    } else {
-      coaViewState.expandedTreeSubBabs.delete(sgId);
-      p.classList.add('hidden');
-    }
-  });
-
-  chevrons.forEach(c => {
-    c.classList.toggle('rotate-180', expand);
-    c.classList.toggle('text-blue-500', expand);
-  });
-}
-
-/**
- * Render Tampilan Kartu Pohon Hierarki (Tree View) yang Rapi, Responsif, & Bebas Berantakan
+ * MODE 2: HIERARKI DIKELOMPOKKAN BERDASARKAN KATEGORI BAB & GL ACCOUNT
  */
 function renderCoaTree(container, filterKeyword = '', babFilter = 'ALL') {
+  const rawList = getActiveCoaFlatList();
   const kw = (filterKeyword || '').toLowerCase().trim();
-  
-  // Pastikan tree selalu tersedia dari flat database
-  let db = window.appState.masterCoaTree;
-  if (!db || !Array.isArray(db) || db.length === 0) {
-    const flatList = getActiveCoaFlatList();
-    if (flatList && flatList.length > 0) {
-      db = buildCoaTreeFromFlatList(flatList);
-      window.appState.masterCoaTree = db;
-    }
-  }
-  db = db || window.astraCoaDatabase || [];
+  const kwDigits = kw.replace(/[^0-9]/g, '');
 
-  if (!db || db.length === 0) {
-    container.innerHTML = `<div class="p-8 text-center text-xs text-slate-400 glass-panel rounded-2xl">Database COA belum dimuat. Silakan sinkronkan data spreadsheet terlebih dahulu.</div>`;
+  const filtered = rawList.filter(row => {
+    if (!matchesBabFilter(row, babFilter)) return false;
+    if (!kw) return true;
+    const hay = `${row.idPola} ${row.glAccount} ${row.namaGLAccount} ${row.kategoriBab} ${row.kodeYYY} ${row.aktivitasInti} ${row.konteksPilihan}`.toLowerCase();
+    return hay.includes(kw) || (kwDigits.length >= 3 && row.glAccount.includes(kwDigits));
+  });
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="p-8 text-center text-xs text-slate-400 glass-panel rounded-2xl">Tidak ada pola GL yang cocok dengan filter yang dipilih.</div>`;
     return;
   }
 
-  // Hitung total data yang cocok
-  let totalVisibleAccounts = 0;
-  let totalVisibleSubgroups = 0;
+  // Group by Kategori_BAB -> GL_Account
+  const catMap = new Map();
+  filtered.forEach(row => {
+    const catKey = row.kategoriBab || `BAB ${classifyBabBucket(row)}`;
+    if (!catMap.has(catKey)) catMap.set(catKey, []);
+    catMap.get(catKey).push(row);
+  });
 
-  const colorClasses = {
-    emerald: {
-      text: 'text-emerald-600 dark:text-emerald-400',
-      dot: 'bg-emerald-500',
-      badge: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-    },
-    indigo: {
-      text: 'text-indigo-600 dark:text-indigo-400',
-      dot: 'bg-indigo-500',
-      badge: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30'
-    },
-    blue: {
-      text: 'text-blue-600 dark:text-blue-400',
-      dot: 'bg-blue-500',
-      badge: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30'
-    }
-  };
+  const sortedCats = Array.from(catMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
 
-  const groupsHtml = db.map(group => {
-    if (babFilter !== 'ALL') {
-      const gCode = String(group.groupCode || '').trim();
-      if (babFilter === '700' && !gCode.startsWith('70')) return '';
-      if (babFilter === '710' && !gCode.startsWith('71')) return '';
-      if (babFilter === '720' && !(gCode.startsWith('72') || gCode.startsWith('73') || gCode.startsWith('74') || gCode.startsWith('79'))) return '';
-      if (!['700', '710', '720'].includes(babFilter) && !gCode.startsWith(babFilter)) return '';
-    }
-
-    const cTheme = colorClasses[group.color] || colorClasses.blue;
-
-    const filteredSubgroups = (group.subgroups || []).map(sg => {
-      const matchedAccounts = (sg.accounts || []).filter(a => 
-        kw === '' || 
-        String(a.code || '').toLowerCase().includes(kw) || 
-        String(a.name || '').toLowerCase().includes(kw) || 
-        String(a.cc || '').toLowerCase().includes(kw) ||
-        String(a.tax || '').toLowerCase().includes(kw) ||
-        String(a.detail || '').toLowerCase().includes(kw) ||
-        String(a.example || '').toLowerCase().includes(kw)
-      );
-      return { ...sg, accounts: matchedAccounts };
-    }).filter(sg => sg.accounts.length > 0 || (kw !== '' && String(sg.name || '').toLowerCase().includes(kw)));
-
-    if (filteredSubgroups.length === 0) {
-      return '';
-    }
-
-    totalVisibleSubgroups += filteredSubgroups.length;
-    const groupAccountsCount = filteredSubgroups.reduce((sum, sg) => sum + sg.accounts.length, 0);
-    totalVisibleAccounts += groupAccountsCount;
+  const html = sortedCats.map(([catName, items], idx) => {
+    const grpId = `grp_${idx}`;
+    const isOpen = kw !== '' || coaViewState.expandedTreeGroups.has(grpId) || idx === 0;
+    const bucket = classifyBabBucket(items[0]);
+    const accentDot = bucket === '700' ? 'bg-emerald-500' : bucket === '710' ? 'bg-indigo-500' : 'bg-blue-500';
 
     return `
-      <div class="p-3.5 sm:p-5 rounded-2xl glass-panel space-y-3.5 sm:space-y-4 shadow-sm border border-slate-200/70 dark:border-white/10">
-        <!-- BAB Header -->
-        <div class="flex items-center justify-between border-b border-slate-200/60 dark:border-white/10 pb-3 flex-wrap gap-2">
-          <div class="flex items-center gap-2 font-mono font-bold text-xs sm:text-sm ${cTheme.text}">
-            <span class="w-2.5 h-2.5 rounded-full ${cTheme.dot}"></span>
-            <span>BAB ${group.groupCode} &bull; ${group.groupName}</span>
+      <div class="rounded-2xl glass-panel border border-slate-200/70 dark:border-white/10 overflow-hidden">
+        <button type="button" onclick="toggleSubBabAccordion('${grpId}')" class="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full ${accentDot} flex-shrink-0"></span>
+            <span class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">${escCoaHtml(catName)}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-black/5 dark:bg-white/10 text-slate-500 dark:text-slate-300 flex-shrink-0">${items.length} pola</span>
           </div>
-          <div class="flex items-center gap-2">
-            <span class="text-[10px] sm:text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-black/5 dark:bg-white/5 text-slate-600 dark:text-slate-300 font-semibold border border-slate-200/50 dark:border-white/5">
-              ${filteredSubgroups.length} Sub-Bab &bull; ${groupAccountsCount} Akun
-            </span>
-          </div>
-        </div>
+          <i id="chevron-${grpId}" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform ${isOpen ? 'rotate-180 text-blue-500' : ''}"></i>
+        </button>
 
-        <!-- Subgroups Accordion List -->
-        <div class="space-y-3">
-          ${filteredSubgroups.map((sg, sgIdx) => {
-            const sgId = `${group.groupCode}-${sg.code || sgIdx}`.replace(/[^a-zA-Z0-9_-]/g, '_');
-            
-            // Otomatis buka jika mencari kata kunci, atau jika belum ada set maka buka Sub-Bab pertama
-            const isOpen = kw !== '' || coaViewState.expandedTreeSubBabs.has(sgId) || (coaViewState.expandedTreeSubBabs.size === 0 && sgIdx === 0);
-            if (isOpen && !coaViewState.expandedTreeSubBabs.has(sgId)) {
-              coaViewState.expandedTreeSubBabs.add(sgId);
-            }
-
+        <div id="panel-${grpId}" class="${isOpen ? '' : 'hidden'} p-3 grid grid-cols-1 md:grid-cols-2 gap-2.5 border-t border-slate-200/60 dark:border-white/10 bg-black/[0.02] dark:bg-black/20">
+          ${items.map(row => {
+            const safeId = escCoaHtml(row.idPola).replace(/'/g, "\\'");
+            const hasYyy = row.kodeYYY && row.kodeYYY.length === 3;
             return `
-              <div class="rounded-xl border border-slate-200/80 dark:border-white/10 overflow-hidden bg-slate-50/50 dark:bg-slate-900/40 shadow-sm transition-all">
-                <!-- Sub-Bab Header (Clickable Bar) -->
-                <button 
-                  type="button" 
-                  onclick="toggleSubBabAccordion('${sgId}')" 
-                  class="w-full p-3 sm:px-4 sm:py-3 bg-slate-100/90 dark:bg-slate-800/80 hover:bg-blue-50/70 dark:hover:bg-slate-800 flex items-center justify-between gap-2.5 transition-all text-left select-none"
-                >
-                  <div class="flex items-center gap-2 min-w-0">
-                    <span class="px-2 py-0.5 rounded-lg bg-blue-600/10 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 font-mono font-bold text-xs border border-blue-500/20 flex-shrink-0">
-                      ${sg.code || '-'}
-                    </span>
-                    <span class="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100 truncate">
-                      ${sg.name || 'Beban Operasional'}
-                    </span>
+              <div class="p-3.5 rounded-xl bg-white/90 dark:bg-slate-900/85 border border-slate-200/70 dark:border-white/10 hover:border-blue-500/45 transition-all flex flex-col justify-between gap-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-md bg-blue-600/10 text-blue-600 dark:text-blue-400 font-mono font-bold text-xs border border-blue-500/20">${escCoaHtml(row.glAccount)}</span>
+                    ${hasYyy
+                      ? `<span class="px-1.5 py-0.5 rounded bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 font-mono font-bold text-[10px]">${escCoaHtml(row.kodeYYY)}</span>`
+                      : `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-mono font-bold text-[10px]">Perlu YYY</span>`}
                   </div>
-
-                  <div class="flex items-center gap-2 flex-shrink-0">
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-slate-200/80 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300">
-                      ${sg.accounts.length} Akun
-                    </span>
-                    <svg id="chevron-${sgId}" class="w-4 h-4 text-slate-400 transform transition-transform duration-200 ${isOpen ? 'rotate-180 text-blue-500' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/>
-                    </svg>
+                  <div class="flex items-center gap-1 flex-shrink-0">
+                    <button type="button" onclick="openEditPatternModal('${safeId}')" class="p-1 rounded-lg border border-slate-200 dark:border-white/10 text-slate-400 hover:text-blue-500" title="Edit / Lengkapi YYY">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button type="button" onclick="openAccountReferenceModal('${safeId}')" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold">
+                      Detail BPH
+                    </button>
                   </div>
-                </button>
-
-                <!-- Accounts Grid Panel -->
-                <div id="panel-${sgId}" class="${isOpen ? '' : 'hidden'} p-2.5 sm:p-3.5 grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3 border-t border-slate-200/60 dark:border-white/5 bg-slate-100/30 dark:bg-black/20">
-                  ${sg.accounts.map(acc => {
-                    const escName = (acc.name || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
-                    const escDetail = (acc.detail || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
-                    const taxBadgeStyle = getCoaTaxBadgeClass(acc.tax);
-
-                    return `
-                      <div class="p-3 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-slate-200/70 dark:border-white/10 hover:border-blue-500/50 hover:shadow-md transition-all flex flex-col justify-between gap-2.5">
-                        <!-- Top Row: Code Pill, Badges, & Action -->
-                        <div class="flex items-start justify-between gap-2">
-                          <div class="flex items-center gap-1.5 flex-wrap">
-                            <span class="px-2 py-0.5 rounded-md bg-blue-600/10 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 font-mono font-bold text-xs border border-blue-500/20">
-                              ${acc.code}
-                            </span>
-                            ${acc.tax && acc.tax !== '-' ? `
-                              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${taxBadgeStyle}">
-                                ${acc.tax}
-                              </span>
-                            ` : ''}
-                            <span class="px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-500 dark:text-slate-400 bg-slate-200/60 dark:bg-slate-800 border border-slate-300/40 dark:border-white/5">
-                              ${acc.cc || 'Opex'}
-                            </span>
-                          </div>
-
-                          <button 
-                            type="button" 
-                            onclick="useCoaInTransaction('${acc.code}', '${escName}', '${escDetail}', '${acc.tax || '-'}')" 
-                            class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold transition-all shadow-sm flex items-center gap-1 flex-shrink-0 active:scale-95"
-                            title="Buka detail nomor akun & generator Teks BPH"
-                          >
-                            <span>Detail BPH</span>
-                            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
-                          </button>
-                        </div>
-
-                        <!-- Middle Row: Nama Akun -->
-                        <div>
-                          <h4 class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white leading-snug">
-                            ${acc.name}
-                          </h4>
-                        </div>
-
-                        <!-- Bottom Row: Detail & Redaksi Baku -->
-                        ${((acc.detail && acc.detail !== '-') || (acc.example && acc.example !== '-')) ? `
-                          <div class="pt-2 border-t border-slate-200/50 dark:border-white/5 space-y-1.5 text-[11px]">
-                            ${acc.detail && acc.detail !== '-' ? `
-                              <p class="text-slate-600 dark:text-slate-400 leading-relaxed text-[11px]">
-                                <span class="font-semibold text-slate-700 dark:text-slate-300">Coverage: </span>${acc.detail}
-                              </p>
-                            ` : ''}
-                            ${acc.example && acc.example !== '-' ? `
-                              <div class="font-mono text-[10px] text-blue-600 dark:text-blue-400 bg-blue-500/5 dark:bg-blue-500/10 px-2 py-1 rounded-md border border-blue-500/15 truncate" title="${acc.example}">
-                                <span class="text-slate-400 font-sans">Redaksi: </span>"${acc.example}"
-                              </div>
-                            ` : ''}
-                          </div>
-                        ` : ''}
-                      </div>
-                    `;
-                  }).join('')}
                 </div>
+                <div>
+                  <h4 class="font-bold text-xs text-slate-900 dark:text-white">${escCoaHtml(row.aktivitasInti)}</h4>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escCoaHtml(row.namaGLAccount)}</p>
+                </div>
+                ${row.contohBPHRiil ? `<div class="font-mono text-[10px] text-blue-600 dark:text-blue-400 bg-blue-500/5 px-2 py-1 rounded border border-blue-500/15 truncate">${escCoaHtml(row.contohBPHRiil)}</div>` : ''}
               </div>
             `;
           }).join('')}
         </div>
       </div>
     `;
-  }).filter(Boolean).join('');
+  }).join('');
 
-  if (!groupsHtml) {
-    container.innerHTML = `<div class="p-8 text-center text-xs text-slate-400 glass-panel rounded-2xl">Tidak ada kode akun COA yang cocok dengan filter yang dipilih</div>`;
-    return;
-  }
+  container.innerHTML = `<div class="space-y-3 pb-6">${html}</div>`;
+}
 
-  // Top Summary Bar & Tree Layout Container
+/**
+ * MODE 3: REFERENSI KODE AKTIVITAS (88+ KODE YYY TAB BUDGET)
+ */
+function renderActivityCodesView(container, filterKeyword = '') {
+  const codes = Array.isArray(window.appState.activityCodes) ? window.appState.activityCodes : [];
+  const kw = (filterKeyword || '').toLowerCase().trim();
+
+  const filtered = codes.filter(c =>
+    !kw || c.kodeYYY.toLowerCase().includes(kw) || c.keteranganAktivitas.toLowerCase().includes(kw)
+  );
+
   container.innerHTML = `
-    <div class="space-y-3 sm:space-y-4 pb-8">
-      <!-- Top Summary & Global Collapse Toolbar -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 sm:px-4 rounded-xl glass-panel text-xs border border-slate-200/70 dark:border-white/10 shadow-sm">
-        <div class="flex items-center gap-2 font-mono text-slate-700 dark:text-slate-200">
-          <span class="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse"></span>
-          <span class="font-bold">Hierarki Akun Astra SO</span>
-          <span class="text-slate-400 dark:text-slate-500">&bull; ${totalVisibleAccounts} Akun dalam ${totalVisibleSubgroups} Sub-Bab</span>
+    <div class="space-y-3 pb-6">
+      <div class="p-3.5 sm:px-5 rounded-2xl glass-panel flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2 text-xs font-mono">
+          <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+          <span class="font-bold text-slate-900 dark:text-white">Referensi Kode Aktivitas (YYY)</span>
+          <span class="text-slate-400">&bull; ${filtered.length} Kode Resmi</span>
         </div>
-        <div class="flex items-center gap-2 self-end sm:self-auto">
-          <button 
-            type="button" 
-            onclick="expandAllSubBabs(true)" 
-            class="px-2.5 py-1 rounded-lg border border-slate-200/60 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 transition-all active:scale-95 shadow-sm"
-          >
-            Buka Semua
-          </button>
-          <button 
-            type="button" 
-            onclick="expandAllSubBabs(false)" 
-            class="px-2.5 py-1 rounded-lg border border-slate-200/60 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 transition-all active:scale-95 shadow-sm"
-          >
-            Tutup Semua
-          </button>
-        </div>
+        <button type="button" onclick="openContributeModal('ADD_ACTIVITY')" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm active:scale-95">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>Tambah Kode YYY Baru</span>
+        </button>
       </div>
 
-      <!-- BAB Groups Stack -->
-      ${groupsHtml}
+      ${filtered.length === 0 ? `
+        <div class="p-8 text-center glass-panel rounded-2xl text-xs text-slate-400">
+          Tidak ada kode aktivitas yang cocok dengan "${escCoaHtml(filterKeyword)}".
+        </div>
+      ` : `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          ${filtered.map(item => {
+            const safeCode = escCoaHtml(item.kodeYYY).replace(/'/g, "\\'");
+            const usageCount = (window.appState.masterGL || []).filter(r => r.kodeYYY === item.kodeYYY).length;
+            return `
+              <button type="button" onclick="searchPatternsByYyy('${safeCode}')" class="p-3.5 rounded-2xl glass-panel saas-card text-left flex items-center justify-between gap-3 group">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="px-2.5 py-1.5 rounded-xl font-mono font-extrabold text-xs bg-blue-600/12 text-blue-600 dark:text-blue-400 border border-blue-500/25 flex-shrink-0">
+                    ${escCoaHtml(item.kodeYYY)}
+                  </span>
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">${escCoaHtml(item.keteranganAktivitas)}</p>
+                    <p class="text-[10px] font-mono text-slate-400 mt-0.5">${usageCount} pola di Master GL</p>
+                  </div>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 group-hover:text-blue-500 flex-shrink-0"></i>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `}
     </div>
   `;
 }
 
-/**
- * Ganti View Mode antara Table dan Tree
- */
-function setCoaViewMode(mode) {
-  coaViewState.mode = mode;
-
-  const btnTable = document.getElementById('coaBtnViewTable');
-  const btnTree = document.getElementById('coaBtnViewTree');
-
-  if (btnTable && btnTree) {
-    if (mode === 'table') {
-      btnTable.className = 'w-full sm:w-auto justify-center px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 bg-blue-600 text-white shadow-sm';
-      btnTree.className = 'w-full sm:w-auto justify-center px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all flex items-center gap-1.5';
-    } else {
-      btnTree.className = 'w-full sm:w-auto justify-center px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 bg-blue-600 text-white shadow-sm';
-      btnTable.className = 'w-full sm:w-auto justify-center px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all flex items-center gap-1.5';
-    }
-  }
-
-  renderCoaView();
+function searchPatternsByYyy(kodeYYY) {
+  coaViewState.keyword = kodeYYY;
+  const inp = document.getElementById('coaFilterInput');
+  if (inp) inp.value = kodeYYY;
+  setCoaViewMode('table');
 }
 
 /**
- * Filter berdasarkan kategori BAB (ALL, 700, 710, 720)
+ * MODE 4: RIWAYAT KONTRIBUSI & AUDIT LOG (Log_Kontribusi_BPH — Nama & NPK)
  */
-function setCoaBabFilter(bab) {
-  coaViewState.activeBab = bab;
-  coaViewState.page = 1;
+function renderContributionHistoryView(container, filterKeyword = '') {
+  const logs = Array.isArray(window.appState.contributionHistory) ? window.appState.contributionHistory : [];
+  const kw = (filterKeyword || '').toLowerCase().trim();
 
-  const pills = ['ALL', '700', '710', '720'];
-  pills.forEach(p => {
-    const el = document.getElementById(`coaBabPill-${p}`);
-    if (el) {
-      if (p === bab) {
-        el.className = 'coa-bab-pill px-3 py-1 rounded-lg text-[11px] font-semibold border transition-all bg-blue-600 text-white border-blue-600 shadow-sm whitespace-nowrap';
-      } else {
-        el.className = 'coa-bab-pill px-3 py-1 rounded-lg text-[11px] font-semibold border transition-all bg-black/5 dark:bg-white/5 text-slate-600 dark:text-slate-400 border-slate-200/60 dark:border-white/10 hover:border-blue-500/50 whitespace-nowrap';
-      }
+  const filtered = logs.filter(l =>
+    !kw || `${l.idLog} ${l.namaKontributor} ${l.npk} ${l.jenisAksi} ${l.idTarget} ${l.glAccount} ${l.kodeYYY} ${l.ringkasanPerubahan}`.toLowerCase().includes(kw)
+  );
+
+  const actionBadges = {
+    TAMBAH_POLA_BPH: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/25',
+    LENGKAPI_KODE_YYY: 'bg-blue-500/12 text-blue-600 dark:text-blue-400 border-blue-500/25',
+    EDIT_POLA_BPH: 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 border-indigo-500/25',
+    TAMBAH_KODE_AKTIVITAS: 'bg-sky-500/12 text-sky-600 dark:text-sky-400 border-sky-500/25',
+    EDIT_KODE_AKTIVITAS: 'bg-amber-500/12 text-amber-600 dark:text-amber-400 border-amber-500/25'
+  };
+
+  container.innerHTML = `
+    <div class="space-y-3 pb-6">
+      <div class="p-3.5 sm:px-5 rounded-2xl glass-panel flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2 text-xs font-mono">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span class="font-bold text-slate-900 dark:text-white">Riwayat Kontribusi (Log_Kontribusi_BPH)</span>
+          <span class="text-slate-400">&bull; ${filtered.length} Log</span>
+        </div>
+        <button type="button" onclick="openContributeModal('ADD_PATTERN')" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm active:scale-95">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>Tambah Kontribusi</span>
+        </button>
+      </div>
+
+      ${filtered.length === 0 ? `
+        <div class="p-8 text-center glass-panel rounded-2xl space-y-2 border border-slate-200/60 dark:border-white/10">
+          <div class="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center mx-auto">
+            <i data-lucide="history" class="w-5 h-5"></i>
+          </div>
+          <h4 class="font-bold text-sm text-slate-900 dark:text-white">Belum Ada Riwayat Perubahan</h4>
+          <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+            Setiap penambahan akun GL, pola BPH, atau kode aktivitas YYY dengan Nama & NPK akan tercatat otomatis di sini secara transparan.
+          </p>
+        </div>
+      ` : `
+        <div class="space-y-2.5">
+          ${filtered.map(log => {
+            const bCls = actionBadges[log.jenisAksi] || 'bg-slate-500/10 text-slate-500 border-slate-500/20';
+            return `
+              <div class="p-4 rounded-2xl glass-panel border border-slate-200/60 dark:border-white/10 space-y-2">
+                <div class="flex items-start justify-between flex-wrap gap-2">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-md font-mono font-bold text-[10px] border ${bCls}">${escCoaHtml(log.jenisAksi)}</span>
+                    <span class="font-mono text-[11px] font-bold text-blue-600 dark:text-blue-400">${escCoaHtml(log.idTarget)}</span>
+                    ${log.glAccount ? `<span class="font-mono text-[10px] text-slate-400">GL ${escCoaHtml(log.glAccount)}</span>` : ''}
+                  </div>
+                  <span class="font-mono text-[10px] text-slate-400">${escCoaHtml(log.timestamp)} WIB</span>
+                </div>
+
+                <p class="text-xs font-semibold text-slate-800 dark:text-slate-100 leading-relaxed">${escCoaHtml(log.ringkasanPerubahan)}</p>
+                ${log.alasanCatatan ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 italic">"${escCoaHtml(log.alasanCatatan)}"</p>` : ''}
+
+                <div class="pt-2 border-t border-slate-200/50 dark:border-white/10 flex items-center justify-between flex-wrap gap-2 text-[11px]">
+                  <div class="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+                    <i data-lucide="user-check" class="w-3.5 h-3.5 text-emerald-500"></i>
+                    <span class="font-bold">${escCoaHtml(log.namaKontributor)}</span>
+                    <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10">NPK ${escCoaHtml(log.npk)}</span>
+                    ${log.cabangSpc ? `<span class="font-mono text-[10px] text-slate-400">${escCoaHtml(log.cabangSpc)}</span>` : ''}
+                  </div>
+                  <span class="font-mono text-[10px] text-slate-400">${escCoaHtml(log.idLog)} · ${escCoaHtml(log.statusReview)}</span>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `}
+    </div>
+  `;
+}
+
+// ==============================================================================
+// VIEW CONTROLS & EVENT HANDLERS
+// ==============================================================================
+
+function setCoaViewMode(mode) {
+  coaViewState.mode = mode;
+
+  const modes = [
+    { key: 'table', id: 'coaBtnViewTable' },
+    { key: 'tree', id: 'coaBtnViewTree' },
+    { key: 'codes', id: 'coaBtnViewCodes' },
+    { key: 'history', id: 'coaBtnViewHistory' }
+  ];
+
+  modes.forEach(m => {
+    const btn = document.getElementById(m.id);
+    if (!btn) return;
+    if (m.key === mode) {
+      btn.className = 'justify-center px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 bg-blue-600 text-white shadow-sm whitespace-nowrap';
+    } else {
+      btn.className = 'justify-center px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all flex items-center gap-1.5 whitespace-nowrap';
     }
   });
 
   renderCoaView();
 }
 
-/**
- * Debounced search input (mencegah freeze browser saat mengetik cepat)
- */
-function handleCoaSearchInput(val) {
-  if (coaSearchDebounceTimer) {
-    clearTimeout(coaSearchDebounceTimer);
+function setCoaBabFilter(bab) {
+  coaViewState.activeBab = bab;
+  coaViewState.page = 1;
+
+  const pills = ['ALL', '700', '710', '720', 'PERLU_KODE'];
+  pills.forEach(p => {
+    const el = document.getElementById(`coaBabPill-${p}`);
+    if (!el) return;
+    if (p === bab) {
+      el.className = p === 'PERLU_KODE'
+        ? 'coa-bab-pill px-2.5 sm:px-3 py-1 rounded-lg text-[11px] font-semibold border transition-all bg-amber-500 text-white border-amber-500 shadow-sm whitespace-nowrap'
+        : 'coa-bab-pill px-2.5 sm:px-3 py-1 rounded-lg text-[11px] font-semibold border transition-all bg-blue-600 text-white border-blue-600 shadow-sm whitespace-nowrap';
+    } else {
+      el.className = 'coa-bab-pill px-2.5 sm:px-3 py-1 rounded-lg text-[11px] font-semibold border transition-all bg-black/5 dark:bg-white/5 text-slate-600 dark:text-slate-400 border-slate-200/60 dark:border-white/10 hover:border-blue-500/50 whitespace-nowrap';
+    }
+  });
+
+  if (coaViewState.mode === 'codes' || coaViewState.mode === 'history') {
+    setCoaViewMode('table');
+    return;
   }
+
+  renderCoaView();
+}
+
+function handleCoaSearchInput(val) {
+  if (coaSearchDebounceTimer) clearTimeout(coaSearchDebounceTimer);
   coaSearchDebounceTimer = setTimeout(() => {
     coaViewState.keyword = val;
     coaViewState.page = 1;
     renderCoaView();
-  }, 180);
+  }, 160);
 }
 
 function filterCoaTree(val) {
   handleCoaSearchInput(val);
 }
 
-/**
- * Pindah Halaman pada Paginasi Tabel
- */
 function setCoaPage(newPage) {
   if (newPage < 1) return;
   coaViewState.page = newPage;
   renderCoaView();
-  const container = document.getElementById('coaMainContainer');
-  if (container) {
-    container.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
+  document.getElementById('coaMainContainer')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-/**
- * Ubah Jumlah Baris per Halaman
- */
 function setCoaPageSize(newSize) {
   coaViewState.pageSize = newSize;
   coaViewState.page = 1;
   renderCoaView();
 }
 
-/**
- * Buka / Tutup Detail Baris Akun
- */
-function toggleCoaRowDetail(globalIdx) {
-  if (coaViewState.expandedIndices.has(globalIdx)) {
-    coaViewState.expandedIndices.delete(globalIdx);
+function toggleCoaRowDetail(idPola) {
+  if (coaViewState.expandedIds.has(idPola)) {
+    coaViewState.expandedIds.delete(idPola);
   } else {
-    coaViewState.expandedIndices.add(globalIdx);
+    coaViewState.expandedIds.add(idPola);
   }
   renderCoaView();
 }
 
-/**
- * Menggunakan Akun dari Baris Tabel langsung ke modal Catat Beban
- */
-function useCoaRow(globalIdx) {
-  const row = currentRenderedRows[globalIdx];
-  if (!row) return;
+function toggleSubBabAccordion(grpId) {
+  const willOpen = !coaViewState.expandedTreeGroups.has(grpId);
+  if (willOpen) coaViewState.expandedTreeGroups.add(grpId);
+  else coaViewState.expandedTreeGroups.delete(grpId);
 
-  const code = (row.kodeSubSubBab && row.kodeSubSubBab !== '-') ? row.kodeSubSubBab : (row.kodeSubBab && row.kodeSubBab !== '-' ? row.kodeSubBab : row.kodeBab);
-  const name = (row.namaSubSubBab && row.namaSubSubBab !== '-') ? row.namaSubSubBab : (row.namaSubBab && row.namaSubBab !== '-' ? row.namaSubBab : row.kategoriBab);
-  const detail = row.detailPenjelasan || '';
-  const tax = row.statusPajak || '-';
-
-  useCoaInTransaction(code, name, detail, tax);
-}
-
-/**
- * Membuka detail referensi COA & Generator Teks BPH (Knowledge Workspace)
- */
-function useCoaInTransaction(code, name, detail, tax) {
-  if (typeof openAccountReferenceModal === 'function') {
-    openAccountReferenceModal(code);
-    return;
+  const panel = document.getElementById(`panel-${grpId}`);
+  const chevron = document.getElementById(`chevron-${grpId}`);
+  if (panel) panel.classList.toggle('hidden', !willOpen);
+  if (chevron) {
+    chevron.classList.toggle('rotate-180', willOpen);
+    chevron.classList.toggle('text-blue-500', willOpen);
   }
-  copyCoaCode(code);
 }
 
-/**
- * Salin kode COA ke clipboard
- */
 function copyCoaCode(code) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(code).then(() => {
-      if (typeof showToast === 'function') {
-        showToast(`Kode ${code} disalin ke clipboard`, 'info');
-      }
+      if (typeof showToast === 'function') showToast(`GL Account ${code} disalin ke clipboard!`, 'success');
     }).catch(() => {});
   }
 }
 
-// Expose fungsi-fungsi ke namespace global
+// Expose globally
 window.coaViewState = coaViewState;
 window.getActiveCoaFlatList = getActiveCoaFlatList;
-window.buildCoaTreeFromFlatList = buildCoaTreeFromFlatList;
+window.classifyBabBucket = classifyBabBucket;
 window.updateCoaFromData = updateCoaFromData;
-window.populateCoaDropdown = populateCoaDropdown;
 window.renderCoaView = renderCoaView;
 window.renderCoaTable = renderCoaTable;
 window.renderCoaTree = renderCoaTree;
@@ -1078,8 +691,6 @@ window.filterCoaTree = filterCoaTree;
 window.setCoaPage = setCoaPage;
 window.setCoaPageSize = setCoaPageSize;
 window.toggleCoaRowDetail = toggleCoaRowDetail;
-window.useCoaRow = useCoaRow;
-window.useCoaInTransaction = useCoaInTransaction;
-window.copyCoaCode = copyCoaCode;
 window.toggleSubBabAccordion = toggleSubBabAccordion;
-window.expandAllSubBabs = expandAllSubBabs;
+window.searchPatternsByYyy = searchPatternsByYyy;
+window.copyCoaCode = copyCoaCode;
