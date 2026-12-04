@@ -1,0 +1,20 @@
+# Backend Apps Script & Secrets (JANGAN di-commit atau push)
+kode.gs
+*.gs
+.env
+.env.*
+*secret*
+*credential*
+*.pem
+*.key
+
+# Data Perusahaan Mentah / Ekspor Lokal
+*.csv
+*.xlsx
+*.xls
+data-perusahaan/
+
+# Scratch / Temp & OS Files
+scratch/
+.DS_Store
+Thumbs.db

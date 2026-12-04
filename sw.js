@@ -3,7 +3,7 @@
  * Memungkinkan instalasi aplikasi (Desktop & Mobile) serta akses cepat offline untuk App Shell.
  */
 
-const CACHE_NAME = 'expenseflow-pwa-v1.0';
+const CACHE_NAME = 'expenseflow-pwa-v1.1';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
@@ -21,6 +21,7 @@ const APP_SHELL_ASSETS = [
   './js/modules/search.js',
   './js/modules/pwa.js',
   './js/app.js',
+  './assets/hero-3d-book.png',
   './assets/icons/pwa-icon-192.png',
   './assets/icons/pwa-icon-512.png',
   './assets/icons/apple-touch-icon.png',
@@ -69,7 +70,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Asset gambar/ikon: Cache-first dengan fallback network
-  if (url.pathname.includes('/assets/icons/')) {
+  if (url.pathname.includes('/assets/')) {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;
