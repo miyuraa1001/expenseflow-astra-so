@@ -877,89 +877,227 @@
         </section>
 
         <!-- =================================================================
-             VIEW 2: BOOK — MASTER COA ASTRA SO 2021 (PRESERVED 100%)
+             VIEW 2: BOOK — ADAPTIVE SMART REFERENCE BOOK (MASTER COA SO 2021)
              ================================================================= -->
-        <section id="view-coa" class="hidden max-w-6xl mx-auto space-y-3.5 sm:space-y-4 view-enter">
-          <!-- Book Header Bar -->
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 p-4 sm:p-5 rounded-2xl glass-panel">
-            <div class="min-w-0">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span id="coaLiveStatusBadge" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 whitespace-nowrap">LIVE DATABASE</span>
-                <h2 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">Book Master GL & Kode BPH</h2>
+        <section id="view-coa" class="hidden w-full max-w-[1360px] mx-auto space-y-3 sm:space-y-4 min-w-0 view-enter">
+
+          <!-- 1. COMPACT BOOK SUMMARY HEADER (No Redundant Hero Banner, Live DB Counts) -->
+          <div class="book-surface rounded-[16px] p-3.5 sm:p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+              <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                <span id="bookHeaderSyncDot" class="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0"></span>
+                <span class="text-[13px] sm:text-sm font-bold text-slate-900 dark:text-white tracking-tight">Master Reference SO 2021</span>
+                <span id="coaLiveStatusBadge" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-emerald-500/12 text-emerald-600 dark:text-[#34D399] border border-emerald-500/25 whitespace-nowrap">
+                  LIVE DATABASE
+                </span>
               </div>
-              <p id="coaLiveStatusSubtitle" class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">Master GL Reference · Referensi Kode Aktivitas (YYY) · Riwayat Kontribusi</p>
+
+              <div class="flex items-center gap-2 flex-shrink-0 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onclick="triggerManualSync()"
+                  class="ef-btn-press flex-1 sm:flex-none min-h-[40px] sm:min-h-[34px] px-3 rounded-xl book-surface-muted hover:border-blue-500/40 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <i id="coaSyncBtnIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5 text-blue-500 dark:text-[#60A5FA]"></i>
+                  <span>Sinkron</span>
+                </button>
+                <button
+                  type="button"
+                  onclick="openContributeModal('ADD_PATTERN')"
+                  class="ef-btn-press flex-1 sm:flex-none min-h-[40px] sm:min-h-[34px] px-3.5 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                  <span>Tambah Pola / YYY</span>
+                </button>
+              </div>
             </div>
-            <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto flex-shrink-0">
-              <button onclick="triggerManualSync()" class="w-full sm:w-auto justify-center px-3 py-2 rounded-xl border border-slate-200/70 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 transition-all active:scale-95">
-                <i id="coaSyncBtnIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5 text-blue-500"></i>
-                <span>Sinkron Sheet</span>
+
+            <!-- Live 4-Metric Compact Reference Strip (Zero Hardcoded Numbers) -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2.5 border-t border-slate-200/60 dark:border-[#28364C]">
+              <div class="px-2.5 py-2 rounded-xl book-surface-muted flex items-center justify-between gap-2">
+                <span class="text-[11px] text-slate-500 dark:text-slate-400">Pola BPH</span>
+                <span id="bookStatPola" class="font-mono text-xs sm:text-[13px] font-bold text-slate-900 dark:text-white">-</span>
+              </div>
+              <button type="button" onclick="setCoaViewMode('codes')" class="ef-btn-press px-2.5 py-2 rounded-xl book-surface-muted hover:border-blue-500/40 flex items-center justify-between gap-2 text-left">
+                <span class="text-[11px] text-slate-500 dark:text-slate-400">Kode YYY</span>
+                <span id="bookStatYyy" class="font-mono text-xs sm:text-[13px] font-bold text-blue-600 dark:text-[#60A5FA]">-</span>
               </button>
-              <button onclick="openContributeModal('ADD_PATTERN')" class="w-full sm:w-auto justify-center px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] sm:text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-blue-500/20 transition-all active:scale-95">
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                <span>Tambah Pola / YYY</span>
+              <div class="px-2.5 py-2 rounded-xl book-surface-muted flex items-center justify-between gap-2">
+                <span class="text-[11px] text-slate-500 dark:text-slate-400">GL Account</span>
+                <span id="bookStatGl" class="font-mono text-xs sm:text-[13px] font-bold text-emerald-600 dark:text-[#34D399]">-</span>
+              </div>
+              <button type="button" onclick="setCoaBabFilter('PERLU_KODE')" class="ef-btn-press px-2.5 py-2 rounded-xl book-surface-muted hover:border-amber-500/40 flex items-center justify-between gap-2 text-left">
+                <span class="text-[11px] text-amber-600 dark:text-[#FBBF24]">Perlu YYY</span>
+                <span id="bookStatPending" class="font-mono text-xs sm:text-[13px] font-bold text-amber-600 dark:text-[#FBBF24]">-</span>
               </button>
             </div>
+            <p id="coaLiveStatusSubtitle" class="sr-only">Master GL Reference · Referensi Kode Aktivitas · Riwayat Kontribusi</p>
           </div>
 
-          <!-- Controls: Quick Search, BAB Filter, & 4-Tab View Switcher -->
-          <div class="p-3.5 sm:p-4 rounded-2xl glass-panel space-y-2.5 sm:space-y-3">
-            <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 sm:gap-3">
-              <!-- Quick Search Filter -->
-              <div class="relative flex-1">
-                <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
-                <input
-                  id="coaFilterInput"
-                  type="text"
-                  placeholder="Filter GL Account, pola BPH, kode YYY, atau nama kontributor..."
-                  oninput="handleCoaSearchInput(this.value)"
-                  class="w-full glass-input text-xs pl-9 pr-4 py-2 sm:py-2.5 rounded-xl focus:outline-none"
+          <!-- 2. ADAPTIVE TABS + SMART FILTER TOOLBAR -->
+          <div class="book-surface rounded-[16px] p-3 sm:p-4 space-y-3 min-w-0">
+            <!-- Adaptive 4-Tab Navigation (Mobile: Compact 4-Col Segmented | Desktop: Horizontal Tabs w/ Indicator) -->
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:border-b lg:border-slate-200/70 lg:dark:border-[#28364C] lg:pb-2.5 min-w-0">
+              <div
+                role="tablist"
+                aria-label="Navigasi Tab Book Master COA"
+                class="grid grid-cols-4 md:flex md:items-center gap-1 p-1 md:p-0 rounded-xl md:rounded-none bg-black/[0.04] dark:bg-[#080E1C] md:bg-transparent md:dark:bg-transparent border border-slate-200/60 dark:border-[#28364C] md:border-0 overflow-x-auto no-scrollbar min-w-0"
+              >
+                <button
+                  role="tab"
+                  type="button"
+                  id="coaBtnViewTable"
+                  onclick="setCoaViewMode('table')"
+                  class="book-tab-btn min-h-[38px] md:min-h-[36px] px-1.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 bg-[#2563EB] text-white whitespace-nowrap"
                 >
-              </div>
-
-              <!-- View Switcher Toggle: Tabel | Hierarki | Kode YYY | Riwayat -->
-              <div class="flex items-center gap-1 p-1 bg-black/5 dark:bg-white/5 rounded-xl border border-slate-200/50 dark:border-white/5 flex-shrink-0 overflow-x-auto no-scrollbar">
-                <button id="coaBtnViewTable" onclick="setCoaViewMode('table')" class="justify-center px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 bg-blue-600 text-white shadow-sm whitespace-nowrap">
-                  <i data-lucide="table-2" class="w-3.5 h-3.5"></i>
-                  <span>Tabel</span>
+                  <i data-lucide="list" class="w-3.5 h-3.5 hidden sm:inline"></i>
+                  <span class="md:hidden">Daftar</span>
+                  <span class="hidden md:inline">Daftar Referensi</span>
                 </button>
-                <button id="coaBtnViewTree" onclick="setCoaViewMode('tree')" class="justify-center px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all flex items-center gap-1.5 whitespace-nowrap">
-                  <i data-lucide="git-branch" class="w-3.5 h-3.5"></i>
+                <button
+                  role="tab"
+                  type="button"
+                  id="coaBtnViewTree"
+                  onclick="setCoaViewMode('tree')"
+                  class="book-tab-btn min-h-[38px] md:min-h-[36px] px-1.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+                >
+                  <i data-lucide="git-branch" class="w-3.5 h-3.5 hidden sm:inline"></i>
                   <span>Hierarki</span>
                 </button>
-                <button id="coaBtnViewCodes" onclick="setCoaViewMode('codes')" class="justify-center px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all flex items-center gap-1.5 whitespace-nowrap">
-                  <i data-lucide="tag" class="w-3.5 h-3.5"></i>
+                <button
+                  role="tab"
+                  type="button"
+                  id="coaBtnViewCodes"
+                  onclick="setCoaViewMode('codes')"
+                  class="book-tab-btn min-h-[38px] md:min-h-[36px] px-1.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+                >
+                  <i data-lucide="tag" class="w-3.5 h-3.5 hidden sm:inline"></i>
                   <span>Kode YYY</span>
                 </button>
-                <button id="coaBtnViewHistory" onclick="setCoaViewMode('history')" class="justify-center px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all flex items-center gap-1.5 whitespace-nowrap">
-                  <i data-lucide="history" class="w-3.5 h-3.5"></i>
+                <button
+                  role="tab"
+                  type="button"
+                  id="coaBtnViewHistory"
+                  onclick="setCoaViewMode('history')"
+                  class="book-tab-btn min-h-[38px] md:min-h-[36px] px-1.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+                >
+                  <i data-lucide="history" class="w-3.5 h-3.5 hidden sm:inline"></i>
                   <span>Riwayat</span>
                 </button>
               </div>
+
+              <!-- Right Toolbar Controls: Result Counter + Mobile Mode Switch + Desktop Column Visibility -->
+              <div class="flex items-center justify-between md:justify-end gap-2">
+                <span id="bookResultCount" class="text-[11px] font-mono text-slate-500 dark:text-slate-400">Menyiapkan data...</span>
+
+                <div class="flex items-center gap-1.5">
+                  <!-- Mobile Optional Presentation Toggle (Smart Card default / Optional Table) -->
+                  <div id="bookMobileLayoutToggle" class="md:hidden inline-flex items-center p-0.5 rounded-lg bg-black/[0.04] dark:bg-[#080E1C] border border-slate-200/60 dark:border-[#28364C]">
+                    <button
+                      type="button"
+                      id="bookMobModeCard"
+                      onclick="setBookMobilePresentation('cards')"
+                      title="Mode Smart Card"
+                      aria-label="Tampilan Kartu"
+                      class="h-7 px-2 rounded-md text-[10px] font-semibold bg-[#2563EB] text-white inline-flex items-center gap-1"
+                    >
+                      <i data-lucide="layout-list" class="w-3 h-3"></i>
+                      <span>Kartu</span>
+                    </button>
+                    <button
+                      type="button"
+                      id="bookMobModeTable"
+                      onclick="setBookMobilePresentation('table')"
+                      title="Mode Tabel Opsional"
+                      aria-label="Tampilan Tabel"
+                      class="h-7 px-2 rounded-md text-[10px] font-semibold text-slate-500 dark:text-slate-400 inline-flex items-center gap-1"
+                    >
+                      <i data-lucide="table-2" class="w-3 h-3"></i>
+                      <span>Tabel</span>
+                    </button>
+                  </div>
+
+                  <!-- Desktop Column Visibility Control -->
+                  <div id="bookColumnMenuWrap" class="hidden md:block relative">
+                    <button
+                      type="button"
+                      onclick="toggleBookColumnMenu()"
+                      class="ef-btn-press h-8 px-2.5 rounded-lg book-surface-muted hover:border-blue-500/40 text-[11px] font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5"
+                    >
+                      <i data-lucide="columns-3" class="w-3.5 h-3.5"></i>
+                      <span>Kolom</span>
+                    </button>
+                    <div id="bookColumnMenu" class="hidden absolute right-0 mt-1.5 w-48 p-2 rounded-xl book-surface shadow-xl z-30 space-y-1 text-xs">
+                      <p class="px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-slate-400">Tampilkan Kolom</p>
+                      <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer">
+                        <input type="checkbox" checked onchange="toggleBookColumn('idPola', this.checked)" class="rounded">
+                        <span>ID Pola BPH</span>
+                      </label>
+                      <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer">
+                        <input type="checkbox" checked onchange="toggleBookColumn('yyy', this.checked)" class="rounded">
+                        <span>Kode YYY</span>
+                      </label>
+                      <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer">
+                        <input type="checkbox" checked onchange="toggleBookColumn('bab', this.checked)" class="rounded">
+                        <span>Kategori BAB</span>
+                      </label>
+                      <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer">
+                        <input type="checkbox" checked onchange="toggleBookColumn('tax', this.checked)" class="rounded">
+                        <span>Pajak / Audit</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <!-- Category Filter Pills -->
-            <div id="coaBabPillsBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5 pb-0.5">
-              <button onclick="setCoaBabFilter('ALL')" id="coaBabPill-ALL" class="coa-bab-pill px-2.5 sm:px-3 py-1 rounded-lg text-[11px] font-semibold border transition-all bg-blue-600 text-white border-blue-600 shadow-sm whitespace-nowrap">
-                Semua BAB
-              </button>
-              <button onclick="setCoaBabFilter('700')" id="coaBabPill-700" class="coa-bab-pill px-2.5 sm:px-3 py-1 rounded-lg text-[11px] font-semibold border transition-all bg-black/5 dark:bg-white/5 text-slate-600 dark:text-slate-400 border-slate-200/60 dark:border-white/10 hover:border-emerald-500/50 whitespace-nowrap">
-                BAB 700 · Employee
-              </button>
-              <button onclick="setCoaBabFilter('710')" id="coaBabPill-710" class="coa-bab-pill px-2.5 sm:px-3 py-1 rounded-lg text-[11px] font-semibold border transition-all bg-black/5 dark:bg-white/5 text-slate-600 dark:text-slate-400 border-slate-200/60 dark:border-white/10 hover:border-indigo-500/50 whitespace-nowrap">
-                BAB 710 · Selling
-              </button>
-              <button onclick="setCoaBabFilter('720')" id="coaBabPill-720" class="coa-bab-pill px-2.5 sm:px-3 py-1 rounded-lg text-[11px] font-semibold border transition-all bg-black/5 dark:bg-white/5 text-slate-600 dark:text-slate-400 border-slate-200/60 dark:border-white/10 hover:border-blue-500/50 whitespace-nowrap">
-                BAB 720 · General & Admin
-              </button>
-              <button onclick="setCoaBabFilter('PERLU_KODE')" id="coaBabPill-PERLU_KODE" class="coa-bab-pill px-2.5 sm:px-3 py-1 rounded-lg text-[11px] font-semibold border transition-all bg-black/5 dark:bg-white/5 text-amber-600 dark:text-amber-400 border-amber-500/25 hover:border-amber-500 whitespace-nowrap">
-                Perlu Kode YYY
-              </button>
+            <!-- Search Input + Horizontal Swipe Filter Chips -->
+            <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
+              <!-- Internal Book Filter Search -->
+              <div class="relative flex-1 min-w-0">
+                <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"></i>
+                <input
+                  id="coaFilterInput"
+                  type="text"
+                  placeholder="Filter GL Account, aktivitas, pola BPH, kode YYY, atau kontributor..."
+                  oninput="handleCoaSearchInput(this.value)"
+                  class="w-full min-h-[42px] sm:min-h-[38px] glass-input text-[13px] sm:text-xs pl-9 pr-9 py-2 rounded-xl focus:outline-none"
+                >
+                <button
+                  type="button"
+                  id="coaFilterClearBtn"
+                  onclick="clearCoaSearchFilter()"
+                  aria-label="Hapus filter"
+                  class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white flex items-center justify-center"
+                >
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+
+              <!-- Horizontal Swipe Filter Chips (Mobile: Scroll-Snap Proximity | Desktop: Compact Inline) -->
+              <div id="coaBabPillsBar" class="book-chips-scroll no-scrollbar py-0.5">
+                <button type="button" onclick="setCoaBabFilter('ALL')" id="coaBabPill-ALL" class="coa-bab-pill ef-btn-press min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-semibold border bg-[#2563EB] text-white border-[#2563EB] whitespace-nowrap">
+                  Semua BAB
+                </button>
+                <button type="button" onclick="setCoaBabFilter('700')" id="coaBabPill-700" class="coa-bab-pill ef-btn-press min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-semibold border book-surface-muted text-slate-700 dark:text-slate-300 hover:border-emerald-400/50 whitespace-nowrap">
+                  <span class="inline-block w-1.5 h-1.5 rounded-full bg-[#34D399] mr-1.5 align-middle"></span>BAB 700 · Employee
+                </button>
+                <button type="button" onclick="setCoaBabFilter('710')" id="coaBabPill-710" class="coa-bab-pill ef-btn-press min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-semibold border book-surface-muted text-slate-700 dark:text-slate-300 hover:border-violet-400/50 whitespace-nowrap">
+                  <span class="inline-block w-1.5 h-1.5 rounded-full bg-[#A78BFA] mr-1.5 align-middle"></span>BAB 710 · Selling
+                </button>
+                <button type="button" onclick="setCoaBabFilter('720')" id="coaBabPill-720" class="coa-bab-pill ef-btn-press min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-semibold border book-surface-muted text-slate-700 dark:text-slate-300 hover:border-blue-400/50 whitespace-nowrap">
+                  <span class="inline-block w-1.5 h-1.5 rounded-full bg-[#60A5FA] mr-1.5 align-middle"></span>BAB 720 · General &amp; Admin
+                </button>
+                <button type="button" onclick="setCoaBabFilter('PERLU_KODE')" id="coaBabPill-PERLU_KODE" class="coa-bab-pill ef-btn-press min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-semibold border book-surface-muted text-amber-600 dark:text-[#FBBF24] hover:border-amber-400/50 whitespace-nowrap">
+                  <span class="inline-block w-1.5 h-1.5 rounded-full bg-[#FBBF24] mr-1.5 align-middle"></span>Perlu Kode YYY
+                </button>
+              </div>
             </div>
           </div>
 
-          <!-- Master COA Database Container -->
-          <div id="coaMainContainer" class="space-y-4">
-            <!-- Table or Tree injected via JS -->
+          <!-- 3. ADAPTIVE PRESENTATION CONTAINER (Mobile Smart Cards / Desktop Sticky Table / Tree / Codes / History) -->
+          <div id="coaMainContainer" class="book-tab-enter space-y-3">
+            <!-- Populated dynamically by coa.js -->
           </div>
           <div id="coaTreeContainer" class="hidden"></div>
         </section>
@@ -1905,6 +2043,28 @@ function doGet(e) {
 
       <div id="mobileWsSheetBody" class="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-5 space-y-2"></div>
     </div>
+  </div>
+
+  <!-- SMART DETAIL PANEL: MOBILE BOTTOM SHEET (280ms) & DESKTOP RIGHT SIDE DRAWER (250ms) -->
+  <div
+    id="bookDetailPanel"
+    onclick="if(event.target === this) closeBookDetailPanel()"
+    class="fixed inset-0 z-50 hidden flex items-end md:items-stretch justify-center md:justify-end bg-slate-950/70"
+  >
+    <aside
+      role="dialog"
+      aria-modal="true"
+      aria-label="Detail Referensi Master COA"
+      class="book-detail-panel-body w-full md:w-[480px] lg:w-[520px] max-h-[90vh] md:max-h-none md:h-full rounded-t-[22px] md:rounded-none book-surface border-t md:border-t-0 md:border-l border-slate-200/70 dark:border-[#28364C] shadow-2xl flex flex-col overflow-hidden pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-0"
+      onclick="event.stopPropagation()"
+    >
+      <div class="pt-2.5 pb-1 flex justify-center md:hidden">
+        <span class="w-10 h-1 rounded-full bg-slate-400/40"></span>
+      </div>
+      <div id="bookDetailPanelContent" class="flex-1 flex flex-col min-h-0">
+        <!-- Populated dynamically by openBookDetailPanel() in coa.js -->
+      </div>
+    </aside>
   </div>
 
   <!-- TOAST NOTIFICATION CONTAINER -->

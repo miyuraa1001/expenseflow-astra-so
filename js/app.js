@@ -247,6 +247,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // Escape selalu menutup modal yang sedang terbuka
     if (e.key === 'Escape') {
       if (typeof closeSearchModal === 'function') closeSearchModal();
+      if (typeof closeBookDetailPanel === 'function') closeBookDetailPanel();
       if (typeof closeAccountReferenceModal === 'function') closeAccountReferenceModal();
       if (typeof closeQuickRefEditorModal === 'function') closeQuickRefEditorModal();
       if (typeof closeJournalBottomSheet === 'function') closeJournalBottomSheet();

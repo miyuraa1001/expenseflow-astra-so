@@ -124,29 +124,8 @@ function updateAccountViewStats() {
  * Update status badge di halaman Book
  */
 function updateCoaLiveStatusUi() {
-  const badge = document.getElementById('coaLiveStatusBadge');
-  const sub = document.getElementById('coaLiveStatusSubtitle');
-  const glList = Array.isArray(window.appState.masterGL) ? window.appState.masterGL : [];
-  const actList = Array.isArray(window.appState.activityCodes) ? window.appState.activityCodes : [];
-  const isLive = glList.length > 0;
-
-  if (badge) {
-    if (isLive) {
-      badge.textContent = `LIVE DATABASE (${glList.length} POLA · ${actList.length} YYY)`;
-      badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 whitespace-nowrap';
-    } else {
-      badge.textContent = 'MENYINKRONKAN...';
-      badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 whitespace-nowrap';
-    }
-  }
-
-  if (sub) {
-    if (isLive) {
-      const perluKode = glList.filter(r => r.statusKode !== 'LENGKAP').length;
-      sub.textContent = `Master GL Reference (${glList.length} pola, ${perluKode} perlu kode YYY) · Referensi Kode Aktivitas (${actList.length} kode)`;
-    } else {
-      sub.textContent = 'Menghubungkan ke Master GL Reference & Referensi Kode Aktivitas...';
-    }
+  if (typeof updateBookHeaderStats === 'function') {
+    updateBookHeaderStats();
   }
 }
 

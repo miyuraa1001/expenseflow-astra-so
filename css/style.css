@@ -409,6 +409,189 @@ body {
   animation-play-state: paused !important;
 }
 
+/* ==========================================================================
+   Book Master COA — Adaptive Smart Reference Book Tokens & Surfaces
+   ========================================================================== */
+:root {
+  --book-bg: #f4f7fb;
+  --book-surface: #ffffff;
+  --book-surface-muted: #f8fafc;
+  --book-border: rgba(15, 23, 42, 0.10);
+  --book-primary: #2563eb;
+  --book-account-blue: #2563eb;
+  --book-emerald: #059669;
+  --book-violet: #7c3aed;
+  --book-amber: #d97706;
+}
+
+html.dark {
+  --book-bg: #080e1c;
+  --book-surface: #111a2b;
+  --book-surface-muted: #0c1424;
+  --book-border: #28364c;
+  --book-primary: #2563eb;
+  --book-account-blue: #60a5fa;
+  --book-emerald: #34d399;
+  --book-violet: #a78bfa;
+  --book-amber: #fbbf24;
+}
+
+.book-surface {
+  background-color: var(--book-surface);
+  border: 1px solid var(--book-border);
+}
+
+.book-surface-muted {
+  background-color: var(--book-surface-muted);
+  border: 1px solid var(--book-border);
+}
+
+.book-smart-card {
+  background-color: var(--book-surface);
+  border: 1px solid var(--book-border);
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease;
+  content-visibility: auto;
+  contain-intrinsic-size: 168px;
+}
+
+.book-smart-card:active {
+  transform: scale(0.98);
+}
+
+/* Mobile Horizontal Filter Chips with Scroll-Snap Proximity */
+.book-chips-scroll {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+
+.book-chips-scroll > * {
+  scroll-snap-align: start;
+  flex-shrink: 0;
+}
+
+/* Desktop Data Table Sticky Columns (Left GL Account & Right Actions) */
+.book-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.book-sticky-head th {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background-color: var(--book-surface-muted);
+  border-bottom: 1px solid var(--book-border);
+}
+
+.book-sticky-left {
+  position: sticky;
+  left: 0;
+  z-index: 15;
+  background-color: var(--book-surface);
+  box-shadow: 6px 0 12px -8px rgba(0, 0, 0, 0.35);
+}
+
+.book-sticky-head .book-sticky-left {
+  z-index: 25;
+  background-color: var(--book-surface-muted);
+}
+
+.book-sticky-right {
+  position: sticky;
+  right: 0;
+  z-index: 15;
+  background-color: var(--book-surface);
+  box-shadow: -6px 0 12px -8px rgba(0, 0, 0, 0.35);
+}
+
+.book-sticky-head .book-sticky-right {
+  z-index: 25;
+  background-color: var(--book-surface-muted);
+}
+
+.book-table-row:hover td,
+.book-table-row:hover .book-sticky-left,
+.book-table-row:hover .book-sticky-right {
+  background-color: rgba(37, 99, 235, 0.08);
+}
+
+.dark .book-table-row:hover td,
+.dark .book-table-row:hover .book-sticky-left,
+.dark .book-table-row:hover .book-sticky-right {
+  background-color: #16233b;
+}
+
+/* Book Tab, Accordion & Detail Drawer/Bottom Sheet Lightweight Motion */
+@keyframes efBookTabFade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes efBookDrawerIn {
+  from {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes efBookSheetUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes efBookAccordionIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .book-tab-enter {
+    animation: efBookTabFade 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .book-accordion-body {
+    animation: efBookAccordionIn 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .book-detail-panel-body {
+    animation: efBookSheetUp 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @media (min-width: 768px) {
+    .book-detail-panel-body {
+      animation: efBookDrawerIn 250ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+  }
+}
+
+.book-copy-feedback {
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms ease;
+}
+
 @media (max-width: 639px) {
   .hero-workspace {
     min-height: 196px;

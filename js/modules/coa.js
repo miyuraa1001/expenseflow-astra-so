@@ -1,25 +1,40 @@
 /**
  * js/modules/coa.js
- * ExpenseFlow v4 — Book Master GL Reference, Referensi Kode Aktivitas (YYY) & Riwayat Perubahan
- * Mempertahankan desain UI glassmorphism & kontras tabel yang sudah ada, diselaraskan 100%
- * dengan struktur 3-sheet Google Spreadsheet terbaru.
+ * ExpenseFlow — Adaptive Smart Reference Book (Master COA SO 2021)
+ * Dual presentation layer menggunakan single data source & business logic:
+ * - Mobile default: Smart List Card (dengan mode tabel opsional) + Bottom Sheet Smart Detail Panel
+ * - Desktop: Enterprise Data Table (Sticky Header, Sticky Left GL, Sticky Right Actions, Column Visibility, Pagination 25/50/100) + Right Side Drawer
+ * - 4-Level Lazy Hierarchy Tree/Accordion (BAB -> Subkategori -> GL Account -> Pola BPH)
+ * - Referensi Kode Aktivitas (O(N) indexed) & Audit Log Riwayat Kontribusi (Nama + NPK)
  */
 
 const coaViewState = {
-  mode: 'table',            // 'table' | 'tree' | 'codes' | 'history'
+  mode: 'table',                  // 'table' (Daftar Referensi) | 'tree' | 'codes' | 'history'
+  mobilePresentation: 'cards',    // 'cards' (default mobile) | 'table' (optional)
   keyword: '',
-  activeBab: 'ALL',         // 'ALL' | '700' | '710' | '720' | 'PERLU_KODE'
+  activeBab: 'ALL',               // 'ALL' | '700' | '710' | '720' | 'PERLU_KODE'
   page: 1,
   pageSize: 25,
   codesLimit: 36,
-  treeGroupLimits: {},
-  expandedIds: new Set(),
-  expandedTreeGroups: new Set()
+  visibleCols: {
+    idPola: true,
+    yyy: true,
+    bab: true,
+    tax: true
+  },
+  tabScrollPositions: {
+    table: 0,
+    tree: 0,
+    codes: 0,
+    history: 0
+  },
+  expandedTreeNodes: new Set(['bab_700']),
+  activeDetailId: null,
+  savedScrollBeforeDetail: 0
 };
 
-let coaTreeCache = new Map();
-
 let coaSearchDebounceTimer = null;
+let coaHierarchyIndex = new Map();
 
 function escCoaHtml(str) {
   return String(str || '')
@@ -30,9 +45,6 @@ function escCoaHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-/**
- * Ambil daftar aktif Master GL Reference (12 kolom)
- */
 function getActiveCoaFlatList() {
   if (Array.isArray(window.appState.masterGL) && window.appState.masterGL.length > 0) {
     return window.appState.masterGL;
@@ -40,9 +52,6 @@ function getActiveCoaFlatList() {
   return [];
 }
 
-/**
- * Klasifikasikan baris ke kelompok BAB utama ('700' | '710' | '720')
- */
 function classifyBabBucket(row) {
   const code = String(row.glAccount || row.kategoriBab || '').trim();
   if (code.startsWith('70')) return '700';
@@ -53,14 +62,134 @@ function classifyBabBucket(row) {
 function matchesBabFilter(row, babFilter) {
   if (!babFilter || babFilter === 'ALL') return true;
   if (babFilter === 'PERLU_KODE') {
-    return row.statusKode !== 'LENGKAP' || !row.kodeYYY;
+    return row.statusKode !== 'LENGKAP' || !row.kodeYYY || row.kodeYYY.length !== 3;
   }
   return classifyBabBucket(row) === babFilter;
 }
 
+function getBabTheme(bucket) {
+  if (bucket === '700') {
+    return {
+      label: 'BAB 700 · Employee Expense',
+      shortLabel: 'Employee',
+      dot: 'bg-[#34D399]',
+      badge: 'bg-emerald-500/12 text-emerald-700 dark:text-[#34D399] border-emerald-500/25',
+      text: 'text-emerald-700 dark:text-[#34D399]'
+    };
+  }
+  if (bucket === '710') {
+    return {
+      label: 'BAB 710 · Selling Expense',
+      shortLabel: 'Selling',
+      dot: 'bg-[#A78BFA]',
+      badge: 'bg-violet-500/12 text-violet-700 dark:text-[#A78BFA] border-violet-500/25',
+      text: 'text-violet-700 dark:text-[#A78BFA]'
+    };
+  }
+  return {
+    label: 'BAB 720 · General & Administration',
+    shortLabel: 'General & Admin',
+    dot: 'bg-[#60A5FA]',
+    badge: 'bg-blue-500/12 text-blue-700 dark:text-[#60A5FA] border-blue-500/25',
+    text: 'text-blue-700 dark:text-[#60A5FA]'
+  };
+}
+
+function getContributorLookupByTarget() {
+  const logs = Array.isArray(window.appState.contributionHistory) ? window.appState.contributionHistory : [];
+  const map = new Map();
+  logs.forEach(log => {
+    const key1 = String(log.idTarget || '').trim();
+    const key2 = String(log.glAccount || '').trim();
+    const contribStr = `${log.namaKontributor || ''} ${log.npk || ''}`.trim().toLowerCase();
+    if (!contribStr) return;
+    if (key1) map.set(key1, `${map.get(key1) || ''} ${contribStr}`);
+    if (key2) map.set(key2, `${map.get(key2) || ''} ${contribStr}`);
+  });
+  return map;
+}
+
+function filterCoaPatterns(rawList, keyword, babFilter) {
+  const kw = (keyword || '').toLowerCase().trim();
+  const kwDigits = kw.replace(/[^0-9]/g, '');
+  const contribMap = kw ? getContributorLookupByTarget() : null;
+
+  return rawList.filter(row => {
+    if (!matchesBabFilter(row, babFilter)) return false;
+    if (!kw) return true;
+
+    const hay = `${row.idPola} ${row.glAccount} ${row.namaGLAccount} ${row.kategoriBab} ${row.kodeYYY} ${row.statusKode} ${row.aktivitasInti} ${row.konteksPilihan} ${row.templateBPH} ${row.contohBPHRiil} ${row.catatanAuditPajak}`.toLowerCase();
+    if (hay.includes(kw)) return true;
+    if (kwDigits.length >= 3 && String(row.glAccount || '').includes(kwDigits)) return true;
+
+    if (contribMap) {
+      const cText = `${contribMap.get(row.idPola) || ''} ${contribMap.get(row.glAccount) || ''}`;
+      if (cText.includes(kw)) return true;
+    }
+    return false;
+  });
+}
+
 /**
- * Update state & tandai Book dirty (lazy render agar tidak membebani DOM saat Book tersembunyi)
+ * Update Compact Book Summary Header dengan angka aktual dari database
  */
+function updateBookHeaderStats() {
+  const glList = getActiveCoaFlatList();
+  const actList = Array.isArray(window.appState.activityCodes) ? window.appState.activityCodes : [];
+  const syncMeta = window.appState.syncMeta || { state: 'idle', lastSyncedAt: null };
+
+  const uniqueGl = new Set();
+  let pendingCount = 0;
+  glList.forEach(r => {
+    if (r.glAccount) uniqueGl.add(r.glAccount);
+    if (r.statusKode !== 'LENGKAP' || !r.kodeYYY || r.kodeYYY.length !== 3) pendingCount++;
+  });
+
+  const elPola = document.getElementById('bookStatPola');
+  const elYyy = document.getElementById('bookStatYyy');
+  const elGl = document.getElementById('bookStatGl');
+  const elPend = document.getElementById('bookStatPending');
+  const badge = document.getElementById('coaLiveStatusBadge');
+  const dot = document.getElementById('bookHeaderSyncDot');
+  const sub = document.getElementById('coaLiveStatusSubtitle');
+
+  const hasData = glList.length > 0;
+  if (elPola) elPola.textContent = hasData ? formatNumber(glList.length) : (window.appState.coaLoading ? '...' : '0');
+  if (elYyy) elYyy.textContent = actList.length > 0 ? formatNumber(actList.length) : '0';
+  if (elGl) elGl.textContent = hasData ? formatNumber(uniqueGl.size) : '0';
+  if (elPend) elPend.textContent = hasData ? formatNumber(pendingCount) : '0';
+
+  if (dot) {
+    dot.className = syncMeta.state === 'live'
+      ? 'w-2 h-2 rounded-full bg-[#34D399] flex-shrink-0'
+      : syncMeta.state === 'syncing'
+        ? 'w-2 h-2 rounded-full bg-[#60A5FA] animate-pulse flex-shrink-0'
+        : hasData
+          ? 'w-2 h-2 rounded-full bg-[#FBBF24] flex-shrink-0'
+          : 'w-2 h-2 rounded-full bg-slate-400 flex-shrink-0';
+  }
+
+  if (badge) {
+    if (syncMeta.state === 'live' && hasData) {
+      badge.textContent = 'LIVE SYNC';
+      badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-emerald-500/12 text-emerald-700 dark:text-[#34D399] border border-emerald-500/25 whitespace-nowrap';
+    } else if (syncMeta.state === 'syncing' && !hasData) {
+      badge.textContent = 'MENYINKRONKAN';
+      badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-blue-500/12 text-blue-600 dark:text-[#60A5FA] border border-blue-500/25 whitespace-nowrap';
+    } else if (hasData) {
+      badge.textContent = 'CACHE LOKAL';
+      badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-amber-500/12 text-amber-700 dark:text-[#FBBF24] border border-amber-500/25 whitespace-nowrap';
+    } else {
+      badge.textContent = 'MENUNGGU DATA';
+      badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-500/12 text-slate-500 border border-slate-500/20 whitespace-nowrap';
+    }
+  }
+
+  if (sub && hasData) {
+    sub.textContent = `Master GL Reference (${glList.length} pola, ${pendingCount} perlu YYY) · ${uniqueGl.size} GL Account · ${actList.length} Kode YYY`;
+  }
+}
+
 function updateCoaFromData(glList) {
   if (Array.isArray(glList)) {
     window.appState.masterGL = glList;
@@ -68,9 +197,8 @@ function updateCoaFromData(glList) {
   }
   coaViewState.page = 1;
   coaViewState.codesLimit = 36;
-  coaViewState.treeGroupLimits = {};
-  coaViewState.expandedIds.clear();
 
+  updateBookHeaderStats();
   const coaViewEl = document.getElementById('view-coa');
   const isCoaVisible = coaViewEl && !coaViewEl.classList.contains('hidden');
   if (isCoaVisible) {
@@ -78,24 +206,26 @@ function updateCoaFromData(glList) {
   } else {
     if (!window.appState.dirtyViews) window.appState.dirtyViews = {};
     window.appState.dirtyViews.coa = true;
-    if (typeof updateCoaLiveStatusUi === 'function') updateCoaLiveStatusUi();
   }
 }
 
 /**
- * Router render utama halaman Book (4 Mode: Tabel Pola BPH, Hierarki GL, Kode YYY, Riwayat)
+ * Router render utama halaman Book (4 Tab Adaptif)
  */
 function renderCoaView() {
   const container = document.getElementById('coaMainContainer');
   if (!container) return;
 
-  if (typeof updateCoaLiveStatusUi === 'function') updateCoaLiveStatusUi();
+  updateBookHeaderStats();
 
-  // Tampilkan atau sembunyikan BAB pills sesuai tab aktif
+  const isListOrTree = coaViewState.mode === 'table' || coaViewState.mode === 'tree';
   const babPillsBar = document.getElementById('coaBabPillsBar');
-  if (babPillsBar) {
-    babPillsBar.classList.toggle('hidden', coaViewState.mode === 'codes' || coaViewState.mode === 'history');
-  }
+  const mobToggle = document.getElementById('bookMobileLayoutToggle');
+  const colMenuWrap = document.getElementById('bookColumnMenuWrap');
+
+  if (babPillsBar) babPillsBar.classList.toggle('hidden', !isListOrTree);
+  if (mobToggle) mobToggle.classList.toggle('hidden', coaViewState.mode !== 'table');
+  if (colMenuWrap) colMenuWrap.classList.toggle('md:hidden', coaViewState.mode !== 'table');
 
   if (coaViewState.mode === 'codes') {
     renderActivityCodesView(container, coaViewState.keyword);
@@ -111,54 +241,53 @@ function renderCoaView() {
   if (window.appState.dirtyViews) window.appState.dirtyViews.coa = false;
 }
 
+function setBookResultCounter(text) {
+  const el = document.getElementById('bookResultCount');
+  if (el) el.textContent = text;
+}
+
 /**
- * MODE 1: TABEL MASTER GL REFERENCE (12 KOLOM)
+ * TAB 1: DAFTAR REFERENSI (Dual Presentation Layer: Mobile Smart List Card / Desktop Sticky Data Table)
  */
 function renderCoaTable(container, filterKeyword = '', babFilter = 'ALL') {
   const rawList = getActiveCoaFlatList();
-  const kw = (filterKeyword || '').toLowerCase().trim();
-  const kwDigits = kw.replace(/[^0-9]/g, '');
 
   if (rawList.length === 0) {
+    setBookResultCounter(window.appState.coaLoading ? 'Menyinkronkan...' : '0 referensi');
     container.innerHTML = `
-      <div class="p-8 rounded-2xl glass-panel text-center space-y-2.5 border border-slate-200/60 dark:border-white/10">
-        <div class="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center mx-auto">
+      <div class="p-8 rounded-2xl book-surface text-center space-y-2.5">
+        <div class="w-10 h-10 rounded-xl bg-blue-500/12 text-[#60A5FA] flex items-center justify-center mx-auto">
           <i data-lucide="refresh-cw" class="w-5 h-5 ${window.appState.coaLoading ? 'animate-spin' : ''}"></i>
         </div>
         <h4 class="text-sm font-bold text-slate-900 dark:text-white">
           ${window.appState.coaLoading ? 'Menyinkronkan Master GL Reference...' : 'Database Master GL Belum Dimuat'}
         </h4>
-        <p class="text-xs text-slate-500 dark:text-slate-400">
-          Klik tombol Sinkron Sheet di atas untuk menarik data terbaru dari Google Spreadsheet.
+        <p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+          Tekan tombol Sinkron di atas untuk menarik Master Reference SO 2021 dari Google Spreadsheet.
         </p>
       </div>
     `;
     return;
   }
 
-  // Filter data
-  const filtered = rawList.filter(row => {
-    if (!matchesBabFilter(row, babFilter)) return false;
-    if (!kw) return true;
+  const filtered = filterCoaPatterns(rawList, filterKeyword, babFilter);
+  const totalItems = filtered.length;
 
-    const hay = `${row.idPola} ${row.glAccount} ${row.namaGLAccount} ${row.kategoriBab} ${row.kodeYYY} ${row.statusKode} ${row.aktivitasInti} ${row.konteksPilihan} ${row.contohBPHRiil} ${row.catatanAuditPajak}`.toLowerCase();
-    if (hay.includes(kw)) return true;
-    if (kwDigits.length >= 3 && row.glAccount.includes(kwDigits)) return true;
-    return false;
-  });
-
-  if (filtered.length === 0) {
+  if (totalItems === 0) {
+    setBookResultCounter('0 hasil ditemukan');
     const safeKw = escCoaHtml(filterKeyword).replace(/'/g, "\\'");
     container.innerHTML = `
-      <div class="p-8 text-center glass-panel rounded-2xl space-y-3 border border-slate-200/60 dark:border-white/10">
-        <p class="text-xs text-slate-500 dark:text-slate-400">Kata kunci <strong>"${escCoaHtml(filterKeyword)}"</strong> belum ditemukan pada Master GL Reference.</p>
+      <div class="p-7 text-center book-surface rounded-2xl space-y-3">
+        <p class="text-xs text-slate-500 dark:text-slate-300">
+          Tidak ada referensi yang cocok dengan filter ${filterKeyword ? `<strong>"${escCoaHtml(filterKeyword)}"</strong>` : 'terpilih'}.
+        </p>
         <div class="flex items-center justify-center gap-2 flex-wrap">
-          <button onclick="handleCoaSearchInput(''); const i=document.getElementById('coaFilterInput'); if(i) i.value=''; setCoaBabFilter('ALL');" class="px-3 py-1.5 rounded-xl glass-panel text-xs font-semibold hover:text-blue-500">
+          <button type="button" onclick="clearCoaSearchFilter(); setCoaBabFilter('ALL');" class="ef-btn-press min-h-[40px] px-3.5 py-1.5 rounded-xl book-surface-muted text-xs font-semibold hover:border-blue-500/40">
             Reset Filter
           </button>
-          <button onclick="openContributeModal('ADD_PATTERN', { aktivitasInti: '${safeKw}' })" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5">
+          <button type="button" onclick="openContributeModal('ADD_PATTERN', { aktivitasInti: '${safeKw}' })" class="ef-btn-press min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center gap-1.5">
             <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-            <span>Tambah Pola Baru (Nama + NPK)</span>
+            <span>Tambah Pola Baru</span>
           </button>
         </div>
       </div>
@@ -166,9 +295,8 @@ function renderCoaTable(container, filterKeyword = '', babFilter = 'ALL') {
     return;
   }
 
-  // Paginasi
-  const totalItems = filtered.length;
-  const pageSize = coaViewState.pageSize;
+  // Paginasi ketat 25 / 50 / 100
+  const pageSize = coaViewState.pageSize || 25;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   if (coaViewState.page > totalPages) coaViewState.page = totalPages;
 
@@ -177,300 +305,451 @@ function renderCoaTable(container, filterKeyword = '', babFilter = 'ALL') {
   const endIndex = Math.min(totalItems, startIndex + pageSize);
   const pageItems = filtered.slice(startIndex, endIndex);
 
-  const tableRowsHtml = pageItems.map((row, idx) => {
-    const num = startIndex + idx + 1;
-    const isExpanded = coaViewState.expandedIds.has(row.idPola);
+  setBookResultCounter(`Menampilkan ${startIndex + 1}–${endIndex} dari ${formatNumber(totalItems)} referensi`);
+
+  const paginationHtml = buildBookPaginationHtml(startIndex, endIndex, totalItems, currentPage, totalPages, pageSize);
+  const isMobileViewport = window.innerWidth < 768;
+  const renderSmartCards = isMobileViewport && coaViewState.mobilePresentation !== 'table';
+
+  if (renderSmartCards) {
+    container.innerHTML = `
+      <div class="space-y-2.5 w-full min-w-0">
+        ${buildSmartListCardsHtml(pageItems)}
+        ${paginationHtml}
+      </div>
+    `;
+  } else {
+    container.innerHTML = `
+      <div class="book-surface rounded-2xl overflow-hidden w-full max-w-full min-w-0">
+        ${buildEnterpriseTableHtml(pageItems)}
+        ${paginationHtml}
+      </div>
+    `;
+  }
+}
+
+/**
+ * MOBILE SMART LIST CARDS (Zero Truncation on Activity & GL, One-Handed Ergonomics)
+ */
+function buildSmartListCardsHtml(items) {
+  return items.map(row => {
     const bucket = classifyBabBucket(row);
+    const theme = getBabTheme(bucket);
+    const safeId = escCoaHtml(row.idPola).replace(/'/g, "\\'");
+    const safeGl = escCoaHtml(row.glAccount).replace(/'/g, "\\'");
+    const hasYyy = row.kodeYYY && row.kodeYYY.length === 3;
+    const tax = String(row.catatanAuditPajak || '').trim();
+    const isObyekPph = tax.toLowerCase().includes('obyek pph') && !tax.toLowerCase().includes('bukan');
 
-    const babBadgeCls = bucket === '700'
-      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-      : bucket === '710'
-        ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20'
-        : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20';
+    const yyyPill = hasYyy
+      ? `<span class="px-2 py-0.5 rounded-md font-mono font-bold text-[11px] bg-blue-500/12 text-blue-700 dark:text-[#60A5FA] border border-blue-500/25">${escCoaHtml(row.kodeYYY)}</span>`
+      : `<button type="button" onclick="event.stopPropagation(); openEditPatternModal('${safeId}')" class="ef-btn-press px-2 py-0.5 rounded-md font-mono font-bold text-[10px] bg-amber-500/15 text-amber-700 dark:text-[#FBBF24] border border-amber-500/30">+ Isi YYY</button>`;
 
+    const taxPill = tax && tax !== '-'
+      ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${isObyekPph ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/25' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20'}">${isObyekPph ? '<i data-lucide="alert-circle" class="w-3 h-3"></i>' : ''}${escCoaHtml(tax)}</span>`
+      : '';
+
+    return `
+      <article
+        onclick="openBookDetailPanel('${safeId}')"
+        class="book-smart-card rounded-[16px] p-3.5 space-y-2.5 cursor-pointer"
+      >
+        <!-- Baris 1: ID BPH + Kategori BAB + Kode YYY -->
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-mono text-[10px] font-semibold text-slate-400">${escCoaHtml(row.idPola)}</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${theme.badge}">
+              <span class="w-1.5 h-1.5 rounded-full ${theme.dot}"></span>
+              <span>${escCoaHtml(row.kategoriBab || theme.shortLabel)}</span>
+            </span>
+          </div>
+          ${yyyPill}
+        </div>
+
+        <!-- Baris 2: Nama Aktivitas & Nama GL (Full Wrapping, Zero Truncation) -->
+        <div class="space-y-0.5">
+          <h3 class="text-[14px] font-bold text-slate-900 dark:text-white leading-snug break-words">
+            ${escCoaHtml(row.aktivitasInti || row.namaGLAccount)}
+          </h3>
+          <p class="text-[12px] text-slate-500 dark:text-slate-400 leading-snug break-words">
+            ${escCoaHtml(row.namaGLAccount)}
+          </p>
+        </div>
+
+        <!-- Baris 3: Nomor GL Lengkap + Tombol Salin + Badge Pajak -->
+        <div class="px-3 py-2 rounded-xl book-surface-muted flex items-center justify-between gap-2">
+          <div class="min-w-0 flex items-center gap-2 flex-wrap">
+            <span class="font-mono text-[13px] font-bold tracking-tight text-blue-700 dark:text-[#60A5FA] whitespace-nowrap select-all">
+              ${escCoaHtml(row.glAccount)}
+            </span>
+            ${taxPill}
+          </div>
+          <button
+            type="button"
+            onclick="copyBookGlCode('${safeGl}', this, event)"
+            aria-label="Salin nomor akun ${escCoaHtml(row.glAccount)}"
+            title="Salin nomor akun"
+            class="book-copy-feedback ef-btn-press w-9 h-9 -mr-1.5 rounded-lg text-slate-500 dark:text-slate-300 hover:text-blue-600 dark:hover:text-[#60A5FA] hover:bg-blue-500/10 flex items-center justify-center flex-shrink-0"
+          >
+            <i data-lucide="copy" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Baris 4: Tombol Aksi (Lihat Detail & Teks BPH — 44px Touch Target) -->
+        <div class="grid grid-cols-2 gap-2 pt-0.5" onclick="event.stopPropagation()">
+          <button
+            type="button"
+            onclick="openBookDetailPanel('${safeId}')"
+            class="ef-btn-press min-h-[42px] px-3 rounded-xl book-surface-muted hover:border-blue-500/40 text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center justify-center gap-1.5"
+          >
+            <i data-lucide="panel-bottom-open" class="w-3.5 h-3.5 text-slate-400"></i>
+            <span>Lihat Detail</span>
+          </button>
+          <button
+            type="button"
+            onclick="openAccountReferenceModal('${safeId}')"
+            class="ef-btn-press min-h-[42px] px-3 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+          >
+            <i data-lucide="file-badge-2" class="w-3.5 h-3.5"></i>
+            <span>Teks BPH</span>
+          </button>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+/**
+ * DESKTOP ENTERPRISE DATA TABLE (Sticky Header, Sticky Left GL, Sticky Right Actions, Column Visibility)
+ */
+function buildEnterpriseTableHtml(items) {
+  const cols = coaViewState.visibleCols;
+
+  const rowsHtml = items.map(row => {
+    const bucket = classifyBabBucket(row);
+    const theme = getBabTheme(bucket);
+    const safeId = escCoaHtml(row.idPola).replace(/'/g, "\\'");
+    const safeGl = escCoaHtml(row.glAccount).replace(/'/g, "\\'");
     const hasYyy = row.kodeYYY && row.kodeYYY.length === 3;
     const yyyMeaning = hasYyy && typeof getActivityCodeDescription === 'function'
       ? getActivityCodeDescription(row.kodeYYY)
       : '';
-
-    const yyyBadgeHtml = hasYyy
-      ? `<span class="px-2 py-0.5 rounded-md font-mono font-bold text-[11px] bg-blue-600/12 text-blue-600 dark:text-blue-400 border border-blue-500/25" title="${escCoaHtml(yyyMeaning)}">${escCoaHtml(row.kodeYYY)}</span>`
-      : `<button type="button" onclick="event.stopPropagation(); openEditPatternModal('${escCoaHtml(row.idPola)}')" class="px-2 py-0.5 rounded-md font-mono font-bold text-[10px] bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 transition-colors whitespace-nowrap" title="Klik untuk melengkapi Kode YYY">+ Isi YYY</button>`;
-
-    const tax = row.catatanAuditPajak || '';
+    const tax = String(row.catatanAuditPajak || '').trim();
     const isObyekPph = tax.toLowerCase().includes('obyek pph') && !tax.toLowerCase().includes('bukan');
-    const taxBadgeHtml = tax
-      ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap border ${isObyekPph ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/25' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20'}">${escCoaHtml(tax)}</span>`
-      : `<span class="text-slate-400 text-[10px]">-</span>`;
 
-    const safeId = escCoaHtml(row.idPola).replace(/'/g, "\\'");
+    const yyyCell = hasYyy
+      ? `<span class="px-2 py-0.5 rounded-md font-mono font-bold text-[11px] bg-blue-500/12 text-blue-700 dark:text-[#60A5FA] border border-blue-500/25" title="${escCoaHtml(yyyMeaning)}">${escCoaHtml(row.kodeYYY)}</span>`
+      : `<button type="button" onclick="event.stopPropagation(); openEditPatternModal('${safeId}')" class="ef-btn-press px-2 py-0.5 rounded-md font-mono font-bold text-[10px] bg-amber-500/15 text-amber-700 dark:text-[#FBBF24] border border-amber-500/30 whitespace-nowrap">+ Isi YYY</button>`;
 
-    let expandedHtml = '';
-    if (isExpanded) {
-      expandedHtml = `
-        <tr class="bg-blue-500/5 dark:bg-blue-500/10 border-b border-blue-500/20">
-          <td colspan="7" class="p-3.5 sm:p-5">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-sans">
-              <div class="p-3.5 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-white/10 space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="font-bold text-slate-800 dark:text-slate-100">Konteks Pilihan & Audit</span>
-                  <span class="font-mono text-[10px] text-slate-400">${escCoaHtml(row.idPola)} · Skor SAP: ${row.skorPopularitas}</span>
-                </div>
-                <p class="text-slate-600 dark:text-slate-300 leading-relaxed">${escCoaHtml(row.konteksPilihan || '-')}</p>
-                ${yyyMeaning ? `<p class="text-[11px] font-mono text-blue-600 dark:text-blue-400">Kode ${escCoaHtml(row.kodeYYY)}: ${escCoaHtml(yyyMeaning)}</p>` : ''}
-                <p class="text-[11px] text-slate-500 font-mono">Kategori: <strong>${escCoaHtml(row.kategoriBab || '-')}</strong></p>
-              </div>
-
-              <div class="p-3.5 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-white/10 space-y-2 flex flex-col justify-between">
-                <div class="space-y-1.5">
-                  <span class="font-bold text-slate-800 dark:text-slate-100 block">Template & Contoh Teks BPH Riil</span>
-                  <div class="font-mono text-[11px] text-blue-700 dark:text-blue-300 bg-blue-500/10 px-2.5 py-2 rounded-lg border border-blue-500/20 break-words">
-                    ${escCoaHtml(row.contohBPHRiil || row.templateBPH || '-')}
-                  </div>
-                  <p class="text-[10px] font-mono text-slate-400 break-words">Template: ${escCoaHtml(row.templateBPH || '-')}</p>
-                </div>
-
-                <div class="flex items-center justify-end gap-2 pt-1.5 flex-wrap">
-                  <button type="button" onclick="openEditPatternModal('${safeId}')" class="px-3 py-1.5 rounded-lg glass-panel hover:text-blue-500 text-xs font-semibold inline-flex items-center gap-1.5">
-                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                    <span>${hasYyy ? 'Edit Pola' : 'Lengkapi Kode YYY'}</span>
-                  </button>
-                  <button type="button" onclick="openAccountReferenceModal('${safeId}')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5">
-                    <i data-lucide="file-badge-2" class="w-3.5 h-3.5"></i>
-                    <span>Buka Generator BPH</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </td>
-        </tr>
-      `;
-    }
+    const taxCell = tax && tax !== '-'
+      ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap border ${isObyekPph ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/25' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20'}">${escCoaHtml(tax)}</span>`
+      : `<span class="text-slate-400 text-[11px]">—</span>`;
 
     return `
-      <tr class="${isExpanded ? 'bg-blue-500/10 dark:bg-blue-500/15 border-b border-blue-500/30' : 'hover:bg-blue-500/5 transition-all border-b border-slate-200/40 dark:border-white/5'} cursor-pointer group" onclick="toggleCoaRowDetail('${safeId}')">
-        <td class="py-2.5 sm:py-3 px-2 sm:px-3 text-center font-mono text-[11px] text-slate-400 select-none">${num}</td>
-
-        <td class="py-2.5 sm:py-3 px-2.5 sm:px-3.5 whitespace-nowrap">
+      <tr onclick="openBookDetailPanel('${safeId}')" class="book-table-row border-b border-slate-200/50 dark:border-[#28364C]/70 cursor-pointer group transition-colors">
+        <td class="book-sticky-left py-3 px-3.5 whitespace-nowrap">
           <div class="flex items-center gap-1.5">
-            <span class="font-mono font-bold text-xs text-blue-600 dark:text-blue-400">${escCoaHtml(row.glAccount)}</span>
-            <button type="button" onclick="event.stopPropagation(); copyCoaCode('${escCoaHtml(row.glAccount)}')" title="Salin GL Account" class="opacity-0 group-hover:opacity-100 p-0.5 rounded text-slate-400 hover:text-blue-500 transition-opacity">
+            <span class="font-mono font-bold text-xs text-blue-700 dark:text-[#60A5FA]">${escCoaHtml(row.glAccount)}</span>
+            <button
+              type="button"
+              onclick="copyBookGlCode('${safeGl}', this, event)"
+              title="Salin GL Account"
+              class="book-copy-feedback opacity-60 group-hover:opacity-100 p-1 rounded-md text-slate-400 hover:text-blue-500 hover:bg-blue-500/10 transition-all"
+            >
               <i data-lucide="copy" class="w-3 h-3"></i>
             </button>
           </div>
-          <span class="text-[10px] font-mono text-slate-400">${escCoaHtml(row.idPola)}</span>
+          ${cols.idPola ? `<span class="block text-[10px] font-mono text-slate-400 mt-0.5">${escCoaHtml(row.idPola)}</span>` : ''}
         </td>
 
-        <td class="py-2.5 sm:py-3 px-2.5 sm:px-3.5 min-w-[200px]">
+        <td class="py-3 px-3.5 min-w-[240px] max-w-[360px]">
           <p class="text-xs font-bold text-slate-900 dark:text-white leading-snug">${escCoaHtml(row.aktivitasInti || row.namaGLAccount)}</p>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[280px]">${escCoaHtml(row.namaGLAccount)}</p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">${escCoaHtml(row.namaGLAccount)}</p>
         </td>
 
-        <td class="py-2.5 sm:py-3 px-2.5 sm:px-3.5 text-center whitespace-nowrap">
-          ${yyyBadgeHtml}
-        </td>
+        ${cols.yyy ? `<td class="py-3 px-3 text-center whitespace-nowrap">${yyyCell}</td>` : ''}
 
-        <td class="py-2.5 sm:py-3 px-2.5 sm:px-3.5 whitespace-nowrap">
-          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${babBadgeCls}">
-            ${escCoaHtml(row.kategoriBab || ('BAB ' + bucket))}
-          </span>
-        </td>
+        ${cols.bab ? `
+          <td class="py-3 px-3 whitespace-nowrap">
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${theme.badge}">
+              <span class="w-1.5 h-1.5 rounded-full ${theme.dot}"></span>
+              <span>${escCoaHtml(row.kategoriBab || theme.shortLabel)}</span>
+            </span>
+          </td>
+        ` : ''}
 
-        <td class="py-2.5 sm:py-3 px-2 sm:px-3 text-center whitespace-nowrap">
-          ${taxBadgeHtml}
-        </td>
+        ${cols.tax ? `<td class="py-3 px-3 text-center whitespace-nowrap">${taxCell}</td>` : ''}
 
-        <td class="py-2.5 sm:py-3 px-2 sm:px-3 text-right whitespace-nowrap" onclick="event.stopPropagation()">
-          <div class="flex items-center gap-1.5 justify-end">
-            <button type="button" onclick="openAccountReferenceModal('${safeId}')" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold transition-all shadow-sm active:scale-95" title="Buka Detail & Generator Teks BPH">
+        <td class="book-sticky-right py-3 px-3.5 text-right whitespace-nowrap" onclick="event.stopPropagation()">
+          <div class="inline-flex items-center gap-1.5">
+            <button type="button" onclick="openBookDetailPanel('${safeId}')" class="ef-btn-press px-2.5 py-1.5 rounded-lg book-surface-muted hover:border-blue-500/40 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+              Detail
+            </button>
+            <button type="button" onclick="openAccountReferenceModal('${safeId}')" class="ef-btn-press px-2.5 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-500 text-white text-[11px] font-semibold">
               BPH
             </button>
-            <button type="button" onclick="openEditPatternModal('${safeId}')" class="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-black/5 dark:hover:bg-white/5 transition-all" title="Edit / Lengkapi Kode YYY">
+            <button type="button" onclick="openEditPatternModal('${safeId}')" title="Edit / Lengkapi Kode YYY" class="ef-btn-press p-1.5 rounded-lg book-surface-muted text-slate-400 hover:text-blue-500">
               <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
             </button>
           </div>
         </td>
       </tr>
-      ${expandedHtml}
     `;
   }).join('');
 
-  const paginationHtml = (totalPages > 1 || totalItems > 25) ? `
-    <div class="px-3.5 sm:px-4 py-2.5 sm:py-3 border-t border-slate-200/60 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-black/5 dark:bg-white/5 text-[11px] sm:text-xs font-mono">
-      <div class="text-slate-500 dark:text-slate-400">
-        Menampilkan <strong class="text-slate-900 dark:text-white">${startIndex + 1}</strong> - <strong class="text-slate-900 dark:text-white">${endIndex}</strong> dari <strong class="text-slate-900 dark:text-white">${totalItems}</strong> pola
-      </div>
-      <div class="flex items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto">
-        <div class="flex items-center gap-1.5 text-slate-500">
-          <span>Baris:</span>
-          <select onchange="setCoaPageSize(Number(this.value))" class="glass-input px-2 py-1 rounded-lg text-xs font-mono focus:outline-none">
-            <option value="25" ${pageSize === 25 ? 'selected' : ''}>25</option>
-            <option value="50" ${pageSize === 50 ? 'selected' : ''}>50</option>
-            <option value="100" ${pageSize === 100 ? 'selected' : ''}>100</option>
-            <option value="9999" ${pageSize >= 9999 ? 'selected' : ''}>Semua</option>
-          </select>
-        </div>
-        <div class="flex items-center gap-1.5">
-          <button onclick="setCoaPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled class="px-2.5 py-1 rounded-lg border border-slate-200/40 dark:border-white/5 text-slate-300 dark:text-slate-600 cursor-not-allowed"' : 'class="px-2.5 py-1 rounded-lg border border-slate-200/60 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300"'}>&larr; Prev</button>
-          <span class="px-2 font-bold text-slate-800 dark:text-white">${currentPage}/${totalPages}</span>
-          <button onclick="setCoaPage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled class="px-2.5 py-1 rounded-lg border border-slate-200/40 dark:border-white/5 text-slate-300 dark:text-slate-600 cursor-not-allowed"' : 'class="px-2.5 py-1 rounded-lg border border-slate-200/60 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300"'}>Next &rarr;</button>
-        </div>
-      </div>
-    </div>
-  ` : '';
-
-  container.innerHTML = `
-    <div class="glass-panel rounded-2xl overflow-hidden shadow-sm border border-slate-200/70 dark:border-white/10">
-      <div class="px-3.5 sm:px-5 py-2.5 sm:py-3 border-b border-slate-200/60 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-1 bg-black/5 dark:bg-white/5">
-        <div class="flex items-center gap-2 text-[11px] sm:text-xs font-mono">
-          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-          <span class="font-bold text-slate-800 dark:text-slate-200">Master GL Reference</span>
-          <span class="text-slate-400">&bull; ${totalItems} Pola BPH</span>
-        </div>
-        <div class="text-[10px] sm:text-[11px] text-slate-400 font-mono">
-          Tap baris untuk konteks & contoh BPH riil
-        </div>
-      </div>
-
-      <div class="overflow-x-auto md:max-h-[70vh] md:overflow-y-auto custom-scrollbar">
-        <table class="w-full text-left border-collapse">
-          <thead class="sticky top-0 z-20 shadow-sm">
-            <tr class="text-[10px] sm:text-[11px] font-mono tracking-wider select-none">
-              <th class="py-3 px-2.5 text-center w-10 bg-slate-200/95 dark:bg-[#0c1322] text-slate-600 dark:text-slate-300 border-b-2 border-blue-600 dark:border-blue-500 border-r border-slate-300/70 dark:border-white/10 font-bold">#</th>
-              <th class="py-3 px-3 whitespace-nowrap bg-slate-200/95 dark:bg-[#0c1322] text-blue-700 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-500 border-r border-slate-300/70 dark:border-white/10 font-bold">GL ACCOUNT</th>
-              <th class="py-3 px-3 whitespace-nowrap bg-slate-200/95 dark:bg-[#0c1322] text-slate-800 dark:text-slate-100 border-b-2 border-blue-600 dark:border-blue-500 border-r border-slate-300/70 dark:border-white/10 font-bold">AKTIVITAS & NAMA GL</th>
-              <th class="py-3 px-3 text-center whitespace-nowrap bg-slate-200/95 dark:bg-[#0c1322] text-sky-700 dark:text-sky-400 border-b-2 border-blue-600 dark:border-blue-500 border-r border-slate-300/70 dark:border-white/10 font-bold">KODE YYY</th>
-              <th class="py-3 px-3 whitespace-nowrap bg-slate-200/95 dark:bg-[#0c1322] text-indigo-700 dark:text-indigo-400 border-b-2 border-blue-600 dark:border-blue-500 border-r border-slate-300/70 dark:border-white/10 font-bold">KATEGORI BAB</th>
-              <th class="py-3 px-3 text-center whitespace-nowrap bg-slate-200/95 dark:bg-[#0c1322] text-amber-700 dark:text-amber-400 border-b-2 border-blue-600 dark:border-blue-500 border-r border-slate-300/70 dark:border-white/10 font-bold">PAJAK / AUDIT</th>
-              <th class="py-3 px-3 text-right whitespace-nowrap w-24 bg-slate-200/95 dark:bg-[#0c1322] text-slate-700 dark:text-slate-300 border-b-2 border-blue-600 dark:border-blue-500 font-bold">AKSI</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-200/40 dark:divide-white/5 font-sans">
-            ${tableRowsHtml}
-          </tbody>
-        </table>
-      </div>
-      ${paginationHtml}
+  return `
+    <div class="book-table-wrap custom-scrollbar">
+      <table class="w-full text-left border-collapse">
+        <thead class="book-sticky-head">
+          <tr class="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 select-none">
+            <th class="book-sticky-left py-3 px-3.5 font-bold text-blue-700 dark:text-[#60A5FA] whitespace-nowrap">GL Account</th>
+            <th class="py-3 px-3.5 font-bold whitespace-nowrap">Aktivitas &amp; Nama GL</th>
+            ${cols.yyy ? '<th class="py-3 px-3 text-center font-bold whitespace-nowrap">Kode YYY</th>' : ''}
+            ${cols.bab ? '<th class="py-3 px-3 font-bold whitespace-nowrap">Kategori BAB</th>' : ''}
+            ${cols.tax ? '<th class="py-3 px-3 text-center font-bold whitespace-nowrap">Pajak / Audit</th>' : ''}
+            <th class="book-sticky-right py-3 px-3.5 text-right font-bold whitespace-nowrap">Aksi</th>
+          </tr>
+        </thead>
+        <tbody class="font-sans">
+          ${rowsHtml}
+        </tbody>
+      </table>
     </div>
   `;
 }
 
-function buildCoaTreeCardsHtml(grpId, items) {
-  const limit = coaViewState.treeGroupLimits[grpId] || 24;
-  const visible = items.slice(0, limit);
-  const remaining = items.length - visible.length;
-
-  const cardsHtml = visible.map(row => {
-    const safeId = escCoaHtml(row.idPola).replace(/'/g, "\\'");
-    const hasYyy = row.kodeYYY && row.kodeYYY.length === 3;
-    return `
-      <div class="coa-virtual-card p-3.5 rounded-xl bg-white/90 dark:bg-slate-900/85 border border-slate-200/70 dark:border-white/10 hover:border-blue-500/45 transition-colors flex flex-col justify-between gap-2">
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="px-2 py-0.5 rounded-md bg-blue-600/10 text-blue-600 dark:text-blue-400 font-mono font-bold text-xs border border-blue-500/20">${escCoaHtml(row.glAccount)}</span>
-            ${hasYyy
-              ? `<span class="px-1.5 py-0.5 rounded bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 font-mono font-bold text-[10px]">${escCoaHtml(row.kodeYYY)}</span>`
-              : `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-mono font-bold text-[10px]">Perlu YYY</span>`}
-          </div>
-          <div class="flex items-center gap-1 flex-shrink-0">
-            <button type="button" onclick="openEditPatternModal('${safeId}')" class="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-400 hover:text-blue-500" title="Edit / Lengkapi YYY">
-              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-            </button>
-            <button type="button" onclick="openAccountReferenceModal('${safeId}')" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold">
-              Detail BPH
-            </button>
-          </div>
-        </div>
-        <div>
-          <h4 class="font-bold text-xs text-slate-900 dark:text-white">${escCoaHtml(row.aktivitasInti)}</h4>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escCoaHtml(row.namaGLAccount)}</p>
-        </div>
-        ${row.contohBPHRiil ? `<div class="font-mono text-[10px] text-blue-600 dark:text-blue-400 bg-blue-500/5 px-2 py-1 rounded border border-blue-500/15 truncate">${escCoaHtml(row.contohBPHRiil)}</div>` : ''}
+function buildBookPaginationHtml(startIndex, endIndex, totalItems, currentPage, totalPages, pageSize) {
+  return `
+    <div class="px-3.5 py-3 border-t border-slate-200/60 dark:border-[#28364C] book-surface-muted rounded-b-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs font-mono">
+      <div class="text-[11px] text-slate-500 dark:text-slate-400">
+        Menampilkan <strong class="text-slate-900 dark:text-white">${startIndex + 1}–${endIndex}</strong> dari <strong class="text-slate-900 dark:text-white">${formatNumber(totalItems)}</strong>
       </div>
-    `;
-  }).join('');
-
-  const loadMoreHtml = remaining > 0 ? `
-    <div class="md:col-span-2 flex justify-center pt-1">
-      <button type="button" onclick="loadMoreCoaTreeGroup('${grpId}')" class="min-h-[40px] px-4 py-2 rounded-xl glass-panel text-xs font-semibold text-blue-600 dark:text-blue-400 hover:border-blue-500/40">
-        Muat ${Math.min(24, remaining)} pola lainnya (sisa ${remaining})
-      </button>
+      <div class="flex items-center justify-between sm:justify-end gap-2.5">
+        <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <span>Per hal:</span>
+          <select onchange="setCoaPageSize(Number(this.value))" aria-label="Jumlah data per halaman" class="glass-input px-2 py-1 rounded-lg text-xs font-mono focus:outline-none">
+            <option value="25" ${pageSize === 25 ? 'selected' : ''}>25</option>
+            <option value="50" ${pageSize === 50 ? 'selected' : ''}>50</option>
+            <option value="100" ${pageSize === 100 ? 'selected' : ''}>100</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="setCoaPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''} class="ef-btn-press min-h-[34px] px-2.5 py-1 rounded-lg book-surface text-[11px] font-semibold disabled:opacity-35 disabled:cursor-not-allowed">
+            &larr; Prev
+          </button>
+          <span class="px-2 text-[11px] font-bold text-slate-800 dark:text-white">${currentPage}/${totalPages}</span>
+          <button type="button" onclick="setCoaPage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''} class="ef-btn-press min-h-[34px] px-2.5 py-1 rounded-lg book-surface text-[11px] font-semibold disabled:opacity-35 disabled:cursor-not-allowed">
+            Next &rarr;
+          </button>
+        </div>
+      </div>
     </div>
-  ` : '';
-
-  return cardsHtml + loadMoreHtml;
-}
-
-function loadMoreCoaTreeGroup(grpId) {
-  coaViewState.treeGroupLimits[grpId] = (coaViewState.treeGroupLimits[grpId] || 24) + 24;
-  const panel = document.getElementById(`panel-${grpId}`);
-  const items = coaTreeCache.get(grpId);
-  if (panel && items) {
-    panel.innerHTML = buildCoaTreeCardsHtml(grpId, items);
-    if (typeof refreshLucideIcons === 'function') refreshLucideIcons(panel);
-  }
+  `;
 }
 
 /**
- * MODE 2: HIERARKI DIKELOMPOKKAN BERDASARKAN KATEGORI BAB & GL ACCOUNT (LAZY VIRTUALIZED)
+ * TAB 2: HIERARKI 4-LEVEL LAZY TREE / ACCORDION
+ * BAB (700/710/720) -> Subkategori -> GL Account -> Pola BPH
  */
 function renderCoaTree(container, filterKeyword = '', babFilter = 'ALL') {
   const rawList = getActiveCoaFlatList();
-  const kw = (filterKeyword || '').toLowerCase().trim();
-  const kwDigits = kw.replace(/[^0-9]/g, '');
+  const filtered = filterCoaPatterns(rawList, filterKeyword, babFilter);
+  const kw = (filterKeyword || '').trim();
 
-  const filtered = rawList.filter(row => {
-    if (!matchesBabFilter(row, babFilter)) return false;
-    if (!kw) return true;
-    const hay = `${row.idPola} ${row.glAccount} ${row.namaGLAccount} ${row.kategoriBab} ${row.kodeYYY} ${row.aktivitasInti} ${row.konteksPilihan}`.toLowerCase();
-    return hay.includes(kw) || (kwDigits.length >= 3 && row.glAccount.includes(kwDigits));
-  });
+  setBookResultCounter(`${formatNumber(filtered.length)} pola dalam hierarki`);
 
   if (filtered.length === 0) {
-    container.innerHTML = `<div class="p-8 text-center text-xs text-slate-400 glass-panel rounded-2xl">Tidak ada pola GL yang cocok dengan filter yang dipilih.</div>`;
+    container.innerHTML = `<div class="p-8 text-center text-xs text-slate-400 book-surface rounded-2xl">Tidak ada pola GL yang cocok dengan filter yang dipilih.</div>`;
     return;
   }
 
-  const catMap = new Map();
+  // Build 3-level nested Map: bucket -> subkategori -> glAccount -> patterns[]
+  const rootMap = new Map([
+    ['700', new Map()],
+    ['710', new Map()],
+    ['720', new Map()]
+  ]);
+
   filtered.forEach(row => {
-    const catKey = row.kategoriBab || `BAB ${classifyBabBucket(row)}`;
-    if (!catMap.has(catKey)) catMap.set(catKey, []);
-    catMap.get(catKey).push(row);
+    const bucket = classifyBabBucket(row);
+    const subKey = row.kategoriBab || `BAB ${bucket}`;
+    const glKey = row.glAccount || 'TANPA_GL';
+
+    const subMap = rootMap.get(bucket);
+    if (!subMap.has(subKey)) subMap.set(subKey, new Map());
+    const glMap = subMap.get(subKey);
+    if (!glMap.has(glKey)) glMap.set(glKey, { glAccount: row.glAccount, namaGL: row.namaGLAccount, rows: [] });
+    glMap.get(glKey).rows.push(row);
   });
 
-  const sortedCats = Array.from(catMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  coaTreeCache = new Map();
+  coaHierarchyIndex = new Map();
 
-  const html = sortedCats.map(([catName, items], idx) => {
-    const grpId = `grp_${idx}`;
-    coaTreeCache.set(grpId, items);
-    const isOpen = kw !== '' || coaViewState.expandedTreeGroups.has(grpId) || idx === 0;
-    const bucket = classifyBabBucket(items[0]);
-    const accentDot = bucket === '700' ? 'bg-emerald-500' : bucket === '710' ? 'bg-violet-500' : 'bg-blue-500';
+  const babsHtml = ['700', '710', '720'].map(bucket => {
+    const subMap = rootMap.get(bucket);
+    if (!subMap || subMap.size === 0) return '';
+
+    const theme = getBabTheme(bucket);
+    const babNodeId = `bab_${bucket}`;
+    let babPatternCount = 0;
+    let babGlCount = 0;
+    subMap.forEach(glMap => {
+      babGlCount += glMap.size;
+      glMap.forEach(g => { babPatternCount += g.rows.length; });
+    });
+
+    coaHierarchyIndex.set(babNodeId, { level: 'bab', bucket, subMap });
+    const isBabOpen = kw !== '' || babFilter === bucket || coaViewState.expandedTreeNodes.has(babNodeId);
 
     return `
-      <div class="rounded-2xl glass-panel border border-slate-200/70 dark:border-white/10 overflow-hidden">
-        <button type="button" onclick="toggleSubBabAccordion('${grpId}')" class="w-full min-h-[48px] px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors">
+      <div class="book-surface rounded-2xl overflow-hidden">
+        <button
+          type="button"
+          onclick="toggleBookTreeNode('${babNodeId}')"
+          class="w-full min-h-[54px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors"
+        >
           <div class="flex items-center gap-2.5 min-w-0">
-            <span class="w-2.5 h-2.5 rounded-full ${accentDot} flex-shrink-0"></span>
-            <span class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">${escCoaHtml(catName)}</span>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-black/5 dark:bg-white/10 text-slate-500 dark:text-slate-300 flex-shrink-0">${items.length} pola</span>
+            <span class="w-2.5 h-2.5 rounded-full ${theme.dot} flex-shrink-0"></span>
+            <div class="min-w-0">
+              <p class="text-[13.5px] sm:text-sm font-bold text-slate-900 dark:text-white leading-snug">${theme.label}</p>
+              <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">${subMap.size} subkategori · ${babGlCount} GL · ${babPatternCount} pola</p>
+            </div>
           </div>
-          <i id="chevron-${grpId}" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform ${isOpen ? 'rotate-180 text-blue-500' : ''}"></i>
+          <i id="tree-chev-${babNodeId}" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 flex-shrink-0 transition-transform duration-200 ${isBabOpen ? 'rotate-180 text-blue-500' : ''}"></i>
         </button>
 
-        <div id="panel-${grpId}" data-rendered="${isOpen ? '1' : '0'}" class="${isOpen ? '' : 'hidden'} p-3 grid grid-cols-1 md:grid-cols-2 gap-2.5 border-t border-slate-200/60 dark:border-white/10 bg-black/[0.02] dark:bg-black/20">
-          ${isOpen ? buildCoaTreeCardsHtml(grpId, items) : ''}
+        <div id="tree-body-${babNodeId}" data-rendered="${isBabOpen ? '1' : '0'}" class="${isBabOpen ? 'book-accordion-body' : 'hidden'} border-t border-slate-200/60 dark:border-[#28364C] p-2.5 sm:p-3 space-y-2 bg-black/[0.015] dark:bg-[#080E1C]/60">
+          ${isBabOpen ? buildTreeSubcategoriesHtml(bucket, subMap, kw !== '') : ''}
         </div>
       </div>
     `;
   }).join('');
 
-  container.innerHTML = `<div class="space-y-3 pb-6">${html}</div>`;
+  container.innerHTML = `<div class="space-y-3 pb-4">${babsHtml}</div>`;
+}
+
+function buildTreeSubcategoriesHtml(bucket, subMap, forceOpen) {
+  const sortedSubs = Array.from(subMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  return sortedSubs.map(([subName, glMap], idx) => {
+    const subNodeId = `sub_${bucket}_${idx}`;
+    let count = 0;
+    glMap.forEach(g => { count += g.rows.length; });
+    coaHierarchyIndex.set(subNodeId, { level: 'sub', bucket, subName, glMap });
+
+    const isOpen = forceOpen || coaViewState.expandedTreeNodes.has(subNodeId);
+    return `
+      <div class="book-surface rounded-xl overflow-hidden">
+        <button
+          type="button"
+          onclick="toggleBookTreeNode('${subNodeId}')"
+          class="w-full min-h-[46px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.03]"
+        >
+          <div class="min-w-0 flex items-center gap-2 flex-wrap">
+            <i data-lucide="folder" class="w-3.5 h-3.5 text-slate-400 flex-shrink-0"></i>
+            <span class="text-xs sm:text-[13px] font-semibold text-slate-800 dark:text-slate-100 break-words">${escCoaHtml(subName)}</span>
+            <span class="text-[10px] font-mono text-slate-400">${glMap.size} GL · ${count} pola</span>
+          </div>
+          <i id="tree-chev-${subNodeId}" data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 flex-shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180 text-blue-500' : ''}"></i>
+        </button>
+
+        <div id="tree-body-${subNodeId}" data-rendered="${isOpen ? '1' : '0'}" class="${isOpen ? 'book-accordion-body' : 'hidden'} border-t border-slate-200/50 dark:border-[#28364C] p-2 space-y-1.5">
+          ${isOpen ? buildTreeGlAccountsHtml(subNodeId, glMap, forceOpen) : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function buildTreeGlAccountsHtml(subNodeId, glMap, forceOpen) {
+  const sortedGls = Array.from(glMap.values()).sort((a, b) => String(a.glAccount).localeCompare(String(b.glAccount)));
+  return sortedGls.map((glGroup, idx) => {
+    const glNodeId = `gl_${subNodeId}_${idx}`;
+    coaHierarchyIndex.set(glNodeId, { level: 'gl', glGroup });
+    const isOpen = forceOpen || coaViewState.expandedTreeNodes.has(glNodeId);
+
+    return `
+      <div class="rounded-xl book-surface-muted overflow-hidden">
+        <button
+          type="button"
+          onclick="toggleBookTreeNode('${glNodeId}')"
+          class="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-blue-500/5"
+        >
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-mono text-xs font-bold text-blue-700 dark:text-[#60A5FA]">${escCoaHtml(glGroup.glAccount)}</span>
+              <span class="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 font-mono text-[10px] text-slate-500 dark:text-slate-300">${glGroup.rows.length} pola</span>
+            </div>
+            <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 break-words">${escCoaHtml(glGroup.namaGL)}</p>
+          </div>
+          <i id="tree-chev-${glNodeId}" data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 flex-shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180 text-blue-500' : ''}"></i>
+        </button>
+
+        <div id="tree-body-${glNodeId}" data-rendered="${isOpen ? '1' : '0'}" class="${isOpen ? 'book-accordion-body' : 'hidden'} border-t border-slate-200/50 dark:border-[#28364C] p-2 space-y-1.5">
+          ${isOpen ? buildTreePatternsHtml(glGroup.rows) : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function buildTreePatternsHtml(rows) {
+  return rows.map(row => {
+    const safeId = escCoaHtml(row.idPola).replace(/'/g, "\\'");
+    const hasYyy = row.kodeYYY && row.kodeYYY.length === 3;
+    return `
+      <div
+        onclick="openBookDetailPanel('${safeId}')"
+        class="p-2.5 rounded-lg book-surface hover:border-blue-500/40 cursor-pointer flex items-center justify-between gap-2 transition-colors"
+      >
+        <div class="min-w-0 space-y-0.5">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-mono text-[10px] text-slate-400">${escCoaHtml(row.idPola)}</span>
+            ${hasYyy
+              ? `<span class="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-blue-500/12 text-blue-700 dark:text-[#60A5FA]">${escCoaHtml(row.kodeYYY)}</span>`
+              : `<span class="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-[#FBBF24]">Perlu YYY</span>`}
+          </div>
+          <p class="text-xs font-semibold text-slate-900 dark:text-white break-words">${escCoaHtml(row.aktivitasInti)}</p>
+          ${row.contohBPHRiil ? `<p class="font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate">${escCoaHtml(row.contohBPHRiil)}</p>` : ''}
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 flex-shrink-0"></i>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleBookTreeNode(nodeId) {
+  const willOpen = !coaViewState.expandedTreeNodes.has(nodeId);
+  if (willOpen) coaViewState.expandedTreeNodes.add(nodeId);
+  else coaViewState.expandedTreeNodes.delete(nodeId);
+
+  const body = document.getElementById(`tree-body-${nodeId}`);
+  const chev = document.getElementById(`tree-chev-${nodeId}`);
+
+  if (body) {
+    if (willOpen && body.dataset.rendered !== '1') {
+      const meta = coaHierarchyIndex.get(nodeId);
+      if (meta) {
+        if (meta.level === 'bab') {
+          body.innerHTML = buildTreeSubcategoriesHtml(meta.bucket, meta.subMap, false);
+        } else if (meta.level === 'sub') {
+          body.innerHTML = buildTreeGlAccountsHtml(nodeId, meta.glMap, false);
+        } else if (meta.level === 'gl') {
+          body.innerHTML = buildTreePatternsHtml(meta.glGroup.rows);
+        }
+        body.dataset.rendered = '1';
+        if (typeof refreshLucideIcons === 'function') refreshLucideIcons(body);
+      }
+    }
+    body.classList.toggle('hidden', !willOpen);
+    body.classList.toggle('book-accordion-body', willOpen);
+  }
+  if (chev) {
+    chev.classList.toggle('rotate-180', willOpen);
+    chev.classList.toggle('text-blue-500', willOpen);
+  }
 }
 
 /**
- * MODE 3: REFERENSI KODE AKTIVITAS (88+ KODE YYY TAB BUDGET — O(N) + WINDOWED)
+ * TAB 3: REFERENSI KODE AKTIVITAS (O(N) INDEXED + WINDOWED)
  */
 function renderActivityCodesView(container, filterKeyword = '') {
   const codes = Array.isArray(window.appState.activityCodes) ? window.appState.activityCodes : [];
@@ -479,8 +758,8 @@ function renderActivityCodesView(container, filterKeyword = '') {
   const filtered = codes.filter(c =>
     !kw || c.kodeYYY.toLowerCase().includes(kw) || c.keteranganAktivitas.toLowerCase().includes(kw)
   );
+  setBookResultCounter(`${formatNumber(filtered.length)} kode YYY resmi`);
 
-  // Single O(N) pass to count Master GL usage per Kode_YYY
   const usageMap = new Map();
   (window.appState.masterGL || []).forEach(r => {
     if (r.kodeYYY) usageMap.set(r.kodeYYY, (usageMap.get(r.kodeYYY) || 0) + 1);
@@ -491,21 +770,19 @@ function renderActivityCodesView(container, filterKeyword = '') {
   const remaining = filtered.length - visible.length;
 
   container.innerHTML = `
-    <div class="space-y-3 pb-6">
-      <div class="p-3.5 sm:px-5 rounded-2xl glass-panel flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div class="flex items-center gap-2 text-xs font-mono">
-          <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
-          <span class="font-bold text-slate-900 dark:text-white">Referensi Kode Aktivitas (YYY)</span>
-          <span class="text-slate-400">&bull; ${filtered.length} Kode Resmi</span>
+    <div class="space-y-3 pb-4">
+      <div class="p-3.5 rounded-2xl book-surface flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="text-xs text-slate-600 dark:text-slate-300">
+          Ketuk kode 3-karakter untuk menyaring seluruh pola BPH terkait pada Daftar Referensi.
         </div>
-        <button type="button" onclick="openContributeModal('ADD_ACTIVITY')" class="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm active:scale-95">
+        <button type="button" onclick="openContributeModal('ADD_ACTIVITY')" class="ef-btn-press min-h-[40px] sm:min-h-[34px] px-3.5 py-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 flex-shrink-0">
           <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-          <span>Tambah Kode YYY Baru</span>
+          <span>Tambah Kode YYY</span>
         </button>
       </div>
 
       ${filtered.length === 0 ? `
-        <div class="p-8 text-center glass-panel rounded-2xl text-xs text-slate-400">
+        <div class="p-8 text-center book-surface rounded-2xl text-xs text-slate-400">
           Tidak ada kode aktivitas yang cocok dengan "${escCoaHtml(filterKeyword)}".
         </div>
       ` : `
@@ -514,14 +791,14 @@ function renderActivityCodesView(container, filterKeyword = '') {
             const safeCode = escCoaHtml(item.kodeYYY).replace(/'/g, "\\'");
             const usageCount = usageMap.get(item.kodeYYY) || 0;
             return `
-              <button type="button" onclick="searchPatternsByYyy('${safeCode}')" class="coa-virtual-card min-h-[60px] p-3.5 rounded-2xl glass-panel saas-card text-left flex items-center justify-between gap-3 group">
+              <button type="button" onclick="searchPatternsByYyy('${safeCode}')" class="book-smart-card coa-virtual-card min-h-[62px] p-3.5 rounded-2xl text-left flex items-center justify-between gap-3 group hover:border-blue-500/45">
                 <div class="flex items-center gap-3 min-w-0">
-                  <span class="px-2.5 py-1.5 rounded-xl font-mono font-extrabold text-xs bg-blue-600/12 text-blue-600 dark:text-blue-400 border border-blue-500/25 flex-shrink-0">
+                  <span class="px-2.5 py-1.5 rounded-xl font-mono font-extrabold text-xs bg-blue-500/12 text-blue-700 dark:text-[#60A5FA] border border-blue-500/25 flex-shrink-0">
                     ${escCoaHtml(item.kodeYYY)}
                   </span>
                   <div class="min-w-0">
-                    <p class="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">${escCoaHtml(item.keteranganAktivitas)}</p>
-                    <p class="text-[10px] font-mono text-slate-400 mt-0.5">${usageCount} pola di Master GL</p>
+                    <p class="text-[13px] font-bold text-slate-900 dark:text-white leading-snug break-words group-hover:text-blue-600 dark:group-hover:text-[#60A5FA]">${escCoaHtml(item.keteranganAktivitas)}</p>
+                    <p class="text-[11px] font-mono text-slate-400 mt-0.5">${usageCount} pola BPH</p>
                   </div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 group-hover:text-blue-500 flex-shrink-0"></i>
@@ -531,7 +808,7 @@ function renderActivityCodesView(container, filterKeyword = '') {
         </div>
         ${remaining > 0 ? `
           <div class="flex justify-center pt-1">
-            <button type="button" onclick="loadMoreActivityCodes()" class="min-h-[44px] px-4 py-2 rounded-xl glass-panel text-xs font-semibold text-blue-600 dark:text-blue-400 hover:border-blue-500/40">
+            <button type="button" onclick="loadMoreActivityCodes()" class="ef-btn-press min-h-[44px] px-4 py-2 rounded-xl book-surface text-xs font-semibold text-blue-600 dark:text-[#60A5FA] hover:border-blue-500/40">
               Muat ${Math.min(36, remaining)} kode lainnya (sisa ${remaining})
             </button>
           </div>
@@ -548,13 +825,15 @@ function loadMoreActivityCodes() {
 
 function searchPatternsByYyy(kodeYYY) {
   coaViewState.keyword = kodeYYY;
+  coaViewState.page = 1;
   const inp = document.getElementById('coaFilterInput');
   if (inp) inp.value = kodeYYY;
+  syncCoaClearButton();
   setCoaViewMode('table');
 }
 
 /**
- * MODE 4: RIWAYAT KONTRIBUSI & AUDIT LOG (Log_Kontribusi_BPH — Nama & NPK)
+ * TAB 4: RIWAYAT KONTRIBUSI (Log_Kontribusi_BPH — Nama & NPK)
  */
 function renderContributionHistoryView(container, filterKeyword = '') {
   const logs = Array.isArray(window.appState.contributionHistory) ? window.appState.contributionHistory : [];
@@ -563,37 +842,36 @@ function renderContributionHistoryView(container, filterKeyword = '') {
   const filtered = logs.filter(l =>
     !kw || `${l.idLog} ${l.namaKontributor} ${l.npk} ${l.jenisAksi} ${l.idTarget} ${l.glAccount} ${l.kodeYYY} ${l.ringkasanPerubahan}`.toLowerCase().includes(kw)
   );
+  setBookResultCounter(`${formatNumber(filtered.length)} log kontribusi`);
 
   const actionBadges = {
-    TAMBAH_POLA_BPH: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/25',
-    LENGKAPI_KODE_YYY: 'bg-blue-500/12 text-blue-600 dark:text-blue-400 border-blue-500/25',
-    EDIT_POLA_BPH: 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 border-indigo-500/25',
-    TAMBAH_KODE_AKTIVITAS: 'bg-sky-500/12 text-sky-600 dark:text-sky-400 border-sky-500/25',
-    EDIT_KODE_AKTIVITAS: 'bg-amber-500/12 text-amber-600 dark:text-amber-400 border-amber-500/25'
+    TAMBAH_POLA_BPH: 'bg-emerald-500/12 text-emerald-700 dark:text-[#34D399] border-emerald-500/25',
+    LENGKAPI_KODE_YYY: 'bg-blue-500/12 text-blue-700 dark:text-[#60A5FA] border-blue-500/25',
+    EDIT_POLA_BPH: 'bg-violet-500/12 text-violet-700 dark:text-[#A78BFA] border-violet-500/25',
+    TAMBAH_KODE_AKTIVITAS: 'bg-sky-500/12 text-sky-700 dark:text-sky-400 border-sky-500/25',
+    EDIT_KODE_AKTIVITAS: 'bg-amber-500/12 text-amber-700 dark:text-[#FBBF24] border-amber-500/25'
   };
 
   container.innerHTML = `
-    <div class="space-y-3 pb-6">
-      <div class="p-3.5 sm:px-5 rounded-2xl glass-panel flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div class="flex items-center gap-2 text-xs font-mono">
-          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-          <span class="font-bold text-slate-900 dark:text-white">Riwayat Kontribusi (Log_Kontribusi_BPH)</span>
-          <span class="text-slate-400">&bull; ${filtered.length} Log</span>
+    <div class="space-y-3 pb-4">
+      <div class="p-3.5 rounded-2xl book-surface flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="text-xs text-slate-600 dark:text-slate-300">
+          Log audit kolaboratif setiap penambahan atau pembaruan Master GL &amp; Kode YYY (Nama + NPK).
         </div>
-        <button type="button" onclick="openContributeModal('ADD_PATTERN')" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm active:scale-95">
+        <button type="button" onclick="openContributeModal('ADD_PATTERN')" class="ef-btn-press min-h-[40px] sm:min-h-[34px] px-3.5 py-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 flex-shrink-0">
           <i data-lucide="plus" class="w-3.5 h-3.5"></i>
           <span>Tambah Kontribusi</span>
         </button>
       </div>
 
       ${filtered.length === 0 ? `
-        <div class="p-8 text-center glass-panel rounded-2xl space-y-2 border border-slate-200/60 dark:border-white/10">
-          <div class="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center mx-auto">
+        <div class="p-7 text-center book-surface rounded-2xl space-y-2">
+          <div class="w-10 h-10 rounded-xl bg-blue-500/10 text-[#60A5FA] flex items-center justify-center mx-auto">
             <i data-lucide="history" class="w-5 h-5"></i>
           </div>
           <h4 class="font-bold text-sm text-slate-900 dark:text-white">Belum Ada Riwayat Perubahan</h4>
           <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-            Setiap penambahan akun GL, pola BPH, atau kode aktivitas YYY dengan Nama & NPK akan tercatat otomatis di sini secara transparan.
+            Setiap perubahan dengan Nama &amp; NPK akan tercatat otomatis di sheet Log_Kontribusi_BPH.
           </p>
         </div>
       ` : `
@@ -601,11 +879,11 @@ function renderContributionHistoryView(container, filterKeyword = '') {
           ${filtered.map(log => {
             const bCls = actionBadges[log.jenisAksi] || 'bg-slate-500/10 text-slate-500 border-slate-500/20';
             return `
-              <div class="p-4 rounded-2xl glass-panel border border-slate-200/60 dark:border-white/10 space-y-2">
+              <div class="p-3.5 sm:p-4 rounded-2xl book-surface space-y-2">
                 <div class="flex items-start justify-between flex-wrap gap-2">
                   <div class="flex items-center gap-2 flex-wrap">
                     <span class="px-2 py-0.5 rounded-md font-mono font-bold text-[10px] border ${bCls}">${escCoaHtml(log.jenisAksi)}</span>
-                    <span class="font-mono text-[11px] font-bold text-blue-600 dark:text-blue-400">${escCoaHtml(log.idTarget)}</span>
+                    <span class="font-mono text-[11px] font-bold text-blue-700 dark:text-[#60A5FA]">${escCoaHtml(log.idTarget)}</span>
                     ${log.glAccount ? `<span class="font-mono text-[10px] text-slate-400">GL ${escCoaHtml(log.glAccount)}</span>` : ''}
                   </div>
                   <span class="font-mono text-[10px] text-slate-400">${escCoaHtml(log.timestamp)} WIB</span>
@@ -614,9 +892,9 @@ function renderContributionHistoryView(container, filterKeyword = '') {
                 <p class="text-xs font-semibold text-slate-800 dark:text-slate-100 leading-relaxed">${escCoaHtml(log.ringkasanPerubahan)}</p>
                 ${log.alasanCatatan ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 italic">"${escCoaHtml(log.alasanCatatan)}"</p>` : ''}
 
-                <div class="pt-2 border-t border-slate-200/50 dark:border-white/10 flex items-center justify-between flex-wrap gap-2 text-[11px]">
+                <div class="pt-2 border-t border-slate-200/50 dark:border-[#28364C] flex items-center justify-between flex-wrap gap-2 text-[11px]">
                   <div class="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-                    <i data-lucide="user-check" class="w-3.5 h-3.5 text-emerald-500"></i>
+                    <i data-lucide="user-check" class="w-3.5 h-3.5 text-[#34D399]"></i>
                     <span class="font-bold">${escCoaHtml(log.namaKontributor)}</span>
                     <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10">NPK ${escCoaHtml(log.npk)}</span>
                     ${log.cabangSpc ? `<span class="font-mono text-[10px] text-slate-400">${escCoaHtml(log.cabangSpc)}</span>` : ''}
@@ -633,10 +911,272 @@ function renderContributionHistoryView(container, filterKeyword = '') {
 }
 
 // ==============================================================================
-// VIEW CONTROLS & EVENT HANDLERS
+// SMART DETAIL PANEL (MOBILE BOTTOM SHEET 280ms / DESKTOP RIGHT DRAWER 250ms)
+// ==============================================================================
+
+function openBookDetailPanel(idPolaOrGl) {
+  const panel = document.getElementById('bookDetailPanel');
+  const content = document.getElementById('bookDetailPanelContent');
+  if (!panel || !content) return;
+
+  const list = getActiveCoaFlatList();
+  const keyUpper = String(idPolaOrGl || '').trim().toUpperCase();
+  const row = list.find(r => String(r.idPola || '').toUpperCase() === keyUpper)
+    || list.find(r => r.glAccount === String(idPolaOrGl || '').replace(/[^0-9]/g, ''));
+
+  if (!row) {
+    if (typeof openAccountReferenceModal === 'function') openAccountReferenceModal(idPolaOrGl);
+    return;
+  }
+
+  const sc = document.getElementById('workspaceScrollContainer');
+  coaViewState.savedScrollBeforeDetail = sc ? sc.scrollTop : 0;
+  coaViewState.activeDetailId = row.idPola;
+
+  const bucket = classifyBabBucket(row);
+  const theme = getBabTheme(bucket);
+  const hasYyy = row.kodeYYY && row.kodeYYY.length === 3;
+  const yyyMeaning = hasYyy && typeof getActivityCodeDescription === 'function'
+    ? getActivityCodeDescription(row.kodeYYY)
+    : '';
+  const tax = String(row.catatanAuditPajak || '').trim();
+  const isObyekPph = tax.toLowerCase().includes('obyek pph') && !tax.toLowerCase().includes('bukan');
+
+  const fav = typeof isFavoriteAccount === 'function' ? isFavoriteAccount(row.glAccount) : false;
+  const safeId = escCoaHtml(row.idPola).replace(/'/g, "\\'");
+  const safeGl = escCoaHtml(row.glAccount).replace(/'/g, "\\'");
+  const safeName = escCoaHtml(row.aktivitasInti || row.namaGLAccount).replace(/'/g, "\\'");
+
+  // Catatan pribadi terkait GL ini
+  const relatedNotes = (window.appState.notes || []).filter(n =>
+    n.coaCode && String(n.coaCode).replace(/[^0-9]/g, '') === row.glAccount
+  );
+
+  // Riwayat kontribusi terkait ID Pola / GL ini
+  const relatedLogs = (window.appState.contributionHistory || []).filter(l =>
+    String(l.idTarget || '').toUpperCase() === String(row.idPola || '').toUpperCase() || l.glAccount === row.glAccount
+  ).slice(0, 5);
+
+  // Record in recent history
+  if (typeof recordRecentAccount === 'function') {
+    recordRecentAccount({
+      code: row.glAccount,
+      idPola: row.idPola,
+      name: row.aktivitasInti || row.namaGLAccount,
+      groupCode: row.glAccount.slice(0, 3),
+      activityCode: row.kodeYYY || ''
+    });
+  }
+
+  const templateText = String(row.templateBPH || '').trim();
+  const exampleText = String(row.contohBPHRiil || '').trim();
+
+  content.innerHTML = `
+    <!-- Panel Header -->
+    <div class="px-5 py-3.5 border-b border-slate-200/60 dark:border-[#28364C] flex items-start justify-between gap-3 flex-shrink-0">
+      <div class="min-w-0 space-y-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-black/5 dark:bg-white/10 text-slate-600 dark:text-slate-300">${escCoaHtml(row.idPola)}</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${theme.badge}">
+            <span class="w-1.5 h-1.5 rounded-full ${theme.dot}"></span>
+            <span>${escCoaHtml(row.kategoriBab || theme.label)}</span>
+          </span>
+        </div>
+        <h3 class="text-[15px] sm:text-base font-bold text-slate-900 dark:text-white leading-snug break-words">
+          ${escCoaHtml(row.aktivitasInti || row.namaGLAccount)}
+        </h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 break-words">${escCoaHtml(row.namaGLAccount)}</p>
+      </div>
+
+      <button type="button" onclick="closeBookDetailPanel()" aria-label="Tutup panel detail" class="ef-btn-press w-9 h-9 rounded-xl book-surface-muted text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center justify-center flex-shrink-0">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Panel Scrollable Body -->
+    <div class="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-4 text-xs">
+      <!-- Identitas GL Account & Kode YYY -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div class="p-3 rounded-xl book-surface-muted flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-[10px] font-mono uppercase tracking-wider text-slate-400">GL Account</p>
+            <p class="font-mono text-sm font-extrabold text-blue-700 dark:text-[#60A5FA] mt-0.5 select-all">${escCoaHtml(row.glAccount)}</p>
+          </div>
+          <button
+            type="button"
+            onclick="copyBookGlCode('${safeGl}', this, event)"
+            aria-label="Salin GL Account"
+            class="book-copy-feedback ef-btn-press w-9 h-9 rounded-lg book-surface text-slate-500 hover:text-blue-500 flex items-center justify-center flex-shrink-0"
+          >
+            <i data-lucide="copy" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="p-3 rounded-xl book-surface-muted flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Kode YYY</p>
+            ${hasYyy
+              ? `<p class="font-mono text-sm font-extrabold text-slate-900 dark:text-white mt-0.5">${escCoaHtml(row.kodeYYY)}</p>
+                 ${yyyMeaning ? `<p class="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${escCoaHtml(yyyMeaning)}</p>` : ''}`
+              : `<p class="font-mono text-xs font-bold text-amber-600 dark:text-[#FBBF24] mt-0.5">Perlu Kode YYY</p>`}
+          </div>
+          ${!hasYyy ? `
+            <button type="button" onclick="closeBookDetailPanel(); openEditPatternModal('${safeId}')" class="ef-btn-press px-2.5 py-1.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-[#FBBF24] border border-amber-500/30 font-semibold text-[11px] flex-shrink-0">
+              Lengkapi
+            </button>
+          ` : ''}
+        </div>
+      </div>
+
+      <!-- Standar Teks BPH (Langsung dari Database — Tanpa Menebak) -->
+      <div class="p-3.5 rounded-xl book-surface-muted space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Standar Teks BPH (Database)</span>
+          ${templateText ? `
+            <button type="button" onclick="copyBookTextValue('${escCoaHtml(templateText).replace(/'/g, "\\'")}', 'Standar Teks BPH', this)" class="book-copy-feedback ef-btn-press inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-[#60A5FA] hover:underline">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Salin</span>
+            </button>
+          ` : ''}
+        </div>
+        ${templateText
+          ? `<div class="p-2.5 rounded-lg bg-blue-500/10 border border-blue-500/20 font-mono text-xs font-semibold text-blue-700 dark:text-[#60A5FA] break-words select-all">${escCoaHtml(templateText)}</div>`
+          : `<p class="text-[11px] text-slate-400 italic">Standar template teks BPH belum tersedia di database untuk pola ini.</p>`}
+
+        <div class="pt-2 border-t border-slate-200/50 dark:border-[#28364C] space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Contoh BPH Riil</span>
+            ${exampleText ? `
+              <button type="button" onclick="copyBookTextValue('${escCoaHtml(exampleText).replace(/'/g, "\\'")}', 'Contoh BPH Riil', this)" class="book-copy-feedback ef-btn-press inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-[#60A5FA] hover:underline">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                <span>Salin</span>
+              </button>
+            ` : ''}
+          </div>
+          ${exampleText
+            ? `<div class="p-2.5 rounded-lg book-surface font-mono text-[11px] text-slate-700 dark:text-slate-200 break-words select-all">${escCoaHtml(exampleText)}</div>`
+            : `<p class="text-[11px] text-slate-400 italic">Contoh BPH riil belum tersedia di database.</p>`}
+        </div>
+      </div>
+
+      <!-- Informasi Pajak / Audit & Konteks Pilihan -->
+      <div class="p-3.5 rounded-xl book-surface-muted space-y-2">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Pajak / Audit &amp; Konteks</span>
+          ${tax && tax !== '-'
+            ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${isObyekPph ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/25' : 'bg-emerald-500/12 text-emerald-700 dark:text-[#34D399] border-emerald-500/25'}">${escCoaHtml(tax)}</span>`
+            : '<span class="text-[10px] text-slate-400">Tidak ada catatan pajak</span>'}
+        </div>
+        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed break-words">
+          ${escCoaHtml(row.konteksPilihan || 'Tidak ada keterangan konteks tambahan pada database.')}
+        </p>
+        ${row.skorPopularitas ? `<p class="text-[10px] font-mono text-slate-400">Frekuensi penggunaan SAP: ${row.skorPopularitas}x</p>` : ''}
+      </div>
+
+      <!-- Catatan Pribadi Terkait -->
+      <div class="p-3.5 rounded-xl book-surface-muted space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Catatan Terkait (${relatedNotes.length})</span>
+          <button type="button" onclick="closeBookDetailPanel(); openNoteModal(null, { title: 'Referensi ${safeGl} — ${safeName}', coaCode: '${safeGl}', tag: 'BPH & COA' })" class="text-[11px] font-semibold text-blue-600 dark:text-[#60A5FA] hover:underline">
+            + Tambah Catatan
+          </button>
+        </div>
+        ${relatedNotes.length > 0 ? relatedNotes.map(n => `
+          <button type="button" onclick="closeBookDetailPanel(); openNoteModal('${n.id}')" class="w-full p-2.5 rounded-lg book-surface text-left hover:border-blue-500/40 transition-colors">
+            <p class="text-xs font-semibold text-slate-900 dark:text-white truncate">${escCoaHtml(n.title)}</p>
+            ${n.content ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${escCoaHtml(n.content)}</p>` : ''}
+          </button>
+        `).join('') : `<p class="text-[11px] text-slate-400">Belum ada catatan pribadi yang terhubung dengan GL ${escCoaHtml(row.glAccount)}.</p>`}
+      </div>
+
+      <!-- Riwayat Perubahan Terkait (jika tersedia di Log_Kontribusi_BPH) -->
+      ${relatedLogs.length > 0 ? `
+        <div class="p-3.5 rounded-xl book-surface-muted space-y-2">
+          <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 block">Riwayat Perubahan (${relatedLogs.length})</span>
+          ${relatedLogs.map(l => `
+            <div class="p-2.5 rounded-lg book-surface space-y-1">
+              <div class="flex items-center justify-between gap-2 text-[10px] font-mono">
+                <span class="font-bold text-blue-600 dark:text-[#60A5FA]">${escCoaHtml(l.jenisAksi)}</span>
+                <span class="text-slate-400">${escCoaHtml(l.timestamp)}</span>
+              </div>
+              <p class="text-[11px] text-slate-700 dark:text-slate-200">${escCoaHtml(l.ringkasanPerubahan)}</p>
+              <p class="text-[10px] text-slate-400">${escCoaHtml(l.namaKontributor)} (NPK ${escCoaHtml(l.npk)})</p>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+    </div>
+
+    <!-- Panel Footer Actions -->
+    <div class="px-5 py-3.5 border-t border-slate-200/60 dark:border-[#28364C] flex items-center justify-between gap-2 flex-wrap flex-shrink-0">
+      <div class="flex items-center gap-1.5">
+        <button
+          id="bookDetailFavBtn"
+          type="button"
+          onclick="toggleBookDetailFavorite('${safeGl}', '${safeId}', '${safeName}', '${escCoaHtml(row.kodeYYY || '')}')"
+          class="ef-btn-press min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${fav ? 'bg-amber-500/15 text-amber-500 border-amber-500/30' : 'book-surface-muted text-slate-600 dark:text-slate-300'}"
+        >
+          <i data-lucide="star" class="w-3.5 h-3.5 ${fav ? 'fill-amber-400 text-amber-400' : ''}"></i>
+          <span>${fav ? 'Favorit' : 'Simpan'}</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="closeBookDetailPanel(); openEditPatternModal('${safeId}')"
+          class="ef-btn-press min-h-[40px] px-3 rounded-xl book-surface-muted hover:border-blue-500/40 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
+        >
+          <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+          <span>${hasYyy ? 'Edit' : 'Isi YYY'}</span>
+        </button>
+      </div>
+
+      <button
+        type="button"
+        onclick="closeBookDetailPanel(); openAccountReferenceModal('${safeId}')"
+        class="ef-btn-press min-h-[40px] px-4 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+      >
+        <i data-lucide="file-badge-2" class="w-3.5 h-3.5"></i>
+        <span>Generator Teks BPH</span>
+      </button>
+    </div>
+  `;
+
+  panel.classList.remove('hidden');
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons(panel, true);
+}
+
+function closeBookDetailPanel() {
+  const panel = document.getElementById('bookDetailPanel');
+  if (panel) panel.classList.add('hidden');
+  coaViewState.activeDetailId = null;
+
+  // Restore exact scroll position when closing detail panel
+  const sc = document.getElementById('workspaceScrollContainer');
+  if (sc && typeof coaViewState.savedScrollBeforeDetail === 'number') {
+    sc.scrollTop = coaViewState.savedScrollBeforeDetail;
+  }
+}
+
+function toggleBookDetailFavorite(glCode, idPola, name, activityCode) {
+  if (typeof toggleFavoriteAccount !== 'function') return;
+  const nowFav = toggleFavoriteAccount(glCode, { idPola, name, groupCode: glCode.slice(0, 3), activityCode });
+  const btn = document.getElementById('bookDetailFavBtn');
+  if (btn) {
+    btn.className = `ef-btn-press min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${nowFav ? 'bg-amber-500/15 text-amber-500 border-amber-500/30' : 'book-surface-muted text-slate-600 dark:text-slate-300'}`;
+    btn.innerHTML = `<i data-lucide="star" class="w-3.5 h-3.5 ${nowFav ? 'fill-amber-400 text-amber-400' : ''}"></i><span>${nowFav ? 'Favorit' : 'Simpan'}</span>`;
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons(btn, true);
+  }
+}
+
+// ==============================================================================
+// VIEW CONTROLS, COLUMN VISIBILITY, COPY FEEDBACK (150ms) & SCROLL PRESERVATION
 // ==============================================================================
 
 function setCoaViewMode(mode) {
+  const sc = document.getElementById('workspaceScrollContainer');
+  if (sc && coaViewState.mode) {
+    coaViewState.tabScrollPositions[coaViewState.mode] = sc.scrollTop;
+  }
   coaViewState.mode = mode;
 
   const modes = [
@@ -650,12 +1190,49 @@ function setCoaViewMode(mode) {
     const btn = document.getElementById(m.id);
     if (!btn) return;
     if (m.key === mode) {
-      btn.className = 'justify-center px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 bg-blue-600 text-white shadow-sm whitespace-nowrap';
+      btn.className = 'book-tab-btn min-h-[38px] md:min-h-[36px] px-1.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 bg-[#2563EB] text-white whitespace-nowrap';
     } else {
-      btn.className = 'justify-center px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all flex items-center gap-1.5 whitespace-nowrap';
+      btn.className = 'book-tab-btn min-h-[38px] md:min-h-[36px] px-1.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap';
     }
   });
 
+  const mainContainer = document.getElementById('coaMainContainer');
+  if (mainContainer) {
+    mainContainer.classList.remove('book-tab-enter');
+    void mainContainer.offsetWidth;
+    mainContainer.classList.add('book-tab-enter');
+  }
+
+  renderCoaView();
+
+  if (sc) {
+    sc.scrollTop = coaViewState.tabScrollPositions[mode] || 0;
+  }
+}
+
+function setBookMobilePresentation(presentation) {
+  coaViewState.mobilePresentation = presentation === 'table' ? 'table' : 'cards';
+  const btnCard = document.getElementById('bookMobModeCard');
+  const btnTable = document.getElementById('bookMobModeTable');
+  if (btnCard && btnTable) {
+    const isCard = coaViewState.mobilePresentation === 'cards';
+    btnCard.className = isCard
+      ? 'h-7 px-2 rounded-md text-[10px] font-semibold bg-[#2563EB] text-white inline-flex items-center gap-1'
+      : 'h-7 px-2 rounded-md text-[10px] font-semibold text-slate-500 dark:text-slate-400 inline-flex items-center gap-1';
+    btnTable.className = !isCard
+      ? 'h-7 px-2 rounded-md text-[10px] font-semibold bg-[#2563EB] text-white inline-flex items-center gap-1'
+      : 'h-7 px-2 rounded-md text-[10px] font-semibold text-slate-500 dark:text-slate-400 inline-flex items-center gap-1';
+  }
+  renderCoaView();
+}
+
+function toggleBookColumnMenu() {
+  const menu = document.getElementById('bookColumnMenu');
+  if (menu) menu.classList.toggle('hidden');
+}
+
+function toggleBookColumn(colKey, visible) {
+  coaViewState.visibleCols[colKey] = Boolean(visible);
   renderCoaView();
 }
 
@@ -669,10 +1246,12 @@ function setCoaBabFilter(bab) {
     if (!el) return;
     if (p === bab) {
       el.className = p === 'PERLU_KODE'
-        ? 'coa-bab-pill px-2.5 sm:px-3 py-1 rounded-lg text-[11px] font-semibold border transition-all bg-amber-500 text-white border-amber-500 shadow-sm whitespace-nowrap'
-        : 'coa-bab-pill px-2.5 sm:px-3 py-1 rounded-lg text-[11px] font-semibold border transition-all bg-blue-600 text-white border-blue-600 shadow-sm whitespace-nowrap';
+        ? 'coa-bab-pill ef-btn-press min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-semibold border bg-amber-500 text-slate-950 border-amber-500 whitespace-nowrap'
+        : 'coa-bab-pill ef-btn-press min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-semibold border bg-[#2563EB] text-white border-[#2563EB] whitespace-nowrap';
     } else {
-      el.className = 'coa-bab-pill px-2.5 sm:px-3 py-1 rounded-lg text-[11px] font-semibold border transition-all bg-black/5 dark:bg-white/5 text-slate-600 dark:text-slate-400 border-slate-200/60 dark:border-white/10 hover:border-blue-500/50 whitespace-nowrap';
+      el.className = p === 'PERLU_KODE'
+        ? 'coa-bab-pill ef-btn-press min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-semibold border book-surface-muted text-amber-600 dark:text-[#FBBF24] hover:border-amber-400/50 whitespace-nowrap'
+        : 'coa-bab-pill ef-btn-press min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-semibold border book-surface-muted text-slate-700 dark:text-slate-300 hover:border-blue-400/50 whitespace-nowrap';
     }
   });
 
@@ -684,13 +1263,28 @@ function setCoaBabFilter(bab) {
   renderCoaView();
 }
 
+function syncCoaClearButton() {
+  const btn = document.getElementById('coaFilterClearBtn');
+  if (btn) btn.classList.toggle('hidden', !coaViewState.keyword);
+}
+
 function handleCoaSearchInput(val) {
   if (coaSearchDebounceTimer) clearTimeout(coaSearchDebounceTimer);
   coaSearchDebounceTimer = setTimeout(() => {
-    coaViewState.keyword = val;
+    coaViewState.keyword = String(val || '');
     coaViewState.page = 1;
+    syncCoaClearButton();
     renderCoaView();
-  }, 160);
+  }, 120);
+}
+
+function clearCoaSearchFilter() {
+  coaViewState.keyword = '';
+  coaViewState.page = 1;
+  const inp = document.getElementById('coaFilterInput');
+  if (inp) inp.value = '';
+  syncCoaClearButton();
+  renderCoaView();
 }
 
 function filterCoaTree(val) {
@@ -701,7 +1295,8 @@ function setCoaPage(newPage) {
   if (newPage < 1) return;
   coaViewState.page = newPage;
   renderCoaView();
-  document.getElementById('coaMainContainer')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const sc = document.getElementById('workspaceScrollContainer');
+  if (sc) sc.scrollTop = 0;
 }
 
 function setCoaPageSize(newSize) {
@@ -710,64 +1305,118 @@ function setCoaPageSize(newSize) {
   renderCoaView();
 }
 
-function toggleCoaRowDetail(idPola) {
-  if (coaViewState.expandedIds.has(idPola)) {
-    coaViewState.expandedIds.delete(idPola);
+function copyBookGlCode(code, btnEl, event) {
+  if (event) event.stopPropagation();
+  const clean = String(code || '').trim();
+  if (!clean) return;
+
+  const done = () => {
+    if (typeof showToast === 'function') showToast(`GL Account ${clean} disalin!`, 'success');
+    if (btnEl) {
+      const origHtml = btnEl.innerHTML;
+      btnEl.innerHTML = '<i data-lucide="check" class="w-4 h-4 text-[#34D399]"></i>';
+      if (typeof refreshLucideIcons === 'function') refreshLucideIcons(btnEl, true);
+      setTimeout(() => {
+        btnEl.innerHTML = origHtml;
+        if (typeof refreshLucideIcons === 'function') refreshLucideIcons(btnEl, true);
+      }, 1400);
+    }
+  };
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(clean).then(done).catch(() => {
+      if (typeof fallbackCopy === 'function') fallbackCopy(clean);
+      done();
+    });
   } else {
-    coaViewState.expandedIds.add(idPola);
+    if (typeof fallbackCopy === 'function') fallbackCopy(clean);
+    done();
   }
-  renderCoaView();
 }
 
-function toggleSubBabAccordion(grpId) {
-  const willOpen = !coaViewState.expandedTreeGroups.has(grpId);
-  if (willOpen) coaViewState.expandedTreeGroups.add(grpId);
-  else coaViewState.expandedTreeGroups.delete(grpId);
-
-  const panel = document.getElementById(`panel-${grpId}`);
-  const chevron = document.getElementById(`chevron-${grpId}`);
-  if (panel) {
-    if (willOpen && panel.dataset.rendered !== '1') {
-      const items = coaTreeCache.get(grpId);
-      if (items) {
-        panel.innerHTML = buildCoaTreeCardsHtml(grpId, items);
-        panel.dataset.rendered = '1';
-        if (typeof refreshLucideIcons === 'function') refreshLucideIcons(panel);
-      }
+function copyBookTextValue(text, label, btnEl) {
+  const clean = String(text || '').trim();
+  if (!clean) return;
+  const done = () => {
+    if (typeof showToast === 'function') showToast(`${label} disalin ke clipboard!`, 'success');
+    if (btnEl) {
+      const orig = btnEl.innerHTML;
+      btnEl.innerHTML = '<i data-lucide="check" class="w-3.5 h-3.5 text-[#34D399]"></i><span class="text-[#34D399]">Tersalin</span>';
+      if (typeof refreshLucideIcons === 'function') refreshLucideIcons(btnEl, true);
+      setTimeout(() => {
+        btnEl.innerHTML = orig;
+        if (typeof refreshLucideIcons === 'function') refreshLucideIcons(btnEl, true);
+      }, 1400);
     }
-    panel.classList.toggle('hidden', !willOpen);
-  }
-  if (chevron) {
-    chevron.classList.toggle('rotate-180', willOpen);
-    chevron.classList.toggle('text-blue-500', willOpen);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(clean).then(done).catch(() => {
+      if (typeof fallbackCopy === 'function') fallbackCopy(clean);
+      done();
+    });
+  } else {
+    if (typeof fallbackCopy === 'function') fallbackCopy(clean);
+    done();
   }
 }
 
 function copyCoaCode(code) {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(code).then(() => {
-      if (typeof showToast === 'function') showToast(`GL Account ${code} disalin ke clipboard!`, 'success');
-    }).catch(() => {});
-  }
+  copyBookGlCode(code, null, null);
 }
+
+// Compatibility aliases
+function toggleSubBabAccordion(nodeId) {
+  toggleBookTreeNode(nodeId);
+}
+
+// Re-render adaptive presentation layer when crossing mobile/desktop 768px breakpoint
+if (window.matchMedia) {
+  const mqDesktopBook = window.matchMedia('(min-width: 768px)');
+  const onBookBpChange = () => {
+    const viewEl = document.getElementById('view-coa');
+    if (viewEl && !viewEl.classList.contains('hidden') && coaViewState.mode === 'table') {
+      renderCoaView();
+    }
+  };
+  if (mqDesktopBook.addEventListener) mqDesktopBook.addEventListener('change', onBookBpChange);
+  else if (mqDesktopBook.addListener) mqDesktopBook.addListener(onBookBpChange);
+}
+
+// Close desktop column visibility dropdown on outside click
+document.addEventListener('click', (e) => {
+  const wrap = document.getElementById('bookColumnMenuWrap');
+  const menu = document.getElementById('bookColumnMenu');
+  if (wrap && menu && !menu.classList.contains('hidden') && !wrap.contains(e.target)) {
+    menu.classList.add('hidden');
+  }
+}, { passive: true });
 
 // Expose globally
 window.coaViewState = coaViewState;
 window.getActiveCoaFlatList = getActiveCoaFlatList;
 window.classifyBabBucket = classifyBabBucket;
+window.updateBookHeaderStats = updateBookHeaderStats;
 window.updateCoaFromData = updateCoaFromData;
 window.renderCoaView = renderCoaView;
 window.renderCoaTable = renderCoaTable;
 window.renderCoaTree = renderCoaTree;
-window.loadMoreCoaTreeGroup = loadMoreCoaTreeGroup;
+window.toggleBookTreeNode = toggleBookTreeNode;
+window.toggleSubBabAccordion = toggleSubBabAccordion;
 window.loadMoreActivityCodes = loadMoreActivityCodes;
 window.setCoaViewMode = setCoaViewMode;
+window.setBookMobilePresentation = setBookMobilePresentation;
+window.toggleBookColumnMenu = toggleBookColumnMenu;
+window.toggleBookColumn = toggleBookColumn;
 window.setCoaBabFilter = setCoaBabFilter;
 window.handleCoaSearchInput = handleCoaSearchInput;
+window.clearCoaSearchFilter = clearCoaSearchFilter;
 window.filterCoaTree = filterCoaTree;
 window.setCoaPage = setCoaPage;
 window.setCoaPageSize = setCoaPageSize;
-window.toggleCoaRowDetail = toggleCoaRowDetail;
-window.toggleSubBabAccordion = toggleSubBabAccordion;
+window.openBookDetailPanel = openBookDetailPanel;
+window.closeBookDetailPanel = closeBookDetailPanel;
+window.toggleBookDetailFavorite = toggleBookDetailFavorite;
 window.searchPatternsByYyy = searchPatternsByYyy;
+window.copyBookGlCode = copyBookGlCode;
+window.copyBookTextValue = copyBookTextValue;
 window.copyCoaCode = copyCoaCode;
