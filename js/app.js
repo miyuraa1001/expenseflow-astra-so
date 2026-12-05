@@ -203,6 +203,8 @@ window.addEventListener('DOMContentLoaded', () => {
       if (typeof closeSearchModal === 'function') closeSearchModal();
       if (typeof closeAccountReferenceModal === 'function') closeAccountReferenceModal();
       if (typeof closeQuickRefEditorModal === 'function') closeQuickRefEditorModal();
+      if (typeof closeJournalBottomSheet === 'function') closeJournalBottomSheet();
+      if (typeof closeMobileWorkspaceSheet === 'function') closeMobileWorkspaceSheet();
       if (typeof closeNoteModal === 'function') closeNoteModal();
       if (typeof closeContributeModal === 'function') closeContributeModal();
       if (typeof closePwaInstallModal === 'function') closePwaInstallModal();

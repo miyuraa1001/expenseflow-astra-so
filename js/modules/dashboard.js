@@ -74,6 +74,21 @@ function formatSyncTimeShort(isoStr) {
   }
 }
 
+function formatJournalShortDate(isoDate) {
+  if (!isoDate) return '';
+  try {
+    const d = new Date(isoDate + 'T00:00:00');
+    if (isNaN(d.getTime())) return isoDate;
+    return new Intl.DateTimeFormat('id-ID', {
+      weekday: 'short',
+      day: '2-digit',
+      month: 'short'
+    }).format(d);
+  } catch (e) {
+    return isoDate;
+  }
+}
+
 function formatJournalHeadingDate(isoDate) {
   if (!isoDate) return '';
   try {
@@ -229,7 +244,28 @@ function renderDashboard() {
     }
   }
 
-  // 2. Compact Horizontal Knowledge Overview Metrics (3 Kartu)
+  // 2A. Mobile Compact 3-Column Knowledge Overview (BAB | Pola COA | GL Account)
+  const elMobBab = document.getElementById('mobOverviewBabCount');
+  const elMobPola = document.getElementById('mobOverviewPolaCount');
+  const elMobGl = document.getElementById('mobOverviewGlCount');
+
+  if (elMobBab) {
+    elMobBab.innerHTML = metrics.isLoading
+      ? '<span class="inline-block w-8 h-4 skeleton-bar"></span>'
+      : formatNumber(metrics.hasData ? metrics.uniqueCategories : 0);
+  }
+  if (elMobPola) {
+    elMobPola.innerHTML = metrics.isLoading
+      ? '<span class="inline-block w-10 h-4 skeleton-bar"></span>'
+      : formatNumber(metrics.hasData ? metrics.totalPatterns : 0);
+  }
+  if (elMobGl) {
+    elMobGl.innerHTML = metrics.isLoading
+      ? '<span class="inline-block w-8 h-4 skeleton-bar"></span>'
+      : formatNumber(metrics.hasData ? metrics.uniqueGlCount : 0);
+  }
+
+  // 2B. Desktop Compact Horizontal Knowledge Overview Metrics (3 Kartu)
   const elCatCount = document.getElementById('overviewCategoryCount');
   const elCatMeta = document.getElementById('overviewCategoryMeta');
   const elCoaCount = document.getElementById('overviewCoaCount');
@@ -294,11 +330,15 @@ function renderDashboard() {
   renderDirCount(document.getElementById('dirCount700'), metrics.count700, metrics.gl700);
   renderDirCount(document.getElementById('dirCount710'), metrics.count710, metrics.gl710);
   renderDirCount(document.getElementById('dirCount720'), metrics.count720, metrics.gl720);
+  renderDirCount(document.getElementById('mobDirCount700'), metrics.count700, metrics.gl700);
+  renderDirCount(document.getElementById('mobDirCount710'), metrics.count710, metrics.gl710);
+  renderDirCount(document.getElementById('mobDirCount720'), metrics.count720, metrics.gl720);
 
-  // 5. My Workspace + Pinned Reminder + Daily Work Journal
+  // 5. My Workspace + Pinned Reminder + Daily Work Journal (Desktop & Mobile)
   renderMyWorkspace();
   renderPinnedReminders();
   renderDailyWorkJournal();
+  renderMobileWorkspaceSummary();
 }
 
 /**
@@ -323,22 +363,29 @@ function renderQuickReferenceGrid() {
         tabindex="0"
         onclick="openQuickReference('${safeKey}')"
         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openQuickReference('${safeKey}');}"
-        class="p-3 rounded-2xl glass-panel saas-card text-left flex flex-col justify-between gap-2.5 cursor-pointer group focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+        class="p-3 rounded-[16px] sm:rounded-2xl glass-panel saas-card text-left flex flex-col justify-between gap-2 cursor-pointer group focus:outline-none focus:ring-2 focus:ring-blue-500/40"
       >
+        <!-- Row 1 (Mobile: Icon + Kode YYY | Desktop: Icon + Name + Kode YYY) -->
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-8 h-8 rounded-xl border ${accent.iconBox} flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
-              <i data-lucide="${escapeDashHtml(item.icon || 'bookmark')}" class="w-4 h-4"></i>
+            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl border ${accent.iconBox} flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
+              <i data-lucide="${escapeDashHtml(item.icon || 'bookmark')}" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
             </div>
-            <p class="text-[13px] font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate">
+            <p class="hidden sm:block text-[13px] font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors leading-snug">
               ${escapeDashHtml(item.label)}
             </p>
           </div>
           ${actBadge}
         </div>
 
-        <div class="pt-2 border-t border-slate-200/50 dark:border-white/[0.07] flex items-center justify-between gap-1">
-          <span class="font-mono text-[10.5px] sm:text-[11px] font-semibold tracking-tight text-slate-600 dark:text-slate-300 whitespace-nowrap select-all">
+        <!-- Row 2 (Mobile: Full Un-truncated Account Name) -->
+        <p class="sm:hidden text-[13.5px] font-bold text-slate-900 dark:text-white leading-snug break-words">
+          ${escapeDashHtml(item.label)}
+        </p>
+
+        <!-- Row 3: Full Un-truncated GL Number + Dedicated Copy Button -->
+        <div class="pt-1.5 sm:pt-2 border-t border-slate-200/50 dark:border-white/[0.07] flex items-center justify-between gap-1">
+          <span class="qr-mobile-gl font-mono text-[11px] font-semibold tracking-tight text-slate-600 dark:text-slate-300 whitespace-nowrap select-all">
             ${escapeDashHtml(item.coa)}
           </span>
           <button
@@ -346,7 +393,7 @@ function renderQuickReferenceGrid() {
             onclick="copyQuickRefAccount('${safeCoa}', this, event)"
             title="Salin nomor akun ${escapeDashHtml(item.coa)}"
             aria-label="Salin nomor akun ${escapeDashHtml(item.coa)}"
-            class="p-1.5 -mr-1 rounded-lg text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-500/10 transition-colors flex-shrink-0 active:scale-90"
+            class="w-9 h-9 -mr-2 -my-1.5 sm:w-7 sm:h-7 sm:-mr-1 sm:my-0 rounded-lg text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-500/10 flex items-center justify-center transition-colors flex-shrink-0 active:scale-90"
           >
             <i data-lucide="copy" class="w-3.5 h-3.5"></i>
           </button>
@@ -383,6 +430,7 @@ function setMyWorkspaceTab(tabKey) {
 }
 
 function renderMyWorkspace() {
+  if (typeof renderMobileWorkspaceSummary === 'function') renderMobileWorkspaceSummary();
   const container = document.getElementById('myWorkspaceBody');
   if (!container) return;
 
@@ -723,53 +771,65 @@ function renderDailyWorkJournal() {
   const datePicker = document.getElementById('dailyJournalDateInput');
   const dateLabel = document.getElementById('dailyJournalDateLabel');
   const todayBtn = document.getElementById('dailyJournalTodayBtn');
-  if (!listEl) return;
 
   const dateKey = getActiveJournalDate();
   const todayKey = getLocalTodayIso();
   const journal = window.appState.dailyJournal || {};
   const entries = Array.isArray(journal[dateKey]) ? journal[dateKey] : [];
+  const todayEntries = Array.isArray(journal[todayKey]) ? journal[todayKey] : [];
+
+  // Update Mobile Compact Daily Work Journal Card meta (concise date so count never truncates)
+  const mobJournalMeta = document.getElementById('mobJournalMeta');
+  if (mobJournalMeta) {
+    mobJournalMeta.textContent = `${formatJournalShortDate(todayKey)} · ${todayEntries.length} catatan`;
+  }
+
+  // Sync Bottom Sheet Journal if present
+  const sheetDateInput = document.getElementById('sheetJournalDateInput');
+  const sheetDateLabel = document.getElementById('sheetJournalDateLabel');
+  const sheetTodayBtn = document.getElementById('sheetJournalTodayBtn');
+  const sheetListEl = document.getElementById('sheetJournalList');
+
+  if (sheetDateInput && sheetDateInput.value !== dateKey) sheetDateInput.value = dateKey;
+  if (sheetDateLabel) sheetDateLabel.textContent = formatJournalHeadingDate(dateKey);
+  if (sheetTodayBtn) sheetTodayBtn.classList.toggle('hidden', dateKey === todayKey);
 
   if (datePicker && datePicker.value !== dateKey) datePicker.value = dateKey;
   if (dateLabel) dateLabel.textContent = formatJournalHeadingDate(dateKey);
   if (todayBtn) todayBtn.classList.toggle('hidden', dateKey === todayKey);
 
-  if (entries.length === 0) {
-    listEl.innerHTML = `
-      <div class="px-3 py-2.5 rounded-xl bg-black/[0.025] dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/[0.07] flex items-center gap-2 text-slate-500 dark:text-slate-400">
-        <i data-lucide="calendar-days" class="w-3.5 h-3.5 text-blue-500 flex-shrink-0"></i>
-        <span class="text-[11px] truncate">Belum ada log kerja untuk tanggal ini.</span>
-      </div>
-    `;
-    if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
-    return;
-  }
+  const emptyMarkup = `
+    <div class="px-3 py-2.5 rounded-xl bg-black/[0.025] dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/[0.07] flex items-center gap-2 text-slate-500 dark:text-slate-400">
+      <i data-lucide="calendar-days" class="w-3.5 h-3.5 text-blue-500 flex-shrink-0"></i>
+      <span class="text-[11px] truncate">Belum ada log kerja untuk tanggal ini.</span>
+    </div>
+  `;
 
-  listEl.innerHTML = `
-    <div class="space-y-1.5 max-h-44 overflow-y-auto custom-scrollbar pr-0.5">
+  const renderEntriesMarkup = (maxHCls) => `
+    <div class="space-y-1.5 ${maxHCls}">
       ${entries.map(item => {
         const safeDate = escapeDashHtml(dateKey).replace(/'/g, "\\'");
         const safeId = escapeDashHtml(item.id).replace(/'/g, "\\'");
         const safeGl = escapeDashHtml(item.glCode).replace(/'/g, "\\'");
         return `
-          <div class="px-2.5 py-2 rounded-xl bg-black/[0.025] dark:bg-white/[0.04] border border-slate-200/60 dark:border-white/[0.08] flex items-start justify-between gap-2 group">
-            <div class="flex items-start gap-2 min-w-0 flex-1">
+          <div class="px-3 py-2 rounded-xl bg-black/[0.025] dark:bg-white/[0.04] border border-slate-200/60 dark:border-white/[0.08] flex items-start justify-between gap-2 group">
+            <div class="flex items-start gap-2.5 min-w-0 flex-1">
               <button
                 type="button"
                 onclick="toggleDailyJournalEntry('${safeDate}', '${safeId}')"
                 title="${item.done ? 'Tandai belum selesai' : 'Tandai selesai'}"
-                class="mt-0.5 w-4 h-4 rounded-md border flex items-center justify-center flex-shrink-0 transition-all ${item.done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-white/25 hover:border-blue-500 text-transparent'}"
+                class="mt-0.5 w-5 h-5 sm:w-4 sm:h-4 rounded-md border flex items-center justify-center flex-shrink-0 transition-all ${item.done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-white/25 hover:border-blue-500 text-transparent'}"
               >
-                <i data-lucide="check" class="w-2.5 h-2.5"></i>
+                <i data-lucide="check" class="w-3 h-3 sm:w-2.5 sm:h-2.5"></i>
               </button>
               <div class="min-w-0 flex-1">
-                <p class="text-[11px] leading-snug text-slate-800 dark:text-slate-100 break-words ${item.done ? 'line-through opacity-55' : ''}">
+                <p class="text-[12.5px] sm:text-[11px] leading-snug text-slate-800 dark:text-slate-100 break-words ${item.done ? 'line-through opacity-55' : ''}">
                   ${escapeDashHtml(item.text)}
                 </p>
                 <div class="flex items-center gap-1.5 mt-0.5">
-                  <span class="text-[9px] font-mono text-slate-400">${escapeDashHtml(item.time || '')}</span>
+                  <span class="text-[10px] sm:text-[9px] font-mono text-slate-400">${escapeDashHtml(item.time || '')}</span>
                   ${item.glCode ? `
-                    <button type="button" onclick="openAccountReferenceModal('${safeGl}')" class="px-1.5 py-0.2 rounded bg-blue-500/12 text-blue-600 dark:text-blue-300 font-mono text-[9px] font-bold hover:underline">
+                    <button type="button" onclick="closeJournalBottomSheet(); openAccountReferenceModal('${safeGl}')" class="px-1.5 py-0.5 rounded bg-blue-500/12 text-blue-600 dark:text-blue-300 font-mono text-[10px] sm:text-[9px] font-bold hover:underline">
                       ${escapeDashHtml(item.glCode)}
                     </button>
                   ` : ''}
@@ -780,16 +840,219 @@ function renderDailyWorkJournal() {
               type="button"
               onclick="deleteDailyJournalEntry('${safeDate}', '${safeId}')"
               title="Hapus log"
-              class="p-1 rounded-lg text-slate-400 opacity-60 sm:opacity-0 group-hover:opacity-100 hover:text-rose-500 hover:bg-rose-500/10 transition-all flex-shrink-0"
+              class="w-7 h-7 sm:w-6 sm:h-6 rounded-lg text-slate-400 opacity-75 sm:opacity-0 group-hover:opacity-100 hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center transition-all flex-shrink-0"
             >
-              <i data-lucide="x" class="w-3 h-3"></i>
+              <i data-lucide="x" class="w-3.5 h-3.5 sm:w-3 sm:h-3"></i>
             </button>
           </div>
         `;
       }).join('')}
     </div>
   `;
+
+  if (listEl) {
+    listEl.innerHTML = entries.length === 0 ? emptyMarkup : renderEntriesMarkup('max-h-44 overflow-y-auto custom-scrollbar pr-0.5');
+  }
+  if (sheetListEl) {
+    sheetListEl.innerHTML = entries.length === 0 ? emptyMarkup : renderEntriesMarkup('');
+  }
   if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+}
+
+// ==============================================================================
+// MOBILE WORKSPACE 2×2 BENTO SUMMARY & BOTTOM SHEETS
+// ==============================================================================
+
+function renderMobileWorkspaceSummary() {
+  const favorites = Array.isArray(window.appState.favorites) ? window.appState.favorites : [];
+  const recent = Array.isArray(window.appState.recentAccounts) ? window.appState.recentAccounts : [];
+  const notes = Array.isArray(window.appState.notes) ? window.appState.notes : [];
+  const todayStr = getLocalTodayIso();
+  const activeReminders = notes
+    .filter(n => !n.done && (n.pinned || Boolean(n.reminderDate)))
+    .sort((a, b) => {
+      const aOver = a.reminderDate && a.reminderDate < todayStr ? 1 : 0;
+      const bOver = b.reminderDate && b.reminderDate < todayStr ? 1 : 0;
+      if (aOver !== bOver) return bOver - aOver;
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      return new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime();
+    });
+
+  const elFav = document.getElementById('mobWsFavCount');
+  const elRec = document.getElementById('mobWsRecCount');
+  const elRem = document.getElementById('mobWsRemCount');
+  const elNote = document.getElementById('mobWsNoteCount');
+  if (elFav) elFav.textContent = `${favorites.length} akun`;
+  if (elRec) elRec.textContent = `${recent.length} dibuka`;
+  if (elRem) elRem.textContent = `${activeReminders.length} aktif`;
+  if (elNote) elNote.textContent = `${notes.length} catatan`;
+
+  // Compact Active Pinned Reminder Strip — hidden completely when 0 active reminders
+  const strip = document.getElementById('mobilePinnedStrip');
+  if (strip) {
+    if (activeReminders.length === 0) {
+      strip.classList.add('hidden');
+      strip.innerHTML = '';
+    } else {
+      const top = activeReminders[0];
+      const overdue = top.reminderDate && top.reminderDate < todayStr;
+      const dueToday = top.reminderDate === todayStr;
+      const dueCls = overdue
+        ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/25'
+        : dueToday
+          ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/25'
+          : 'bg-blue-500/12 text-blue-600 dark:text-blue-300 border-blue-500/20';
+      const dueText = top.reminderDate
+        ? (overdue ? 'Terlewat' : dueToday ? 'Hari Ini' : top.reminderDate.slice(5).replace('-', '/'))
+        : 'Pinned';
+
+      strip.classList.remove('hidden');
+      strip.innerHTML = `
+        <div class="px-3 py-2.5 rounded-[14px] glass-panel border border-amber-500/25 flex items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            <button
+              type="button"
+              onclick="toggleNoteDone('${top.id}')"
+              aria-label="Tandai pengingat selesai"
+              class="w-6 h-6 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-500 flex items-center justify-center flex-shrink-0 active:scale-90"
+            >
+              <i data-lucide="pin" class="w-3.5 h-3.5"></i>
+            </button>
+            <button type="button" onclick="openNoteModal('${top.id}')" class="min-w-0 flex-1 text-left">
+              <p class="text-[12.5px] font-semibold text-slate-900 dark:text-white truncate">${escapeDashHtml(top.title)}</p>
+              ${activeReminders.length > 1 ? `<p class="text-[10px] font-mono text-slate-500 dark:text-slate-400">+${activeReminders.length - 1} pengingat aktif lainnya</p>` : ''}
+            </button>
+          </div>
+          <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold border ${dueCls} flex-shrink-0">
+            ${escapeDashHtml(dueText)}
+          </span>
+        </div>
+      `;
+      if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+    }
+  }
+}
+
+function openMobileNotesFiltered(filterKey) {
+  if (typeof switchView === 'function') switchView('notes');
+  setTimeout(() => {
+    if (typeof setNotesFilter === 'function') setNotesFilter(filterKey || 'ALL');
+  }, 40);
+}
+
+function openJournalBottomSheet(focusInput = false) {
+  const sheet = document.getElementById('journalBottomSheet');
+  if (!sheet) return;
+  renderDailyWorkJournal();
+  sheet.classList.remove('hidden');
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+  if (focusInput) {
+    setTimeout(() => document.getElementById('sheetJournalInput')?.focus(), 80);
+  }
+}
+
+function closeJournalBottomSheet() {
+  const sheet = document.getElementById('journalBottomSheet');
+  if (sheet) sheet.classList.add('hidden');
+}
+
+function addSheetJournalEntry(event) {
+  if (event) event.preventDefault();
+  const input = document.getElementById('sheetJournalInput');
+  if (!input) return;
+  const text = input.value.trim();
+  if (!text) return;
+
+  const dateKey = getActiveJournalDate();
+  const journal = window.appState.dailyJournal && typeof window.appState.dailyJournal === 'object'
+    ? { ...window.appState.dailyJournal }
+    : {};
+  const entries = Array.isArray(journal[dateKey]) ? [...journal[dateKey]] : [];
+
+  const glMatch = text.match(/\b7\d{10}\b/);
+  const now = new Date();
+  const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+  entries.unshift({
+    id: `JRN-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    text,
+    glCode: glMatch ? glMatch[0] : '',
+    time: timeStr,
+    done: false
+  });
+
+  journal[dateKey] = entries;
+  window.appState.dailyJournal = journal;
+  StorageManager.saveDailyJournal(journal);
+  input.value = '';
+  renderDailyWorkJournal();
+}
+
+function openMobileWorkspaceSheet(tabKey = 'favorites') {
+  const sheet = document.getElementById('mobileWorkspaceSheet');
+  const titleEl = document.getElementById('mobileWsSheetTitle');
+  const bodyEl = document.getElementById('mobileWsSheetBody');
+  if (!sheet || !bodyEl) return;
+
+  const isFav = tabKey !== 'recent';
+  if (titleEl) titleEl.textContent = isFav ? 'Akun Favorit' : 'Riwayat Akun Dibuka';
+
+  const tabFav = document.getElementById('mobSheetTab-favorites');
+  const tabRec = document.getElementById('mobSheetTab-recent');
+  if (tabFav && tabRec) {
+    tabFav.className = isFav
+      ? 'min-h-[40px] rounded-lg text-xs font-semibold bg-blue-600 text-white flex items-center justify-center gap-1.5'
+      : 'min-h-[40px] rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center justify-center gap-1.5';
+    tabRec.className = !isFav
+      ? 'min-h-[40px] rounded-lg text-xs font-semibold bg-blue-600 text-white flex items-center justify-center gap-1.5'
+      : 'min-h-[40px] rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center justify-center gap-1.5';
+  }
+
+  const list = isFav
+    ? (Array.isArray(window.appState.favorites) ? window.appState.favorites : [])
+    : (Array.isArray(window.appState.recentAccounts) ? window.appState.recentAccounts : []);
+
+  if (list.length === 0) {
+    bodyEl.innerHTML = `
+      <div class="px-4 py-4 rounded-2xl bg-black/[0.025] dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/[0.08] flex items-center justify-between gap-3">
+        <span class="text-xs text-slate-500 dark:text-slate-400">
+          ${isFav ? 'Belum ada akun yang ditandai favorit.' : 'Belum ada riwayat akun yang dibuka.'}
+        </span>
+        <button type="button" onclick="closeMobileWorkspaceSheet(); openSearchModal()" class="min-h-[38px] px-3 rounded-xl bg-blue-600 text-white text-xs font-semibold flex-shrink-0">
+          Cari Akun
+        </button>
+      </div>
+    `;
+  } else {
+    bodyEl.innerHTML = list.map(item => {
+      const safeTarget = escapeDashHtml(item.idPola || item.code).replace(/'/g, "\\'");
+      const safeCode = escapeDashHtml(item.code).replace(/'/g, "\\'");
+      return `
+        <div onclick="closeMobileWorkspaceSheet(); openAccountReferenceModal('${safeTarget}')" class="min-h-[56px] px-3.5 py-2.5 rounded-2xl bg-black/[0.025] dark:bg-white/[0.04] border border-slate-200/60 dark:border-white/[0.08] flex items-center justify-between gap-2.5 cursor-pointer active:scale-[0.99]">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="font-mono font-bold text-xs text-blue-600 dark:text-blue-400">${escapeDashHtml(item.code)}</span>
+              ${item.activityCode ? `<span class="px-1.5 py-0.5 rounded bg-blue-500/12 text-blue-600 dark:text-blue-300 font-mono text-[10px] font-bold">${escapeDashHtml(item.activityCode)}</span>` : ''}
+            </div>
+            <p class="text-[13px] font-semibold text-slate-800 dark:text-slate-100 truncate mt-0.5">${escapeDashHtml(item.name)}</p>
+          </div>
+          ${isFav ? `
+            <button type="button" onclick="event.stopPropagation(); toggleFavoriteAccount('${safeCode}'); openMobileWorkspaceSheet('favorites')" aria-label="Hapus favorit" class="w-9 h-9 rounded-xl text-amber-400 hover:bg-amber-500/10 flex items-center justify-center flex-shrink-0">
+              <i data-lucide="star" class="w-4 h-4 fill-amber-400"></i>
+            </button>
+          ` : '<i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 flex-shrink-0"></i>'}
+        </div>
+      `;
+    }).join('');
+  }
+
+  sheet.classList.remove('hidden');
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+}
+
+function closeMobileWorkspaceSheet() {
+  const sheet = document.getElementById('mobileWorkspaceSheet');
+  if (sheet) sheet.classList.add('hidden');
 }
 
 window.renderDashboard = renderDashboard;
@@ -806,3 +1069,10 @@ window.addDailyJournalEntry = addDailyJournalEntry;
 window.toggleDailyJournalEntry = toggleDailyJournalEntry;
 window.deleteDailyJournalEntry = deleteDailyJournalEntry;
 window.renderDailyWorkJournal = renderDailyWorkJournal;
+window.renderMobileWorkspaceSummary = renderMobileWorkspaceSummary;
+window.openMobileNotesFiltered = openMobileNotesFiltered;
+window.openJournalBottomSheet = openJournalBottomSheet;
+window.closeJournalBottomSheet = closeJournalBottomSheet;
+window.addSheetJournalEntry = addSheetJournalEntry;
+window.openMobileWorkspaceSheet = openMobileWorkspaceSheet;
+window.closeMobileWorkspaceSheet = closeMobileWorkspaceSheet;

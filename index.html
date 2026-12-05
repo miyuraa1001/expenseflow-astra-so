@@ -2,7 +2,7 @@
 <html lang="id" class="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#060b1d">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -166,17 +166,17 @@
     <!-- MAIN CONTENT AREA -->
     <main class="flex-1 min-w-0 flex flex-col h-full overflow-hidden relative">
 
-      <!-- PREMIUM MINIMALIST APP HEADER (64px) -->
-      <header class="h-16 px-4 sm:px-6 lg:px-7 glass-header flex items-center justify-between z-20 flex-shrink-0">
+      <!-- PREMIUM MINIMALIST APP HEADER (Mobile 60px / Desktop 64px) -->
+      <header class="h-[60px] md:h-16 px-4 sm:px-6 lg:px-7 glass-header flex items-center justify-between gap-2 z-20 flex-shrink-0">
         <!-- Brand & Page Context (Logo Aplikasi — Gambar 2) -->
         <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          <button onclick="switchView('dashboard')" class="w-8 h-8 rounded-xl overflow-hidden bg-[#0b1326] flex md:hidden items-center justify-center flex-shrink-0 shadow-md shadow-blue-600/20 border border-blue-400/25">
+          <button onclick="switchView('dashboard')" aria-label="Beranda ExpenseFlow" class="w-9 h-9 md:w-8 md:h-8 rounded-xl overflow-hidden bg-[#0b1326] flex md:hidden items-center justify-center flex-shrink-0 shadow-md shadow-blue-600/20 border border-blue-400/25">
             <img src="assets/icons/app-logo.png" alt="Logo ExpenseFlow" class="w-full h-full object-cover">
           </button>
 
           <div class="min-w-0">
             <div class="flex items-center gap-2">
-              <h1 id="pageTitle" tabindex="-1" class="text-sm sm:text-[15px] font-bold tracking-tight text-slate-900 dark:text-white truncate focus:outline-none">
+              <h1 id="pageTitle" tabindex="-1" class="text-[15px] font-bold tracking-tight text-slate-900 dark:text-white truncate focus:outline-none">
                 ExpenseFlow
               </h1>
               <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono font-semibold rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
@@ -196,18 +196,20 @@
             type="button"
             onclick="triggerPwaInstall()"
             title="Download / Install Aplikasi ExpenseFlow"
-            class="h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-blue-600/12 hover:bg-blue-600/20 text-blue-600 dark:text-blue-400 border border-blue-500/25 text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95"
+            aria-label="Install Aplikasi ExpenseFlow"
+            class="h-9 w-9 sm:w-auto sm:px-3 rounded-xl bg-blue-600/12 hover:bg-blue-600/20 text-blue-600 dark:text-blue-400 border border-blue-500/25 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all active:scale-95"
           >
-            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <i data-lucide="download" class="w-4 h-4 sm:w-3.5 sm:h-3.5"></i>
             <span class="hidden sm:inline text-[11px]">Install App</span>
           </button>
 
           <button
             onclick="triggerManualSync()"
             title="Sinkronkan Master COA dari Google Sheets"
-            class="h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl glass-panel text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95"
+            aria-label="Sinkronkan Master COA"
+            class="h-9 w-9 sm:w-auto sm:px-3 rounded-xl glass-panel text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all active:scale-95"
           >
-            <i id="syncIconSvg" data-lucide="refresh-cw" class="w-3.5 h-3.5 text-blue-500"></i>
+            <i id="syncIconSvg" data-lucide="refresh-cw" class="w-4 h-4 sm:w-3.5 sm:h-3.5 text-blue-500"></i>
             <span class="hidden sm:inline text-[11px]" id="syncStatusLabel">Sinkron COA</span>
           </button>
 
@@ -215,7 +217,7 @@
             onclick="toggleTheme()"
             aria-label="Ubah Tema Gelap atau Terang"
             title="Ubah Tema Tampilan"
-            class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl glass-panel flex items-center justify-center text-slate-600 dark:text-amber-400 hover:scale-105 transition-all active:scale-95"
+            class="w-9 h-9 rounded-xl glass-panel flex items-center justify-center text-slate-600 dark:text-amber-400 hover:scale-105 transition-all active:scale-95"
           >
             <i id="themeIconSun" data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
             <i id="themeIconMoon" data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
@@ -223,52 +225,54 @@
         </div>
       </header>
 
-      <!-- SCROLLABLE WORKSPACE VIEWPORT (24–28px Desktop Padding, 16–20px Component Gap) -->
-      <div id="workspaceScrollContainer" class="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar px-4 py-4 sm:px-6 sm:py-5 lg:px-7 lg:py-6 pb-24 md:pb-8">
+      <!-- SCROLLABLE WORKSPACE VIEWPORT (Mobile 16px Pad + Safe-Area Clearance / Desktop 24–28px Pad) -->
+      <div id="workspaceScrollContainer" class="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar px-4 py-4 sm:px-6 sm:py-5 lg:px-7 lg:py-6 mobile-scroll-safe md:pb-8">
 
         <!-- =================================================================
-             VIEW 1: DASHBOARD — MODERN ENTERPRISE SAAS KNOWLEDGE WORKSPACE V2
+             VIEW 1: DASHBOARD — MODERN ENTERPRISE SAAS KNOWLEDGE WORKSPACE V3
              ================================================================= -->
-        <section id="view-dashboard" class="max-w-[1360px] mx-auto space-y-4 lg:space-y-5 view-enter">
+        <section id="view-dashboard" class="max-w-[1360px] mx-auto space-y-5 lg:space-y-5 view-enter">
 
-          <!-- 1. COMPACT FLAGSHIP SAAS HERO SECTION (260–296px Desktop, Validated Status & Modular 3D Scene) -->
+          <!-- 1. COMPACT SPLIT HERO (Mobile 60/40 ~200–235px | Desktop 262–296px Untouched) -->
           <div id="heroWorkspaceCard" class="hero-workspace p-4 sm:px-6 sm:py-5 lg:px-8 lg:py-5 text-white">
             <!-- Subtle Grid & Volumetric Ambient Orbs -->
             <div class="hero-grid-pattern absolute inset-0 pointer-events-none" aria-hidden="true"></div>
             <div class="hero-orb-primary absolute -top-20 right-4 w-56 h-56 lg:w-72 lg:h-72 rounded-full pointer-events-none" aria-hidden="true"></div>
             <div class="hero-orb-secondary absolute -bottom-24 right-1/4 w-52 h-52 lg:w-64 lg:h-64 rounded-full pointer-events-none" aria-hidden="true"></div>
 
-            <div class="relative z-10 w-full flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-6 lg:gap-8">
-              <!-- Left Copy & CTA -->
-              <div class="w-full sm:flex-1 min-w-0 space-y-2.5 sm:space-y-3">
+            <div class="hero-mobile-split relative z-10 w-full sm:flex sm:flex-row sm:items-center sm:justify-between sm:gap-6 lg:gap-8">
+              <!-- Left Copy & CTA (Mobile ~60%) -->
+              <div class="hero-mobile-copy sm:flex-1 min-w-0 space-y-2 sm:space-y-3">
                 <!-- Single Unified Validated System Status Pill -->
                 <div class="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-white/[0.08] border border-white/15 backdrop-blur-md text-[10px] sm:text-[11px] font-medium text-blue-100 max-w-full">
                   <span id="heroSyncDot" class="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0"></span>
-                  <span class="truncate">Master Referensi SO 2021</span>
+                  <span class="sm:hidden truncate">Master SO 2021</span>
+                  <span class="hidden sm:inline truncate">Master Referensi SO 2021</span>
                   <span class="text-white/25 hidden sm:inline">&bull;</span>
                   <span id="heroMasterStatus" class="font-mono text-[10px] text-sky-200 hidden sm:inline truncate">Menyinkronkan...</span>
                 </div>
 
                 <!-- Editorial Headline & Subheadline -->
                 <div class="space-y-1 sm:space-y-1.5">
-                  <h2 class="text-[1.45rem] sm:text-3xl lg:text-[2.25rem] font-extrabold tracking-[-0.03em] leading-[1.08]">
+                  <h2 class="hero-mobile-headline sm:text-3xl lg:text-[2.25rem] font-extrabold tracking-[-0.03em] leading-[1.08]">
                     <span class="text-white block sm:inline">Work Smarter.</span>
                     <span class="hero-title-gradient block sm:inline sm:ml-1.5">Stay Accurate.</span>
                   </h2>
-                  <p class="text-xs sm:text-sm text-slate-300/90 max-w-md leading-relaxed">
-                    Referensi BPH dan COA dalam satu ruang kerja digital.
+                  <p class="text-[12.5px] sm:text-sm text-slate-300/90 max-w-md leading-snug sm:leading-relaxed">
+                    <span class="sm:hidden">Referensi BPH &amp; COA dalam satu ruang kerja.</span>
+                    <span class="hidden sm:inline">Referensi BPH dan COA dalam satu ruang kerja digital.</span>
                   </p>
                 </div>
 
                 <!-- Primary CTA & Validated BPH Readout -->
-                <div class="flex flex-wrap items-center gap-3 pt-0.5">
+                <div class="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-0.5">
                   <button
                     onclick="switchView('coa')"
-                    class="group inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-white text-slate-950 hover:bg-blue-50 font-bold text-xs sm:text-[13px] shadow-lg shadow-slate-950/35 transition-all active:scale-[0.98]"
+                    class="group inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-[42px] sm:min-h-0 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-white text-slate-950 hover:bg-blue-50 font-bold text-xs sm:text-[13px] shadow-lg shadow-slate-950/35 transition-all active:scale-[0.98]"
                   >
-                    <i data-lucide="book-open" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600"></i>
-                    <span>Jelajahi Kamus</span>
-                    <i data-lucide="arrow-right" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600 transition-transform group-hover:translate-x-0.5"></i>
+                    <i data-lucide="book-open" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600 flex-shrink-0"></i>
+                    <span class="whitespace-nowrap">Jelajahi Kamus</span>
+                    <i data-lucide="arrow-right" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600 flex-shrink-0 transition-transform group-hover:translate-x-0.5"></i>
                   </button>
 
                   <span class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono text-sky-200/85">
@@ -278,10 +282,10 @@
                 </div>
               </div>
 
-              <!-- Right Visual: Modular Multi-Layer 3D Workspace Scene (Compact Desktop Fit 260–296px) -->
+              <!-- Right Visual: Modular Multi-Layer 3D Workspace Scene (Mobile ~40% | Desktop Untouched) -->
               <div
                 id="hero3dScene"
-                class="hero-3d-scene relative flex-shrink-0 w-full max-w-[260px] sm:max-w-none sm:w-[250px] md:w-[295px] lg:w-[355px] xl:w-[390px] mx-auto sm:mx-0 select-none"
+                class="hero-3d-scene hero-mobile-visual relative flex-shrink-0 sm:max-w-none sm:w-[250px] md:w-[295px] lg:w-[355px] xl:w-[390px] select-none"
                 role="img"
                 aria-label="Ilustrasi 3D Laptop COA, Buku Master COA SO 2021, Dokumen BPH, dan Kategori Akun 700, 710, 720"
               >
@@ -320,8 +324,32 @@
             </div>
           </div>
 
-          <!-- 2. KNOWLEDGE OVERVIEW (Compact Horizontal Metric Cards — Linear / Vercel Density) -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3.5 lg:gap-4">
+          <!-- 2A. MOBILE COMPACT KNOWLEDGE OVERVIEW (Single Unified 3-Column Horizontal Card) -->
+          <div class="md:hidden rounded-[16px] glass-panel grid grid-cols-3 divide-x divide-slate-200/60 dark:divide-white/[0.08] overflow-hidden">
+            <button type="button" onclick="switchView('coa')" class="min-h-[64px] px-2 py-3 flex flex-col items-center justify-center text-center active:bg-white/[0.05] transition-colors">
+              <span id="mobOverviewBabCount" class="text-[17px] font-extrabold font-mono tracking-tight text-emerald-600 dark:text-emerald-400 leading-none">
+                <span class="inline-block w-8 h-4 skeleton-bar"></span>
+              </span>
+              <span class="text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-1.5 leading-none">BAB</span>
+            </button>
+
+            <button type="button" onclick="switchView('coa')" class="min-h-[64px] px-2 py-3 flex flex-col items-center justify-center text-center active:bg-white/[0.05] transition-colors">
+              <span id="mobOverviewPolaCount" class="text-[17px] font-extrabold font-mono tracking-tight text-blue-600 dark:text-blue-400 leading-none">
+                <span class="inline-block w-10 h-4 skeleton-bar"></span>
+              </span>
+              <span class="text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-1.5 leading-none">Pola COA</span>
+            </button>
+
+            <button type="button" onclick="switchView('coa')" class="min-h-[64px] px-2 py-3 flex flex-col items-center justify-center text-center active:bg-white/[0.05] transition-colors">
+              <span id="mobOverviewGlCount" class="text-[17px] font-extrabold font-mono tracking-tight text-violet-600 dark:text-violet-400 leading-none">
+                <span class="inline-block w-8 h-4 skeleton-bar"></span>
+              </span>
+              <span class="text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-1.5 leading-none">GL Account</span>
+            </button>
+          </div>
+
+          <!-- 2B. DESKTOP KNOWLEDGE OVERVIEW (Compact Horizontal Metric Cards — Untouched on Desktop) -->
+          <div class="hidden md:grid md:grid-cols-3 gap-3.5 lg:gap-4">
             <!-- Metric 1: Kategori Akun -->
             <button
               type="button"
@@ -386,26 +414,28 @@
             </button>
           </div>
 
-          <!-- 3. ASYMMETRIC ENTERPRISE BENTO GRID (Desktop: 8-col Knowledge + 4-col My Workspace Dock) -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
+          <!-- 3. ASYMMETRIC ENTERPRISE BENTO GRID (Desktop: 8-col Knowledge + 4-col My Workspace Dock | Mobile: Native Compact Flow) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-5 items-start">
 
             <!-- LEFT 8 COLS: QUICK REFERENCE + ACCOUNT DIRECTORY -->
-            <div class="lg:col-span-8 space-y-4 lg:space-y-5 min-w-0">
+            <div class="lg:col-span-8 space-y-5 min-w-0">
 
-              <!-- QUICK REFERENCE (Dynamic 6+ Cards — Full GL Account + 1-Click Copy + Edit Personalization) -->
+              <!-- QUICK REFERENCE (Mobile 2-Col 3-Row No-Truncation | Desktop 3-Col Untouched) -->
               <div class="space-y-2.5">
                 <div class="flex items-center justify-between gap-2 px-0.5">
                   <div class="min-w-0">
-                    <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white tracking-tight">Quick Reference</h3>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Buka detail akun & teks BPH, atau salin nomor GL langsung</p>
+                    <h3 class="text-[16px] md:text-sm font-bold text-slate-900 dark:text-white tracking-tight">Quick Reference</h3>
+                    <p class="hidden sm:block text-[11px] text-slate-500 dark:text-slate-400 truncate">Buka detail akun &amp; teks BPH, atau salin nomor GL langsung</p>
                   </div>
                   <button
                     type="button"
                     onclick="openQuickRefEditorModal()"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl glass-panel text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-500/35 transition-all flex-shrink-0 active:scale-95"
+                    aria-label="Edit Akses Cepat"
+                    class="inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 px-3 sm:px-2.5 py-1.5 rounded-xl glass-panel text-xs sm:text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-500/35 transition-all flex-shrink-0 active:scale-95"
                   >
                     <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
-                    <span>Edit Akses Cepat</span>
+                    <span class="sm:hidden">Edit</span>
+                    <span class="hidden sm:inline">Edit Akses Cepat</span>
                   </button>
                 </div>
 
@@ -414,20 +444,81 @@
                 </div>
               </div>
 
-              <!-- ACCOUNT DIRECTORY (Compact 3-Col Cards — Emerald 700, Violet 710, Electric Blue 720) -->
+              <!-- ACCOUNT DIRECTORY (Mobile: Compact Horizontal Navigation List | Desktop: 3-Col Cards Untouched) -->
               <div class="space-y-2.5">
                 <div class="flex items-center justify-between gap-2 px-0.5">
                   <div class="min-w-0">
-                    <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white tracking-tight">Account Directory</h3>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Navigasi Master COA berdasarkan kelompok BAB</p>
+                    <h3 class="text-[16px] md:text-sm font-bold text-slate-900 dark:text-white tracking-tight">Account Directory</h3>
+                    <p class="hidden sm:block text-[11px] text-slate-500 dark:text-slate-400 truncate">Navigasi Master COA berdasarkan kelompok BAB</p>
                   </div>
-                  <button onclick="openDirectoryBab('ALL')" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-0.5 flex-shrink-0">
+                  <button onclick="openDirectoryBab('ALL')" class="min-h-[36px] sm:min-h-0 px-1 text-xs sm:text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-0.5 flex-shrink-0">
                     <span>Semua BAB</span>
                     <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
                   </button>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
+                <!-- Mobile Compact Horizontal Navigation List -->
+                <div class="md:hidden rounded-[16px] glass-panel divide-y divide-slate-200/60 dark:divide-white/[0.08] overflow-hidden">
+                  <!-- BAB 700 — Emerald -->
+                  <button
+                    type="button"
+                    onclick="openDirectoryBab('700')"
+                    class="w-full min-h-[58px] px-3.5 py-2.5 flex items-center gap-3 text-left active:bg-white/[0.05] transition-colors"
+                  >
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center flex-shrink-0">
+                      <i data-lucide="users" class="w-4 h-4"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded-md font-mono font-bold text-[10px] bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 flex-shrink-0">700</span>
+                        <span class="text-[13.5px] font-bold text-slate-900 dark:text-white leading-tight truncate">Employee Expense</span>
+                      </div>
+                      <p id="mobDirCount700" class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">Memuat...</p>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 flex-shrink-0"></i>
+                  </button>
+
+                  <!-- BAB 710 — Violet -->
+                  <button
+                    type="button"
+                    onclick="openDirectoryBab('710')"
+                    class="w-full min-h-[58px] px-3.5 py-2.5 flex items-center gap-3 text-left active:bg-white/[0.05] transition-colors"
+                  >
+                    <div class="w-9 h-9 rounded-xl bg-violet-500/12 text-violet-600 dark:text-violet-400 border border-violet-500/20 flex items-center justify-center flex-shrink-0">
+                      <i data-lucide="briefcase" class="w-4 h-4"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded-md font-mono font-bold text-[10px] bg-violet-500/12 text-violet-600 dark:text-violet-400 border border-violet-500/25 flex-shrink-0">710</span>
+                        <span class="text-[13.5px] font-bold text-slate-900 dark:text-white leading-tight truncate">Selling Expense</span>
+                      </div>
+                      <p id="mobDirCount710" class="text-[11px] font-mono text-violet-600 dark:text-violet-400 mt-0.5">Memuat...</p>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 flex-shrink-0"></i>
+                  </button>
+
+                  <!-- BAB 720 — Electric Blue -->
+                  <button
+                    type="button"
+                    onclick="openDirectoryBab('720')"
+                    class="w-full min-h-[58px] px-3.5 py-2.5 flex items-center gap-3 text-left active:bg-white/[0.05] transition-colors"
+                  >
+                    <div class="w-9 h-9 rounded-xl bg-blue-500/12 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center flex-shrink-0">
+                      <i data-lucide="building-2" class="w-4 h-4"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded-md font-mono font-bold text-[10px] bg-blue-500/12 text-blue-600 dark:text-blue-400 border border-blue-500/25 flex-shrink-0">720</span>
+                        <span class="text-[13.5px] font-bold text-slate-900 dark:text-white leading-tight truncate">General &amp; Administration</span>
+                      </div>
+                      <p id="mobDirCount720" class="text-[11px] font-mono text-blue-600 dark:text-blue-400 mt-0.5">Memuat...</p>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 flex-shrink-0"></i>
+                  </button>
+                </div>
+
+                <!-- Desktop 3-Column Account Directory Cards (Untouched) -->
+                <div class="hidden md:grid md:grid-cols-3 gap-3">
                   <!-- BAB 700 — Emerald -->
                   <button
                     type="button"
@@ -507,8 +598,126 @@
 
             </div>
 
-            <!-- RIGHT 4 COLS: MY WORKSPACE + PINNED REMINDER + DAILY WORK JOURNAL -->
-            <div class="lg:col-span-4 space-y-3.5 min-w-0">
+            <!-- MOBILE RIGHT/LOWER FLOW: MY WORKSPACE 2x2 BENTO + ACTIVE PINNED REMINDER + COMPACT JOURNAL CARD -->
+            <div class="lg:hidden space-y-5 min-w-0">
+
+              <!-- Mobile My Workspace (Compact 2×2 Bento Grid) -->
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between px-0.5">
+                  <h3 class="text-[16px] font-bold text-slate-900 dark:text-white tracking-tight">My Workspace</h3>
+                  <button type="button" onclick="openNoteModal()" class="min-h-[36px] px-2 text-xs font-semibold text-blue-600 dark:text-blue-400 inline-flex items-center gap-1">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>Catatan</span>
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                  <!-- Tile 1: Favorit -->
+                  <button
+                    type="button"
+                    onclick="openMobileWorkspaceSheet('favorites')"
+                    class="min-h-[68px] p-3 rounded-[16px] glass-panel saas-card text-left flex items-center justify-between gap-2 active:scale-[0.98]"
+                  >
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-9 h-9 rounded-xl bg-amber-500/12 text-amber-500 border border-amber-500/20 flex items-center justify-center flex-shrink-0">
+                        <i data-lucide="star" class="w-4 h-4"></i>
+                      </div>
+                      <div class="min-w-0">
+                        <p class="text-[13.5px] font-bold text-slate-900 dark:text-white leading-tight">Favorit</p>
+                        <p id="mobWsFavCount" class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">0 akun</p>
+                      </div>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 flex-shrink-0"></i>
+                  </button>
+
+                  <!-- Tile 2: Riwayat -->
+                  <button
+                    type="button"
+                    onclick="openMobileWorkspaceSheet('recent')"
+                    class="min-h-[68px] p-3 rounded-[16px] glass-panel saas-card text-left flex items-center justify-between gap-2 active:scale-[0.98]"
+                  >
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-9 h-9 rounded-xl bg-sky-500/12 text-sky-500 border border-sky-500/20 flex items-center justify-center flex-shrink-0">
+                        <i data-lucide="history" class="w-4 h-4"></i>
+                      </div>
+                      <div class="min-w-0">
+                        <p class="text-[13.5px] font-bold text-slate-900 dark:text-white leading-tight">Riwayat</p>
+                        <p id="mobWsRecCount" class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">0 dibuka</p>
+                      </div>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 flex-shrink-0"></i>
+                  </button>
+
+                  <!-- Tile 3: Pengingat -->
+                  <button
+                    type="button"
+                    onclick="openMobileNotesFiltered('PINNED')"
+                    class="min-h-[68px] p-3 rounded-[16px] glass-panel saas-card text-left flex items-center justify-between gap-2 active:scale-[0.98]"
+                  >
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-9 h-9 rounded-xl bg-rose-500/12 text-rose-500 border border-rose-500/20 flex items-center justify-center flex-shrink-0">
+                        <i data-lucide="bell-ring" class="w-4 h-4"></i>
+                      </div>
+                      <div class="min-w-0">
+                        <p class="text-[13.5px] font-bold text-slate-900 dark:text-white leading-tight">Pengingat</p>
+                        <p id="mobWsRemCount" class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">0 aktif</p>
+                      </div>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 flex-shrink-0"></i>
+                  </button>
+
+                  <!-- Tile 4: Catatan -->
+                  <button
+                    type="button"
+                    onclick="switchView('notes')"
+                    class="min-h-[68px] p-3 rounded-[16px] glass-panel saas-card text-left flex items-center justify-between gap-2 active:scale-[0.98]"
+                  >
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-9 h-9 rounded-xl bg-indigo-500/12 text-indigo-500 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center flex-shrink-0">
+                        <i data-lucide="notebook-pen" class="w-4 h-4"></i>
+                      </div>
+                      <div class="min-w-0">
+                        <p class="text-[13.5px] font-bold text-slate-900 dark:text-white leading-tight">Catatan</p>
+                        <p id="mobWsNoteCount" class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">0 catatan</p>
+                      </div>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 flex-shrink-0"></i>
+                  </button>
+                </div>
+
+                <!-- Compact Active Pinned Reminder Strip (Hanya muncul bila ada pengingat aktif) -->
+                <div id="mobilePinnedStrip" class="hidden"></div>
+              </div>
+
+              <!-- Mobile Daily Work Journal (Single Compact Card -> Opens Bottom Sheet Editor) -->
+              <div class="rounded-[16px] glass-panel p-3.5 flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onclick="openJournalBottomSheet(false)"
+                  class="flex items-center gap-3 min-w-0 flex-1 text-left min-h-[44px]"
+                >
+                  <div class="w-10 h-10 rounded-xl bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center flex-shrink-0">
+                    <i data-lucide="calendar-check-2" class="w-4 h-4"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-[14px] font-bold text-slate-900 dark:text-white leading-tight">Daily Work Journal</p>
+                    <p id="mobJournalMeta" class="text-[12px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">Hari ini · 0 catatan</p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onclick="openJournalBottomSheet(true)"
+                  class="min-h-[44px] px-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-md shadow-blue-600/25 flex-shrink-0 active:scale-95 transition-all"
+                >
+                  <i data-lucide="plus" class="w-4 h-4"></i>
+                  <span>Tambah</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- DESKTOP RIGHT 4 COLS: MY WORKSPACE + PINNED REMINDER + DAILY WORK JOURNAL (Untouched) -->
+            <div class="hidden lg:block lg:col-span-4 space-y-3.5 min-w-0">
 
               <!-- Card 1: My Workspace Tabs (Favorit | Riwayat | Notes) -->
               <div class="rounded-2xl glass-panel p-4 space-y-3">
@@ -1080,39 +1289,39 @@
 
       </div>
 
-      <!-- MOBILE FLOATING BOTTOM NAVIGATION (5 Menus: Dashboard, Book, Cari Akun, Notes, Setting) -->
-      <nav aria-label="Navigasi Mobile" class="md:hidden fixed bottom-3 inset-x-3 h-[58px] rounded-2xl glass-panel border border-white/40 dark:border-white/15 flex items-center justify-around px-1.5 z-40 shadow-2xl">
+      <!-- MOBILE FLOATING BOTTOM NAVIGATION (64px + Safe Area Inset Bottom, 44px+ Touch Targets) -->
+      <nav id="mobileBottomNav" aria-label="Navigasi Mobile" class="mobile-bottom-nav md:hidden fixed inset-x-3 glass-panel border border-white/40 dark:border-white/15 flex items-center justify-around px-1 z-40 shadow-2xl">
         <!-- Tab 1: Dashboard -->
-        <button onclick="switchView('dashboard')" id="mobile-nav-dashboard" class="flex flex-col items-center justify-center flex-1 py-1 text-blue-600 dark:text-blue-400 transition-colors">
+        <button onclick="switchView('dashboard')" id="mobile-nav-dashboard" class="min-h-[48px] min-w-[44px] flex flex-col items-center justify-center flex-1 py-1 text-blue-600 dark:text-blue-400 transition-colors">
           <i data-lucide="layout-grid" class="w-5 h-5"></i>
-          <span class="text-[9px] font-bold mt-0.5">Dashboard</span>
+          <span class="text-[10px] font-semibold mt-0.5 leading-none">Dashboard</span>
         </button>
 
         <!-- Tab 2: Book -->
-        <button onclick="switchView('coa')" id="mobile-nav-coa" class="flex flex-col items-center justify-center flex-1 py-1 text-slate-500 dark:text-slate-400 transition-colors">
+        <button onclick="switchView('coa')" id="mobile-nav-coa" class="min-h-[48px] min-w-[44px] flex flex-col items-center justify-center flex-1 py-1 text-slate-500 dark:text-slate-400 transition-colors">
           <i data-lucide="book-open" class="w-5 h-5"></i>
-          <span class="text-[9px] font-bold mt-0.5">Book</span>
+          <span class="text-[10px] font-semibold mt-0.5 leading-none">Book</span>
         </button>
 
         <!-- Center Primary Action: Cari Akun -->
-        <button onclick="openSearchModal()" class="relative -top-3.5 flex flex-col items-center justify-center flex-1 focus:outline-none group" title="Cari Akun & Teks BPH (Ctrl+K)">
-          <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-blue-600 via-blue-500 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/40 border-2 border-white dark:border-slate-900 group-active:scale-95 group-hover:scale-105 transition-all">
+        <button onclick="openSearchModal()" class="relative -top-3 min-w-[56px] flex flex-col items-center justify-center flex-1 focus:outline-none group" title="Cari Akun & Teks BPH (Ctrl+K)">
+          <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 via-blue-500 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/40 border-2 border-white dark:border-slate-900 group-active:scale-95 group-hover:scale-105 transition-all">
             <i data-lucide="search" class="w-5 h-5"></i>
           </div>
-          <span class="text-[9px] font-bold text-blue-600 dark:text-blue-400 mt-1 leading-none tracking-tight">Cari Akun</span>
+          <span class="text-[10px] font-bold text-blue-600 dark:text-blue-400 mt-1 leading-none tracking-tight whitespace-nowrap">Cari Akun</span>
         </button>
 
         <!-- Tab 4: Notes -->
-        <button onclick="switchView('notes')" id="mobile-nav-notes" class="flex flex-col items-center justify-center flex-1 py-1 text-slate-500 dark:text-slate-400 relative transition-colors">
+        <button onclick="switchView('notes')" id="mobile-nav-notes" class="min-h-[48px] min-w-[44px] flex flex-col items-center justify-center flex-1 py-1 text-slate-500 dark:text-slate-400 relative transition-colors">
           <i data-lucide="notebook-pen" class="w-5 h-5"></i>
-          <span class="text-[9px] font-bold mt-0.5">Notes</span>
-          <span id="mobileNotesBadgeDot" class="w-2 h-2 rounded-full bg-blue-500 absolute top-1.5 right-4 hidden"></span>
+          <span class="text-[10px] font-semibold mt-0.5 leading-none">Notes</span>
+          <span id="mobileNotesBadgeDot" class="w-2 h-2 rounded-full bg-blue-500 absolute top-1.5 right-3.5 hidden"></span>
         </button>
 
         <!-- Tab 5: Setting -->
-        <button onclick="switchView('account')" id="mobile-nav-account" class="flex flex-col items-center justify-center flex-1 py-1 text-slate-500 dark:text-slate-400 transition-colors">
+        <button onclick="switchView('account')" id="mobile-nav-account" class="min-h-[48px] min-w-[44px] flex flex-col items-center justify-center flex-1 py-1 text-slate-500 dark:text-slate-400 transition-colors">
           <i data-lucide="settings" class="w-5 h-5"></i>
-          <span class="text-[9px] font-bold mt-0.5">Setting</span>
+          <span class="text-[10px] font-semibold mt-0.5 leading-none">Setting</span>
         </button>
       </nav>
 
@@ -1593,6 +1802,106 @@ function doGet(e) {
           </div>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MOBILE BOTTOM SHEET: DAILY WORK JOURNAL EDITOR -->
+  <div id="journalBottomSheet" onclick="if(event.target===this) closeJournalBottomSheet()" class="fixed inset-0 z-50 hidden flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/75 backdrop-blur-md">
+    <div class="mobile-sheet-panel w-full sm:max-w-lg max-h-[85vh] rounded-t-[24px] sm:rounded-3xl glass-panel border-t sm:border border-slate-200/70 dark:border-white/15 shadow-2xl flex flex-col overflow-hidden pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div class="pt-2.5 pb-1 flex justify-center sm:hidden">
+        <span class="w-10 h-1 rounded-full bg-slate-400/40"></span>
+      </div>
+
+      <div class="px-5 py-3 border-b border-slate-200/60 dark:border-white/10 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 flex items-center justify-center flex-shrink-0">
+            <i data-lucide="calendar-check-2" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-[15px] font-bold text-slate-900 dark:text-white truncate">Daily Work Journal</h3>
+            <p id="sheetJournalDateLabel" class="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">Hari ini</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeJournalBottomSheet()" aria-label="Tutup Daily Work Journal" class="w-10 h-10 rounded-xl hover:bg-slate-500/10 text-slate-400 hover:text-slate-700 dark:hover:text-white flex items-center justify-center transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Date Navigation Bar -->
+      <div class="px-5 py-2.5 border-b border-slate-200/50 dark:border-white/[0.07] flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="shiftJournalDate(-1)" aria-label="Hari sebelumnya" class="w-9 h-9 rounded-xl glass-panel flex items-center justify-center text-slate-600 dark:text-slate-300 active:scale-95">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <input
+            id="sheetJournalDateInput"
+            type="date"
+            onchange="setJournalDate(this.value)"
+            aria-label="Pilih tanggal jurnal"
+            class="h-9 glass-input text-xs font-mono px-2.5 rounded-xl focus:outline-none"
+          >
+          <button type="button" onclick="shiftJournalDate(1)" aria-label="Hari berikutnya" class="w-9 h-9 rounded-xl glass-panel flex items-center justify-center text-slate-600 dark:text-slate-300 active:scale-95">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          id="sheetJournalTodayBtn"
+          onclick="jumpJournalToday()"
+          class="hidden h-9 px-3 rounded-xl bg-blue-500/12 text-blue-600 dark:text-blue-400 text-xs font-semibold"
+        >
+          Hari Ini
+        </button>
+      </div>
+
+      <!-- Quick Add Form -->
+      <form onsubmit="addSheetJournalEntry(event)" class="px-5 py-3 border-b border-slate-200/50 dark:border-white/[0.07] flex items-center gap-2">
+        <input
+          id="sheetJournalInput"
+          type="text"
+          placeholder="Catat log kerja harian (cth: Cek BPH 70102000000)..."
+          class="flex-1 min-w-0 h-11 glass-input text-[13px] px-3.5 rounded-xl focus:outline-none"
+        >
+        <button type="submit" class="h-11 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold inline-flex items-center gap-1.5 flex-shrink-0 active:scale-95">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Simpan</span>
+        </button>
+      </form>
+
+      <!-- Entries List -->
+      <div id="sheetJournalList" class="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-5 space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- MOBILE BOTTOM SHEET: MY WORKSPACE (FAVORIT & RIWAYAT) -->
+  <div id="mobileWorkspaceSheet" onclick="if(event.target===this) closeMobileWorkspaceSheet()" class="fixed inset-0 z-50 hidden flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/75 backdrop-blur-md">
+    <div class="mobile-sheet-panel w-full sm:max-w-lg max-h-[82vh] rounded-t-[24px] sm:rounded-3xl glass-panel border-t sm:border border-slate-200/70 dark:border-white/15 shadow-2xl flex flex-col overflow-hidden pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div class="pt-2.5 pb-1 flex justify-center sm:hidden">
+        <span class="w-10 h-1 rounded-full bg-slate-400/40"></span>
+      </div>
+
+      <div class="px-5 py-3 border-b border-slate-200/60 dark:border-white/10 flex items-center justify-between gap-2">
+        <h3 id="mobileWsSheetTitle" class="text-[15px] font-bold text-slate-900 dark:text-white">Akun Favorit</h3>
+        <button type="button" onclick="closeMobileWorkspaceSheet()" aria-label="Tutup panel workspace" class="w-10 h-10 rounded-xl hover:bg-slate-500/10 text-slate-400 hover:text-slate-700 dark:hover:text-white flex items-center justify-center">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="px-5 pt-3">
+        <div class="grid grid-cols-2 p-1 rounded-xl bg-black/[0.04] dark:bg-white/[0.05] border border-slate-200/60 dark:border-white/10 gap-1">
+          <button type="button" id="mobSheetTab-favorites" onclick="openMobileWorkspaceSheet('favorites')" class="min-h-[40px] rounded-lg text-xs font-semibold bg-blue-600 text-white flex items-center justify-center gap-1.5">
+            <i data-lucide="star" class="w-3.5 h-3.5"></i>
+            <span>Favorit</span>
+          </button>
+          <button type="button" id="mobSheetTab-recent" onclick="openMobileWorkspaceSheet('recent')" class="min-h-[40px] rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center justify-center gap-1.5">
+            <i data-lucide="history" class="w-3.5 h-3.5"></i>
+            <span>Riwayat</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="mobileWsSheetBody" class="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-5 space-y-2"></div>
     </div>
   </div>
 

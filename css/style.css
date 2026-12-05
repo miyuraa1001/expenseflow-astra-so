@@ -240,6 +240,109 @@ body {
   }
 }
 
+/* ==========================================================================
+   V3 Mobile Native SaaS Refinements (< 768px ONLY — Desktop Untouched)
+   ========================================================================== */
+@media (max-width: 767px) {
+  :root {
+    --ef-radius-card: 16px;
+    --ef-radius-hero: 18px;
+  }
+
+  .mobile-scroll-safe {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mobile-bottom-nav {
+    bottom: max(10px, env(safe-area-inset-bottom, 10px));
+    height: 64px;
+    border-radius: 18px;
+  }
+}
+
+@media (max-width: 639px) {
+  .hero-workspace {
+    min-height: 196px;
+    padding: 16px;
+  }
+
+  .hero-mobile-split {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .hero-mobile-copy {
+    flex: 1 1 60%;
+    min-width: 0;
+  }
+
+  .hero-mobile-visual {
+    flex: 0 0 38%;
+    width: 38%;
+    max-width: 162px;
+    min-width: 112px;
+  }
+
+  .hero-mobile-headline {
+    font-size: clamp(1.375rem, 5.9vw, 1.625rem);
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+  }
+}
+
+/* Ultra-narrow screens (320px–345px): tighten split cleanly without collision */
+@media (max-width: 348px) {
+  .hero-workspace {
+    padding: 13px 12px;
+  }
+
+  .hero-mobile-split {
+    gap: 6px;
+  }
+
+  .hero-mobile-copy {
+    flex: 1 1 62%;
+  }
+
+  .hero-mobile-visual {
+    flex: 0 0 36%;
+    width: 36%;
+    min-width: 96px;
+    max-width: 108px;
+  }
+
+  .hero-mobile-headline {
+    font-size: 1.22rem;
+    line-height: 1.08;
+  }
+
+  .qr-mobile-gl {
+    font-size: 10px !important;
+    letter-spacing: -0.04em !important;
+  }
+}
+
+/* Mobile Bottom Sheet Slide-up Transition */
+@keyframes efSheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-sheet-panel {
+    animation: efSheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
 .light .hero-workspace {
   box-shadow:
     0 22px 48px -18px rgba(30, 58, 138, 0.36),
