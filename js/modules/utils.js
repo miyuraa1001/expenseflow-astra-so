@@ -1,18 +1,13 @@
 /**
  * js/modules/utils.js
- * Formatting, Theme Controller, Lucide Icon Helper, and Toast Notifications
+ * Formatting, Theme & Appearance Controller (Midnight Dark / Lavender Cloud / System),
+ * Display Density, Motion & Performance Modes, Lucide Icon Helper, and Toasts
  */
 
-/**
- * Format a number to Indonesian locale string
- */
 function formatNumber(num) {
   return new Intl.NumberFormat('id-ID').format(num || 0);
 }
 
-/**
- * Convert kebab-case Lucide icon name (e.g. 'arrow-up-right') to PascalCase ('ArrowUpRight')
- */
 function toLucidePascal(name) {
   return String(name || '')
     .trim()
@@ -31,7 +26,6 @@ function hydrateLucideWithin(rootEl) {
   const nodes = target.querySelectorAll('i[data-lucide], span[data-lucide]');
   if (!nodes.length) return;
 
-  // Fast-path: hydrate only unrendered nodes directly via lucide.createElement (avoids full-DOM scan)
   if (window.lucide.icons && typeof window.lucide.createElement === 'function') {
     for (let i = 0; i < nodes.length; i++) {
       const el = nodes[i];
@@ -41,7 +35,6 @@ function hydrateLucideWithin(rootEl) {
       if (!iconDef) continue;
 
       const svg = window.lucide.createElement(iconDef);
-      // Copy classes, id, aria, style, title attributes cleanly
       for (let a = 0; a < el.attributes.length; a++) {
         const attr = el.attributes[a];
         if (attr.name === 'data-lucide') continue;
@@ -57,17 +50,11 @@ function hydrateLucideWithin(rootEl) {
     return;
   }
 
-  // Safe fallback if UMD shape differs
   if (typeof window.lucide.createIcons === 'function') {
     window.lucide.createIcons();
   }
 }
 
-/**
- * Re-render Lucide icons efficiently (scoped & coalesced per frame)
- * @param {Element|Document} [rootEl] Optional container to restrict DOM query
- * @param {boolean} [immediate=false] Run synchronously when needed (e.g. instant copy check)
- */
 function refreshLucideIcons(rootEl = null, immediate = false) {
   if (!window.lucide) return;
   if (immediate || rootEl) {
@@ -85,25 +72,24 @@ function refreshLucideIcons(rootEl = null, immediate = false) {
 }
 
 /**
- * Displays glass animated toast notification
- * @param {string} msg
- * @param {'success'|'error'|'info'} type
+ * Displays accessible toast notification styled with Midnight Dark & Lavender Cloud tokens
  */
 function showToast(msg, type = 'info') {
   const container = document.getElementById('toastContainer');
   if (!container) return;
 
   const toast = document.createElement('div');
-  const colors = {
-    success: 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400',
-    error: 'border-rose-500/40 text-rose-600 dark:text-rose-400',
-    info: 'border-blue-500/40 text-blue-600 dark:text-blue-400'
-  };
+  const toneClass = type === 'success'
+    ? 'ef-toast-success'
+    : type === 'error'
+      ? 'ef-toast-danger'
+      : 'ef-toast-info';
 
-  toast.className = `px-3.5 py-2.5 rounded-2xl glass-panel border ${colors[type] || colors.info} text-xs font-semibold shadow-2xl flex items-center gap-2 transition-all transform duration-300 opacity-0 translate-y-2 pointer-events-auto max-w-xs`;
+  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  toast.className = `ef-toast ${toneClass} px-3.5 py-2.5 rounded-xl border text-xs font-semibold shadow-lg flex items-center gap-2 transition-all transform duration-200 opacity-0 translate-y-2 pointer-events-auto max-w-xs`;
   toast.innerHTML = `
     <span class="w-1.5 h-1.5 rounded-full bg-current flex-shrink-0"></span>
-    <span class="leading-snug">${msg}</span>
+    <span class="leading-snug">${String(msg || '')}</span>
   `;
 
   container.appendChild(toast);
@@ -113,105 +99,208 @@ function showToast(msg, type = 'info') {
 
   setTimeout(() => {
     toast.classList.add('opacity-0', 'translate-y-2');
-    setTimeout(() => toast.remove(), 300);
+    setTimeout(() => toast.remove(), 220);
   }, 3000);
 }
 
-function updateThemeColorMeta(theme) {
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) {
-    meta.setAttribute('content', theme === 'light' ? '#f3f6fb' : '#060b1d');
+// =========================================================================
+// THEME CONTROLLER (MIDNIGHT DARK / LAVENDER CLOUD / SYSTEM DEFAULT)
+// =========================================================================
+const systemColorSchemeMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+const systemReducedMotionMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+let _themeTransitionTimer = null;
+
+function getSystemResolvedTheme() {
+  return (systemColorSchemeMq && systemColorSchemeMq.matches) ? 'dark' : 'light';
+}
+
+function getThemePreference() {
+  return (typeof StorageManager !== 'undefined') ? StorageManager.getTheme() : 'dark';
+}
+
+function getEffectiveTheme(pref = getThemePreference()) {
+  if (pref === 'light') return 'light';
+  if (pref === 'dark') return 'dark';
+  return getSystemResolvedTheme();
+}
+
+function updateThemeMetaTags(pref, resolved) {
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    themeMeta.setAttribute('content', resolved === 'light' ? '#F7F5FC' : '#080E1C');
+  }
+  const schemeMeta = document.querySelector('meta[name="color-scheme"]');
+  if (schemeMeta) {
+    schemeMeta.setAttribute('content', pref === 'system' ? 'light dark' : resolved);
   }
 }
 
-/**
- * Set theme explicitly to 'dark' or 'light'
- */
-function setAppTheme(theme) {
-  if (theme === 'light') {
-    document.documentElement.classList.remove('dark');
-    document.documentElement.classList.add('light');
-    StorageManager.setTheme('light');
-    updateThemeColorMeta('light');
-  } else {
-    document.documentElement.classList.add('dark');
-    document.documentElement.classList.remove('light');
-    StorageManager.setTheme('dark');
-    updateThemeColorMeta('dark');
+function applyResolvedTheme(pref, withTransition = false) {
+  const resolved = getEffectiveTheme(pref);
+  const root = document.documentElement;
+
+  if (withTransition && root.dataset.motion !== 'off') {
+    root.classList.add('theme-transitioning');
+    clearTimeout(_themeTransitionTimer);
+    _themeTransitionTimer = setTimeout(() => root.classList.remove('theme-transitioning'), 220);
   }
+
+  if (resolved === 'light') {
+    root.classList.remove('dark');
+    root.classList.add('light');
+  } else {
+    root.classList.add('dark');
+    root.classList.remove('light');
+  }
+
+  root.dataset.themePref = pref;
+  updateThemeMetaTags(pref, resolved);
   updateThemeUi();
 }
 
-/**
- * Update visual active indicators on theme cards
- */
-function updateThemeUi() {
-  const isDark = document.documentElement.classList.contains('dark');
-  const cardLight = document.getElementById('themeCardLight');
-  const cardDark = document.getElementById('themeCardDark');
-  const dotLight = document.getElementById('themeIndicatorLight');
-  const dotDark = document.getElementById('themeIndicatorDark');
-
-  if (cardLight && cardDark) {
-    if (isDark) {
-      cardDark.className = 'p-4 rounded-2xl border-2 border-blue-500 bg-blue-500/10 text-left transition-all flex items-center justify-between shadow-sm';
-      cardLight.className = 'p-4 rounded-2xl border border-slate-200/70 dark:border-white/10 text-left transition-all flex items-center justify-between hover:border-blue-500/50';
-      if (dotDark) dotDark.innerHTML = '<span class="w-2 h-2 rounded-full bg-blue-500"></span>';
-      if (dotLight) dotLight.innerHTML = '<span class="w-2 h-2 rounded-full bg-transparent"></span>';
-    } else {
-      cardLight.className = 'p-4 rounded-2xl border-2 border-blue-500 bg-blue-500/10 text-left transition-all flex items-center justify-between shadow-sm';
-      cardDark.className = 'p-4 rounded-2xl border border-slate-200/70 dark:border-white/10 text-left transition-all flex items-center justify-between hover:border-blue-500/50';
-      if (dotLight) dotLight.innerHTML = '<span class="w-2 h-2 rounded-full bg-blue-500"></span>';
-      if (dotDark) dotDark.innerHTML = '<span class="w-2 h-2 rounded-full bg-transparent"></span>';
-    }
+function setAppTheme(pref) {
+  const clean = ['dark', 'light', 'system'].includes(pref) ? pref : 'dark';
+  if (typeof StorageManager !== 'undefined') {
+    StorageManager.setTheme(clean);
   }
+  applyResolvedTheme(clean, true);
 }
 
-/**
- * Initialize theme based on LocalStorage or default dark mode
- */
-function initTheme() {
-  const isLight = StorageManager.getTheme() === 'light';
-  if (isLight) {
-    document.documentElement.classList.remove('dark');
-    document.documentElement.classList.add('light');
-    updateThemeColorMeta('light');
-  } else {
-    document.documentElement.classList.add('dark');
-    document.documentElement.classList.remove('light');
-    updateThemeColorMeta('dark');
-  }
-  updateThemeUi();
-}
-
-/**
- * Toggle between Dark and Light mode
- */
 function toggleTheme() {
-  const isDark = document.documentElement.classList.contains('dark');
-  setAppTheme(isDark ? 'light' : 'dark');
+  const resolved = getEffectiveTheme();
+  setAppTheme(resolved === 'dark' ? 'light' : 'dark');
+}
+
+function updateThemeUi() {
+  if (typeof syncSettingsAppearanceUi === 'function') {
+    syncSettingsAppearanceUi();
+  }
+}
+
+// =========================================================================
+// DISPLAY DENSITY, MOTION PREFERENCES & PERFORMANCE MODE
+// =========================================================================
+function setDisplayDensity(mode) {
+  const clean = ['adaptive', 'compact', 'comfortable'].includes(mode) ? mode : 'adaptive';
+  document.documentElement.dataset.density = clean;
+  if (typeof StorageManager !== 'undefined') StorageManager.setDensity(clean);
+  if (typeof syncSettingsAppearanceUi === 'function') syncSettingsAppearanceUi();
+}
+
+function setMotionPreference(mode) {
+  const clean = ['smooth', 'reduced', 'off'].includes(mode) ? mode : 'smooth';
+  const effective = (clean === 'smooth' && systemReducedMotionMq && systemReducedMotionMq.matches)
+    ? 'reduced'
+    : clean;
+  document.documentElement.dataset.motion = effective;
+  document.documentElement.dataset.motionPref = clean;
+  if (typeof StorageManager !== 'undefined') StorageManager.setMotionPref(clean);
+  if (typeof syncSettingsAppearanceUi === 'function') syncSettingsAppearanceUi();
+}
+
+function setPerformanceMode(mode) {
+  const clean = ['balanced', 'lightweight'].includes(mode) ? mode : 'balanced';
+  document.documentElement.dataset.perf = clean;
+  if (typeof StorageManager !== 'undefined') StorageManager.setPerfMode(clean);
+  if (typeof syncSettingsAppearanceUi === 'function') syncSettingsAppearanceUi();
+}
+
+function initTheme() {
+  // Bersihkan key SPC lama yang tidak terkonfirmasi agar pemetaan cabang lama tidak pernah aktif lagi
+  try {
+    localStorage.removeItem('EF_SUB_PROFIT_CENTER');
+  } catch (_) {}
+
+  const pref = getThemePreference();
+  applyResolvedTheme(pref, false);
+
+  if (typeof StorageManager !== 'undefined') {
+    setDisplayDensity(StorageManager.getDensity());
+    setMotionPreference(StorageManager.getMotionPref());
+    setPerformanceMode(StorageManager.getPerfMode());
+  }
+
+  // Dengarkan perubahan preferensi OS (prefers-color-scheme & prefers-reduced-motion)
+  if (systemColorSchemeMq && typeof systemColorSchemeMq.addEventListener === 'function') {
+    systemColorSchemeMq.addEventListener('change', () => {
+      if (getThemePreference() === 'system') {
+        applyResolvedTheme('system', true);
+      } else {
+        updateThemeUi();
+      }
+    });
+  }
+
+  if (systemReducedMotionMq && typeof systemReducedMotionMq.addEventListener === 'function') {
+    systemReducedMotionMq.addEventListener('change', () => {
+      const savedMotion = (typeof StorageManager !== 'undefined') ? StorageManager.getMotionPref() : 'smooth';
+      if (savedMotion === 'smooth') setMotionPreference('smooth');
+    });
+  }
+
+  // Sinkronkan preferensi tema lintas tab
+  window.addEventListener('storage', (e) => {
+    if (e.key === window.STORAGE_KEYS?.THEME) {
+      applyResolvedTheme(getThemePreference(), false);
+    } else if (e.key === window.STORAGE_KEYS?.DENSITY) {
+      setDisplayDensity(StorageManager.getDensity());
+    } else if (e.key === window.STORAGE_KEYS?.MOTION) {
+      setMotionPreference(StorageManager.getMotionPref());
+    } else if (e.key === window.STORAGE_KEYS?.PERF_MODE) {
+      setPerformanceMode(StorageManager.getPerfMode());
+    }
+  });
 }
 
 /**
- * Reset local COA cache safely without affecting Google Sheets or Personal Notes
+ * Trigger dialog konfirmasi Reset Cache COA (pengganti confirm() native)
  */
 function resetLocalCache() {
-  if (confirm('Bersihkan cache lokal Master GL & Kode YYY di browser ini? Catatan pribadi dan Google Spreadsheet tidak akan terhapus.')) {
-    if (window.STORAGE_KEYS) {
-      localStorage.removeItem(window.STORAGE_KEYS.MASTER_COA);
-      localStorage.removeItem(window.STORAGE_KEYS.ACTIVITY_CODES);
-      localStorage.removeItem(window.STORAGE_KEYS.CONTRIBUTION_HISTORY);
-    }
-    localStorage.removeItem('EF_MASTER_COA');
-    localStorage.removeItem('astra_master_coa_cache');
-    showToast('Cache Master GL dibersihkan. Menyinkronkan ulang...', 'info');
-    setTimeout(() => {
-      window.location.reload();
-    }, 700);
+  if (typeof openResetCacheModal === 'function') {
+    openResetCacheModal();
+    return;
   }
+  executeSafeCoaCacheReset();
 }
 
-// Expose to window for global access
+/**
+ * Eksekusi pembersihan cache COA secara aman:
+ * HANYA menghapus cache Master GL, Kode YYY, dan Riwayat Kontribusi lokal.
+ * TIDAK menghapus Catatan Pribadi, Favorit, Preferensi Tema, Master Sheets, maupun Sesi Login.
+ * Dilanjutkan pemulihan cache otomatis dari server.
+ */
+async function executeSafeCoaCacheReset() {
+  if (window.STORAGE_KEYS) {
+    localStorage.removeItem(window.STORAGE_KEYS.MASTER_COA);
+    localStorage.removeItem(window.STORAGE_KEYS.ACTIVITY_CODES);
+    localStorage.removeItem(window.STORAGE_KEYS.CONTRIBUTION_HISTORY);
+    localStorage.removeItem(window.STORAGE_KEYS.LAST_SYNC_AT);
+  }
+  localStorage.removeItem('EF_MASTER_COA');
+  localStorage.removeItem('astra_master_coa_cache');
+
+  window.appState.masterGL = [];
+  window.appState.masterCoa = [];
+  window.appState.activityCodes = [];
+  window.appState.contributionHistory = [];
+  window.appState.dirtyViews = { coa: true, notes: false };
+  window.appState.syncMeta = {
+    state: 'syncing',
+    source: '',
+    lastSyncedAt: null,
+    errorMessage: ''
+  };
+
+  if (typeof closeResetCacheModal === 'function') closeResetCacheModal();
+  if (typeof renderSettingsView === 'function') renderSettingsView();
+  showToast('Cache COA dibersihkan. Memulihkan data master dari server...', 'info');
+
+  if (typeof fetchFromGoogleSheets === 'function') {
+    await fetchFromGoogleSheets(true, true);
+  }
+  if (typeof renderSettingsView === 'function') renderSettingsView();
+}
+
 window.formatNumber = formatNumber;
 window.refreshLucideIcons = refreshLucideIcons;
 window.showToast = showToast;
@@ -219,4 +308,11 @@ window.initTheme = initTheme;
 window.toggleTheme = toggleTheme;
 window.setAppTheme = setAppTheme;
 window.updateThemeUi = updateThemeUi;
+window.getThemePreference = getThemePreference;
+window.getEffectiveTheme = getEffectiveTheme;
+window.getSystemResolvedTheme = getSystemResolvedTheme;
+window.setDisplayDensity = setDisplayDensity;
+window.setMotionPreference = setMotionPreference;
+window.setPerformanceMode = setPerformanceMode;
 window.resetLocalCache = resetLocalCache;
+window.executeSafeCoaCacheReset = executeSafeCoaCacheReset;

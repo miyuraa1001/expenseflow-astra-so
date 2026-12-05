@@ -17,6 +17,10 @@ const STORAGE_KEYS = {
   CONTRIBUTION_HISTORY: 'EF_CONTRIBUTION_HISTORY_V4',
   CONTRIBUTOR_ID: 'EF_CONTRIBUTOR_ID',
   THEME: 'EF_THEME',
+  DENSITY: 'EF_DISPLAY_DENSITY',
+  MOTION: 'EF_MOTION_PREF',
+  PERF_MODE: 'EF_PERF_MODE',
+  LAST_SYNC_AT: 'EF_LAST_SYNC_AT',
   SIDEBAR_COLLAPSED: 'EF_SIDEBAR_COLLAPSED',
   QUICK_REFS: 'EF_QUICK_REFS_V2',
   DAILY_JOURNAL: 'EF_DAILY_JOURNAL_V2',
@@ -215,11 +219,59 @@ const StorageManager = {
   },
 
   getTheme() {
-    return localStorage.getItem(STORAGE_KEYS.THEME) || 'dark';
+    const val = localStorage.getItem(STORAGE_KEYS.THEME);
+    if (val === 'light' || val === 'dark' || val === 'system') return val;
+    return 'dark';
   },
 
   setTheme(theme) {
-    localStorage.setItem(STORAGE_KEYS.THEME, theme);
+    try {
+      localStorage.setItem(STORAGE_KEYS.THEME, theme);
+    } catch (e) {}
+  },
+
+  getDensity() {
+    const val = localStorage.getItem(STORAGE_KEYS.DENSITY);
+    return ['adaptive', 'compact', 'comfortable'].includes(val) ? val : 'adaptive';
+  },
+
+  setDensity(val) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.DENSITY, val);
+    } catch (e) {}
+  },
+
+  getMotionPref() {
+    const val = localStorage.getItem(STORAGE_KEYS.MOTION);
+    return ['smooth', 'reduced', 'off'].includes(val) ? val : 'smooth';
+  },
+
+  setMotionPref(val) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.MOTION, val);
+    } catch (e) {}
+  },
+
+  getPerfMode() {
+    const val = localStorage.getItem(STORAGE_KEYS.PERF_MODE);
+    return ['balanced', 'lightweight'].includes(val) ? val : 'balanced';
+  },
+
+  setPerfMode(val) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.PERF_MODE, val);
+    } catch (e) {}
+  },
+
+  getLastSyncAt() {
+    return localStorage.getItem(STORAGE_KEYS.LAST_SYNC_AT) || null;
+  },
+
+  setLastSyncAt(isoStr) {
+    try {
+      if (isoStr) localStorage.setItem(STORAGE_KEYS.LAST_SYNC_AT, isoStr);
+      else localStorage.removeItem(STORAGE_KEYS.LAST_SYNC_AT);
+    } catch (e) {}
   },
 
   // 7. Preferensi UI Workspace V2 (Sidebar, Quick Reference, Daily Work Journal)

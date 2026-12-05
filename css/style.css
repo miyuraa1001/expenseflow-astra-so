@@ -4,26 +4,75 @@
  */
 
 /* ==========================================================================
-   Color Scheme & Root Design Tokens
+   Color Scheme & Centralized Design Tokens
+   - Midnight Dark (#080E1C / #111A2B / #151F30 / #28364C / #2563EB)
+   - Lavender Cloud (#F7F5FC / #FDFCFF / #F1EDF9 / #EDE9FE / #7561AD / #302A43)
+   All text & status color pairs verified >= 4.5:1 WCAG AA.
    ========================================================================== */
 :root {
   color-scheme: light dark;
-  --ef-radius-card: 18px;
-  --ef-radius-hero: 24px;
-  --ef-accent-light: #2563eb;
-  --ef-accent-dark: #3b82f6;
-  --ef-scrollbar-thumb-light: rgba(100, 116, 139, 0.32);
+  --ef-radius-card: 16px;
+  --ef-radius-hero: 22px;
+  --ef-accent-light: #7561AD;
+  --ef-accent-dark: #2563EB;
+  --ef-scrollbar-thumb-light: rgba(117, 97, 173, 0.28);
   --ef-scrollbar-thumb-dark: rgba(148, 163, 184, 0.24);
+
+  /* Lavender Cloud (Default Light Tokens — Soft Pastel Lavender & Cloud White) */
+  --ef-bg: #F7F5FC;
+  --ef-surface: #FDFCFF;
+  --ef-elevated: #F1EDF9;
+  --ef-lavender: #EDE9FE;
+  --ef-accent-surface: #DDD6FE;
+  --ef-primary: #8B7CC8;
+  --ef-primary-btn: #7561AD;
+  --ef-primary-hover: #6D5AA5;
+  --ef-accent-text: #5B4799;
+  --ef-border: #E6E0F0;
+  --ef-text: #302A43;
+  --ef-text-secondary: #615A75;
+  --ef-text-muted: #6B637E;
+  --ef-success-bg: #E1F1E9;
+  --ef-success-text: #2B664E;
+  --ef-warning-bg: #FFF2DA;
+  --ef-warning-text: #85580D;
+  --ef-danger-bg: #FBE7ED;
+  --ef-danger-text: #9E3854;
+  --ef-shadow-soft: 0 2px 10px -4px rgba(48, 42, 67, 0.08), 0 1px 2px rgba(48, 42, 67, 0.04);
+  --ef-shadow-elevated: 0 14px 32px -16px rgba(91, 71, 153, 0.18), 0 2px 6px -2px rgba(48, 42, 67, 0.06);
 }
 
+:root:has(> head > meta[name="color-scheme"][content="dark"]),
 html.dark {
   color-scheme: dark;
   accent-color: var(--ef-accent-dark);
+  --ef-bg: #080E1C;
+  --ef-surface: #111A2B;
+  --ef-elevated: #151F30;
+  --ef-lavender: rgba(37, 99, 235, 0.14);
+  --ef-accent-surface: rgba(37, 99, 235, 0.22);
+  --ef-primary: #2563EB;
+  --ef-primary-btn: #2563EB;
+  --ef-primary-hover: #1D4ED8;
+  --ef-accent-text: #60A5FA;
+  --ef-border: #28364C;
+  --ef-text: #F1F5F9;
+  --ef-text-secondary: #94A3B8;
+  --ef-text-muted: #94A3B8;
+  --ef-success-bg: rgba(52, 211, 153, 0.12);
+  --ef-success-text: #34D399;
+  --ef-warning-bg: rgba(251, 191, 36, 0.12);
+  --ef-warning-text: #FBBF24;
+  --ef-danger-bg: rgba(251, 113, 133, 0.14);
+  --ef-danger-text: #FB7185;
+  --ef-shadow-soft: 0 2px 10px -4px rgba(0, 0, 0, 0.45);
+  --ef-shadow-elevated: 0 16px 36px -18px rgba(0, 0, 0, 0.72);
 }
 
+:root:has(> head > meta[name="color-scheme"][content="light"]),
 html.light {
   color-scheme: light;
-  accent-color: var(--ef-accent-light);
+  accent-color: var(--ef-primary-btn);
 }
 
 /* ==========================================================================
@@ -38,33 +87,44 @@ body {
   font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   min-height: 100vh;
   overflow-x: hidden;
-  transition: background-color 0.25s ease, color 0.25s ease;
+  background-color: var(--ef-bg);
+  color: var(--ef-text);
+}
+
+/* 200ms Theme Transition (Scoped Only During Active Switch to Protect Scroll FPS) */
+html.theme-transitioning,
+html.theme-transitioning body,
+html.theme-transitioning .bg-canvas,
+html.theme-transitioning .glass-panel,
+html.theme-transitioning .glass-header,
+html.theme-transitioning .ef-surface,
+html.theme-transitioning .ef-card {
+  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease !important;
 }
 
 /* ==========================================================================
-   Ambient Backdrop Canvas
+   Ambient Backdrop Canvas (Midnight Dark & Lavender Cloud)
    ========================================================================== */
 .bg-canvas {
   position: fixed;
   inset: 0;
   z-index: -20;
   pointer-events: none;
-  transition: background 0.35s ease;
+  background-color: var(--ef-bg);
 }
 
 .dark .bg-canvas {
-  background:
-    radial-gradient(ellipse 70% 42% at 22% 0%, rgba(37, 99, 235, 0.16) 0%, transparent 62%),
-    radial-gradient(ellipse 55% 40% at 85% 6%, rgba(79, 70, 229, 0.14) 0%, transparent 58%),
-    radial-gradient(ellipse 60% 45% at 50% 100%, rgba(15, 23, 42, 0.65) 0%, transparent 70%),
-    #050814;
+  background-color: #080E1C;
+  background-image:
+    radial-gradient(ellipse 64% 36% at 20% 0%, rgba(37, 99, 235, 0.10) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 34% at 86% 4%, rgba(79, 70, 229, 0.08) 0%, transparent 56%);
 }
 
 .light .bg-canvas {
-  background:
-    radial-gradient(ellipse 70% 42% at 15% 0%, rgba(219, 234, 254, 0.85) 0%, transparent 58%),
-    radial-gradient(ellipse 55% 40% at 88% 8%, rgba(224, 231, 255, 0.72) 0%, transparent 55%),
-    #f3f6fb;
+  background-color: #F7F5FC;
+  background-image:
+    radial-gradient(ellipse 68% 40% at 14% 0%, rgba(237, 233, 254, 0.85) 0%, transparent 60%),
+    radial-gradient(ellipse 54% 36% at 88% 6%, rgba(221, 214, 254, 0.55) 0%, transparent 56%);
 }
 
 /* ==========================================================================
@@ -112,104 +172,96 @@ body {
 }
 
 /* ==========================================================================
-   Enterprise Glassmorphism & Crisp Elevation Surfaces
+   Clean Enterprise Surfaces (Reduced Heavy Glow — Midnight Dark & Lavender Cloud)
    ========================================================================== */
 .glass-panel {
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  background-color: var(--ef-surface);
+  border: 1px solid var(--ef-border);
+  box-shadow: var(--ef-shadow-soft);
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .dark .glass-panel {
-  background: rgba(11, 17, 32, 0.80);
-  border: 1px solid rgba(148, 163, 184, 0.12);
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.4),
-    0 10px 24px -14px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+  background-color: #111A2B;
+  border: 1px solid #28364C;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 20px -14px rgba(0, 0, 0, 0.55);
 }
 
 .light .glass-panel {
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.04),
-    0 8px 22px -12px rgba(15, 23, 42, 0.08),
-    inset 0 1px 0 0 rgba(255, 255, 255, 1);
+  background-color: #FDFCFF;
+  border: 1px solid #E6E0F0;
+  box-shadow: var(--ef-shadow-soft);
 }
 
 .glass-header {
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  background-color: var(--ef-surface);
+  border-bottom: 1px solid var(--ef-border);
 }
 
 .dark .glass-header {
-  background: rgba(6, 10, 22, 0.78);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.11);
+  background-color: rgba(8, 14, 28, 0.92);
+  border-bottom: 1px solid #28364C;
 }
 
 .light .glass-header {
-  background: rgba(255, 255, 255, 0.86);
-  border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+  background-color: rgba(253, 252, 255, 0.94);
+  border-bottom: 1px solid #E6E0F0;
 }
 
 /* Tactile Interactive Card */
 .saas-card {
-  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease, box-shadow 180ms ease, background-color 160ms ease;
 }
 
 .saas-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1.5px);
 }
 
 .dark .saas-card:hover {
-  background: rgba(16, 24, 46, 0.88);
-  border-color: rgba(59, 130, 246, 0.38);
-  box-shadow:
-    0 16px 34px -14px rgba(2, 6, 23, 0.85),
-    0 0 0 1px rgba(59, 130, 246, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  background-color: #151F30;
+  border-color: rgba(37, 99, 235, 0.50);
+  box-shadow: 0 12px 26px -14px rgba(0, 0, 0, 0.7);
 }
 
 .light .saas-card:hover {
-  background: #ffffff;
-  border-color: rgba(37, 99, 235, 0.32);
-  box-shadow:
-    0 14px 30px -12px rgba(37, 99, 235, 0.14),
-    0 0 0 1px rgba(37, 99, 235, 0.08);
+  background-color: #FDFCFF;
+  border-color: #8B7CC8;
+  box-shadow: var(--ef-shadow-elevated);
 }
 
 /* ==========================================================================
-   Glass Inputs & Controls
+   Inputs & Controls (Midnight Dark & Lavender Cloud)
    ========================================================================== */
 .glass-input {
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
 
 .dark .glass-input {
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  color: #f8fafc;
+  background-color: #080E1C;
+  border: 1px solid #28364C;
+  color: #F1F5F9;
 }
 
 .dark .glass-input:focus {
-  background: rgba(15, 23, 42, 0.98);
-  border-color: rgba(59, 130, 246, 0.8);
+  background-color: #080E1C;
+  border-color: #2563EB;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.24);
 }
 
 .light .glass-input {
-  background: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.14);
-  color: #0f172a;
+  background-color: #FDFCFF;
+  border: 1px solid #E6E0F0;
+  color: #302A43;
+}
+
+.light .glass-input::placeholder {
+  color: #6B637E;
 }
 
 .light .glass-input:focus {
-  background: #ffffff;
-  border-color: rgba(37, 99, 235, 0.8);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  background-color: #FDFCFF;
+  border-color: #7561AD;
+  box-shadow: 0 0 0 3px rgba(139, 124, 200, 0.22);
 }
 
 /* ==========================================================================
@@ -259,25 +311,25 @@ body {
   }
 
   .dark .glass-panel {
-    background: rgba(11, 17, 34, 0.96);
-    border: 1px solid rgba(148, 163, 184, 0.14);
-    box-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.45);
+    background-color: #111A2B;
+    border: 1px solid #28364C;
+    box-shadow: 0 2px 8px -4px rgba(0, 0, 0, 0.45);
   }
 
   .light .glass-panel {
-    background: rgba(255, 255, 255, 0.98);
-    border: 1px solid rgba(15, 23, 42, 0.08);
-    box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.07);
+    background-color: #FDFCFF;
+    border: 1px solid #E6E0F0;
+    box-shadow: var(--ef-shadow-soft);
   }
 
   .dark .glass-header {
-    background: rgba(6, 10, 22, 0.96);
-    border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    background-color: #080E1C;
+    border-bottom: 1px solid #28364C;
   }
 
   .light .glass-header {
-    background: rgba(255, 255, 255, 0.97);
-    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    background-color: #FDFCFF;
+    border-bottom: 1px solid #E6E0F0;
   }
 
   .hero-orb-primary,
@@ -316,15 +368,15 @@ body {
   }
 
   .dark .mobile-bottom-nav {
-    background: rgba(11, 18, 36, 0.97);
-    border-color: rgba(148, 163, 184, 0.18);
-    box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.65);
+    background-color: #111A2B;
+    border-color: #28364C;
+    box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.62);
   }
 
   .light .mobile-bottom-nav {
-    background: rgba(255, 255, 255, 0.98);
-    border-color: rgba(15, 23, 42, 0.1);
-    box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.16);
+    background-color: #FDFCFF;
+    border-color: #E6E0F0;
+    box-shadow: 0 10px 26px -10px rgba(91, 71, 153, 0.22);
   }
 }
 
@@ -413,27 +465,27 @@ body {
    Book Master COA — Adaptive Smart Reference Book Tokens & Surfaces
    ========================================================================== */
 :root {
-  --book-bg: #f4f7fb;
-  --book-surface: #ffffff;
-  --book-surface-muted: #f8fafc;
-  --book-border: rgba(15, 23, 42, 0.10);
-  --book-primary: #2563eb;
-  --book-account-blue: #2563eb;
-  --book-emerald: #059669;
-  --book-violet: #7c3aed;
-  --book-amber: #d97706;
+  --book-bg: #F7F5FC;
+  --book-surface: #FDFCFF;
+  --book-surface-muted: #F1EDF9;
+  --book-border: #E6E0F0;
+  --book-primary: #7561AD;
+  --book-account-blue: #5B4799;
+  --book-emerald: #2B664E;
+  --book-violet: #6D5AA5;
+  --book-amber: #85580D;
 }
 
 html.dark {
-  --book-bg: #080e1c;
-  --book-surface: #111a2b;
-  --book-surface-muted: #0c1424;
-  --book-border: #28364c;
-  --book-primary: #2563eb;
-  --book-account-blue: #60a5fa;
-  --book-emerald: #34d399;
-  --book-violet: #a78bfa;
-  --book-amber: #fbbf24;
+  --book-bg: #080E1C;
+  --book-surface: #111A2B;
+  --book-surface-muted: #151F30;
+  --book-border: #28364C;
+  --book-primary: #2563EB;
+  --book-account-blue: #60A5FA;
+  --book-emerald: #34D399;
+  --book-violet: #A78BFA;
+  --book-amber: #FBBF24;
 }
 
 .book-surface {
@@ -1000,25 +1052,25 @@ html.dark {
    Tokens: Dark (#080E1C / #111A2B / #151F30 / #28364C / #2563EB / #60A5FA)
    ========================================================================== */
 :root {
-  --ef-search-bg: #ffffff;
-  --ef-search-surface: #f8fafc;
-  --ef-search-elevated: #f1f5f9;
-  --ef-search-border: #e2e8f0;
-  --ef-search-text: #0f172a;
-  --ef-search-muted: #64748b;
-  --ef-search-accent: #2563eb;
-  --ef-search-account: #1d4ed8;
+  --ef-search-bg: #F7F5FC;
+  --ef-search-surface: #FDFCFF;
+  --ef-search-elevated: #F1EDF9;
+  --ef-search-border: #E6E0F0;
+  --ef-search-text: #302A43;
+  --ef-search-muted: #615A75;
+  --ef-search-accent: #7561AD;
+  --ef-search-account: #5B4799;
 }
 
 .dark {
-  --ef-search-bg: #080e1c;
-  --ef-search-surface: #111a2b;
-  --ef-search-elevated: #151f30;
-  --ef-search-border: #28364c;
-  --ef-search-text: #f1f5f9;
-  --ef-search-muted: #94a3b8;
-  --ef-search-accent: #2563eb;
-  --ef-search-account: #60a5fa;
+  --ef-search-bg: #080E1C;
+  --ef-search-surface: #111A2B;
+  --ef-search-elevated: #151F30;
+  --ef-search-border: #28364C;
+  --ef-search-text: #F1F5F9;
+  --ef-search-muted: #94A3B8;
+  --ef-search-accent: #2563EB;
+  --ef-search-account: #60A5FA;
 }
 
 .ef-search-shell {
@@ -1225,4 +1277,437 @@ html.dark {
 
 .ef-copy-pulse {
   transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms ease, background-color 150ms ease;
+}
+
+/* ==========================================================================
+   Global Lavender Cloud Light Mode Harmonization (All Views & Components)
+   Ensures zero harsh pure-white glare, zero neon blue clashes, strict WCAG AA.
+   ========================================================================== */
+.light {
+  color: #302A43;
+}
+
+.light .ef-surface {
+  background-color: #FDFCFF;
+  border-color: #E6E0F0;
+}
+
+.light .ef-elevated {
+  background-color: #F1EDF9;
+  border-color: #E6E0F0;
+}
+
+.light .ef-btn-primary {
+  background-color: #7561AD;
+  color: #FFFFFF;
+}
+
+.light .ef-btn-primary:hover {
+  background-color: #6D5AA5;
+}
+
+.dark .ef-btn-primary {
+  background-color: #2563EB;
+  color: #FFFFFF;
+}
+
+.dark .ef-btn-primary:hover {
+  background-color: #1D4ED8;
+}
+
+.dark .ef-surface {
+  background-color: #111A2B;
+  border-color: #28364C;
+}
+
+.dark .ef-elevated {
+  background-color: #151F30;
+  border-color: #28364C;
+}
+
+/* Harmonize primary actions, active tabs, account links & indicators in Lavender Cloud */
+.light .bg-blue-600,
+.light .bg-\[\#2563EB\]:not(.ef-theme-preview-blue) {
+  background-color: #7561AD !important;
+  color: #FFFFFF !important;
+}
+
+.light .hover\:bg-blue-500:hover,
+.light .bg-blue-600:hover,
+.light .bg-\[\#2563EB\]:hover {
+  background-color: #6D5AA5 !important;
+}
+
+.light .text-blue-600,
+.light .text-blue-700,
+.light .text-\[\#2563EB\],
+.light .text-indigo-600 {
+  color: #5B4799 !important;
+}
+
+.light .text-blue-500 {
+  color: #6D5AA5 !important;
+}
+
+.light .text-slate-900,
+.light .text-slate-800 {
+  color: #302A43 !important;
+}
+
+.light .text-slate-700,
+.light .text-slate-600 {
+  color: #615A75 !important;
+}
+
+.light .text-slate-500,
+.light .text-slate-400 {
+  color: #6B637E !important;
+}
+
+.light .bg-slate-100,
+.light .bg-slate-50 {
+  background-color: #F1EDF9 !important;
+}
+
+.light .bg-white,
+.light .bg-white\/90,
+.light .bg-white\/80 {
+  background-color: #FDFCFF !important;
+}
+
+.light .border-slate-200,
+.light .border-slate-200\/60,
+.light .border-slate-200\/70,
+.light .border-slate-300 {
+  border-color: #E6E0F0 !important;
+}
+
+.light .bg-blue-600\/10,
+.light .bg-blue-500\/10,
+.light .bg-blue-500\/12,
+.light .bg-indigo-500\/12 {
+  background-color: #EDE9FE !important;
+}
+
+.light .border-blue-500\/20,
+.light .border-blue-500\/25,
+.light .border-blue-500\/30 {
+  border-color: #DDD6FE !important;
+}
+
+.light .ef-search-tab.is-active {
+  background-color: #7561AD;
+  border-color: #7561AD;
+  color: #FFFFFF;
+}
+
+.light .ef-spc-card.is-selected {
+  border-color: #7561AD;
+  background-color: #EDE9FE;
+}
+
+.light .ef-search-card:hover,
+.light .ef-search-card.is-active {
+  border-color: #8B7CC8;
+  background-color: #F1EDF9;
+  box-shadow: inset 2px 0 0 0 #7561AD;
+}
+
+.light .mobile-nav-indicator {
+  background: linear-gradient(90deg, #7561AD, #8B7CC8);
+}
+
+.light .skeleton-bar {
+  background-color: #EDE9FE;
+}
+
+.light .book-table-row:hover td,
+.light .book-table-row:hover .book-sticky-left,
+.light .book-table-row:hover .book-sticky-right {
+  background-color: #F1EDF9;
+}
+
+.light .hero-workspace {
+  border-color: rgba(139, 124, 200, 0.35);
+  box-shadow: 0 18px 40px -20px rgba(91, 71, 153, 0.32), 0 4px 12px -4px rgba(48, 42, 67, 0.10);
+}
+
+/* Mobile center Cari Akun FAB in Lavender Cloud */
+.light #mobileBottomNav .from-blue-600 {
+  background-image: linear-gradient(135deg, #7561AD 0%, #8B7CC8 100%) !important;
+  box-shadow: 0 8px 20px -6px rgba(117, 97, 173, 0.48) !important;
+}
+
+/* Status & Alert Tokens (WCAG AA Verified for Both Schemes) */
+.ef-badge-success {
+  background-color: var(--ef-success-bg);
+  color: var(--ef-success-text);
+  border: 1px solid rgba(43, 102, 78, 0.22);
+}
+
+.dark .ef-badge-success {
+  border-color: rgba(52, 211, 153, 0.28);
+}
+
+.ef-badge-warning,
+.ef-alert-warning {
+  background-color: var(--ef-warning-bg);
+  color: var(--ef-warning-text);
+  border: 1px solid rgba(133, 88, 13, 0.22);
+}
+
+.dark .ef-badge-warning,
+.dark .ef-alert-warning {
+  border-color: rgba(251, 191, 36, 0.30);
+}
+
+.ef-badge-danger,
+.ef-alert-danger {
+  background-color: var(--ef-danger-bg);
+  color: var(--ef-danger-text);
+  border: 1px solid rgba(158, 56, 84, 0.24);
+}
+
+.dark .ef-badge-danger,
+.dark .ef-alert-danger {
+  border-color: rgba(251, 113, 133, 0.32);
+}
+
+.ef-badge-neutral {
+  background-color: var(--ef-elevated);
+  color: var(--ef-text-secondary);
+  border: 1px solid var(--ef-border);
+}
+
+.ef-toast {
+  background-color: var(--ef-surface);
+  border-color: var(--ef-border);
+  color: var(--ef-text);
+}
+
+.ef-toast-success {
+  border-color: var(--ef-success-text);
+  color: var(--ef-success-text);
+}
+
+.ef-toast-danger {
+  border-color: var(--ef-danger-text);
+  color: var(--ef-danger-text);
+}
+
+.ef-toast-info {
+  border-color: var(--ef-primary);
+  color: var(--ef-accent-text);
+}
+
+/* Accessible Focus Ring */
+:is(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ef-primary);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Secure Workspace Login Screen (Desktop & Mobile, Dark & Lavender Cloud)
+   ========================================================================== */
+.ef-login-screen {
+  background-color: var(--ef-bg);
+  color: var(--ef-text);
+}
+
+.dark .ef-login-screen {
+  background-image:
+    radial-gradient(ellipse 65% 42% at 50% 0%, rgba(37, 99, 235, 0.14) 0%, transparent 62%);
+}
+
+.light .ef-login-screen {
+  background-image:
+    radial-gradient(ellipse 70% 44% at 50% 0%, rgba(237, 233, 254, 0.95) 0%, transparent 64%),
+    radial-gradient(ellipse 50% 35% at 85% 95%, rgba(221, 214, 254, 0.50) 0%, transparent 60%);
+}
+
+.ef-login-card {
+  background-color: var(--ef-surface);
+  border: 1px solid var(--ef-border);
+  box-shadow: var(--ef-shadow-elevated);
+}
+
+/* ==========================================================================
+   Minimalist Premium Settings (Desktop Sticky Nav + Mobile Grouped List)
+   ========================================================================== */
+.ef-settings-nav-item {
+  color: var(--ef-text-secondary);
+  border: 1px solid transparent;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.ef-settings-nav-item:hover {
+  background-color: var(--ef-elevated);
+  color: var(--ef-text);
+}
+
+.ef-settings-nav-item.is-active {
+  background-color: var(--ef-lavender);
+  color: var(--ef-accent-text);
+  border-color: var(--ef-accent-surface);
+  font-weight: 600;
+}
+
+.ef-settings-group {
+  background-color: var(--ef-surface);
+  border: 1px solid var(--ef-border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.ef-settings-row {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--ef-border);
+}
+
+.ef-settings-row:last-child {
+  border-bottom: 0;
+}
+
+.ef-mobile-setting-row {
+  min-height: 56px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--ef-border);
+  transition: background-color 120ms ease;
+}
+
+.ef-mobile-setting-row:last-child {
+  border-bottom: 0;
+}
+
+.ef-mobile-setting-row:active {
+  background-color: var(--ef-elevated);
+}
+
+/* Segmented Control (Density / Motion / Performance) */
+.ef-segmented {
+  background-color: var(--ef-elevated);
+  border: 1px solid var(--ef-border);
+  border-radius: 10px;
+  padding: 3px;
+  display: inline-grid;
+  gap: 2px;
+}
+
+.ef-segmented-btn {
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ef-text-secondary);
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.ef-segmented-btn:hover {
+  color: var(--ef-text);
+}
+
+.ef-segmented-btn.is-active {
+  background-color: var(--ef-surface);
+  color: var(--ef-text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+
+.light .ef-segmented-btn.is-active {
+  color: #5B4799;
+  box-shadow: 0 1px 3px rgba(91, 71, 153, 0.15);
+}
+
+/* Theme Mini Preview Card */
+.ef-theme-card {
+  background-color: var(--ef-surface);
+  border: 1.5px solid var(--ef-border);
+  border-radius: 12px;
+  padding: 10px;
+  text-align: left;
+  transition: border-color 160ms ease, background-color 160ms ease, transform 100ms ease;
+}
+
+.ef-theme-card:hover {
+  border-color: var(--ef-primary);
+}
+
+.ef-theme-card:active {
+  transform: scale(0.985);
+}
+
+.ef-theme-card.is-active {
+  border-color: var(--ef-primary-btn);
+  background-color: var(--ef-lavender);
+}
+
+/* Button Press 100ms */
+.ef-btn-press:active {
+  transform: scale(0.975);
+  transition: transform 100ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ==========================================================================
+   Display Density, Motion Preferences & Performance Mode Controls
+   ========================================================================== */
+html[data-density="compact"] .ef-settings-row {
+  padding: 9px 14px;
+}
+
+html[data-density="compact"] .ef-search-card,
+html[data-density="compact"] .book-smart-card {
+  padding: 10px 12px;
+}
+
+html[data-density="comfortable"] .ef-settings-row {
+  padding: 16px 18px;
+}
+
+html[data-density="comfortable"] .ef-search-card,
+html[data-density="comfortable"] .book-smart-card {
+  padding: 16px;
+}
+
+/* Reduced Motion & Off Modes */
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Lightweight Performance Mode (Zero Blur, Zero Ambient Gradient, Static Hero) */
+html[data-perf="lightweight"] .bg-canvas {
+  background-image: none !important;
+}
+
+html[data-perf="lightweight"] .glass-panel,
+html[data-perf="lightweight"] .glass-header,
+html[data-perf="lightweight"] .glass-input,
+html[data-perf="lightweight"] .mobile-bottom-nav {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+html[data-perf="lightweight"] .hero-orb-primary,
+html[data-perf="lightweight"] .hero-orb-secondary,
+html[data-perf="lightweight"] .hero-3d-aura {
+  display: none !important;
+}
+
+html[data-perf="lightweight"] .hero-3d-float-core,
+html[data-perf="lightweight"] .hero-3d-float-a,
+html[data-perf="lightweight"] .hero-3d-float-b,
+html[data-perf="lightweight"] .hero-3d-float-c,
+html[data-perf="lightweight"] .hero-3d-float-d {
+  animation: none !important;
 }

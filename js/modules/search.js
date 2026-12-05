@@ -388,6 +388,7 @@ function updateSearchFooterStatus() {
 }
 
 function openSearchModal(initialQuery = '') {
+  if (typeof requireAuthenticatedRoute === 'function' && !requireAuthenticatedRoute()) return;
   const modal = document.getElementById('searchModal');
   const input = document.getElementById('smartSearchInput');
   if (!modal) return;

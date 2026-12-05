@@ -98,10 +98,8 @@ function applyViewDomUpdate(viewKey) {
     if (typeof renderNotesView === 'function') renderNotesView();
   } else if (viewKey === 'account') {
     if (titleEl) titleEl.textContent = 'Setting Workspace';
-    if (subEl) subEl.textContent = 'Astra Daihatsu Lampung · Preferensi & Database COA';
-    if (typeof updateAccountViewStats === 'function') updateAccountViewStats();
-    if (typeof updateThemeUi === 'function') updateThemeUi();
-    syncSettingSpcDropdown();
+    if (subEl) subEl.textContent = 'Astra Daihatsu Lampung · Preferensi, Akses & Sistem';
+    if (typeof renderSettingsView === 'function') renderSettingsView();
   }
 
   // Restore saved scroll position for this view
@@ -115,12 +113,19 @@ function applyViewDomUpdate(viewKey) {
 
 function syncSettingSpcDropdown() {
   if (typeof syncSettingSpcUi === 'function') syncSettingSpcUi();
+  if (typeof renderSettingsView === 'function') {
+    const accView = document.getElementById('view-account');
+    if (accView && !accView.classList.contains('hidden')) renderSettingsView();
+  }
 }
 
 /**
- * Smooth View Router menggunakan View Transitions API dengan fallback & accessibility focus routing
+ * Smooth View Router menggunakan View Transitions API dengan protected route guard
  */
 function switchView(viewKey) {
+  if (typeof requireAuthenticatedRoute === 'function' && !requireAuthenticatedRoute()) {
+    return;
+  }
   const validViews = ['dashboard', 'coa', 'notes', 'account'];
   const target = validViews.includes(viewKey) ? viewKey : 'dashboard';
   const isMobile = window.innerWidth < 768;
@@ -169,61 +174,84 @@ function initDesktopSidebar() {
 window.switchView = switchView;
 window.toggleDesktopSidebar = toggleDesktopSidebar;
 
+let _workspaceBootedOnce = false;
+let _periodicSyncIntervalId = null;
+
+function onWorkspaceAuthenticated() {
+  if (!_workspaceBootedOnce) {
+    _workspaceBootedOnce = true;
+
+    window.appState.favorites = StorageManager.loadFavorites();
+    window.appState.recentAccounts = StorageManager.loadRecentAccounts();
+    window.appState.notes = StorageManager.loadNotes();
+    window.appState.quickRefs = StorageManager.loadQuickRefs();
+    window.appState.dailyJournal = StorageManager.loadDailyJournal();
+    window.appState.activityCodes = StorageManager.loadActivityCodes();
+    window.appState.contributionHistory = StorageManager.loadContributionHistory();
+    window.appState.pendingLocalChanges = [];
+
+    const cachedGL = StorageManager.loadMasterGL();
+    if (cachedGL && typeof updateCoaFromData === 'function') {
+      window.appState.syncMeta = {
+        state: 'cache',
+        source: 'cache',
+        lastSyncedAt: StorageManager.getLastSyncAt(),
+        errorMessage: ''
+      };
+      updateCoaFromData(cachedGL);
+    }
+
+    window.appState.dirtyViews = { coa: true, notes: true };
+    if (typeof updateNotesBadges === 'function') updateNotesBadges();
+    if (typeof renderDashboard === 'function') renderDashboard();
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons(document, true);
+    if (typeof initHero3dParallax === 'function') initHero3dParallax();
+    if (typeof initSectionReveals === 'function') initSectionReveals();
+    requestAnimationFrame(() => updateMobileNavIndicator(activeViewKey || 'dashboard'));
+
+    if (typeof fetchFromGoogleSheets === 'function') {
+      const delayMs = cachedGL ? 450 : 0;
+      setTimeout(() => fetchFromGoogleSheets(false), delayMs);
+    }
+
+    if (!_periodicSyncIntervalId) {
+      _periodicSyncIntervalId = setInterval(() => {
+        if (!document.hidden && typeof fetchFromGoogleSheets === 'function' && (typeof isUserAuthenticated !== 'function' || isUserAuthenticated())) {
+          fetchFromGoogleSheets(false);
+        }
+      }, 180000);
+    }
+  } else {
+    if (typeof renderDashboard === 'function') renderDashboard();
+    if (typeof renderSettingsView === 'function') renderSettingsView();
+    if (typeof fetchFromGoogleSheets === 'function') fetchFromGoogleSheets(false);
+  }
+}
+
+window.onWorkspaceAuthenticated = onWorkspaceAuthenticated;
+
 // Application Lifecycle Initialization
 window.addEventListener('DOMContentLoaded', () => {
-  // 1. Load API & Security Token Configuration
-  const savedGas = StorageManager.getGasUrl();
-  const savedToken = StorageManager.getApiToken();
-  const cfgGasInput = document.getElementById('cfgGasUrl');
-  const cfgTokenInput = document.getElementById('cfgApiToken');
-  if (cfgGasInput && savedGas) cfgGasInput.value = savedGas;
-  if (cfgTokenInput && savedToken) cfgTokenInput.value = savedToken;
-
-  // 2. Load locally cached 3-Sheet Database & Knowledge Workspace state
-  window.appState.favorites = StorageManager.loadFavorites();
-  window.appState.recentAccounts = StorageManager.loadRecentAccounts();
-  window.appState.notes = StorageManager.loadNotes();
-  window.appState.quickRefs = StorageManager.loadQuickRefs();
-  window.appState.dailyJournal = StorageManager.loadDailyJournal();
-  window.appState.activityCodes = StorageManager.loadActivityCodes();
-  window.appState.contributionHistory = StorageManager.loadContributionHistory();
-
-  const cachedGL = StorageManager.loadMasterGL();
-  if (cachedGL && typeof updateCoaFromData === 'function') {
-    window.appState.syncMeta = { state: 'cache', source: 'cache', lastSyncedAt: null };
-    updateCoaFromData(cachedGL);
-  }
-
-  // 3. Initialize Theme, Sidebar, PWA, Hero Motion, Icons & Active Dashboard ONLY (Lazy render hidden views)
-  window.appState.dirtyViews = { coa: true, notes: true };
+  // 1. Initialize Theme, Appearance, Sidebar & PWA (tanpa memuat data terlindungi sebelum login)
   initTheme();
   initDesktopSidebar();
-  syncSettingSpcDropdown();
   if (typeof initPwa === 'function') initPwa();
-  if (typeof updateNotesBadges === 'function') updateNotesBadges();
-  if (typeof renderDashboard === 'function') renderDashboard();
   if (typeof refreshLucideIcons === 'function') refreshLucideIcons(document, true);
-  if (typeof initHero3dParallax === 'function') initHero3dParallax();
-  if (typeof initSectionReveals === 'function') initSectionReveals();
-  requestAnimationFrame(() => updateMobileNavIndicator('dashboard'));
   window.addEventListener('resize', () => updateMobileNavIndicator(activeViewKey), { passive: true });
 
-  // 4. Automatic Live Sync with Google Sheets Master COA (deferred slightly after first paint if cached)
-  if (typeof fetchFromGoogleSheets === 'function') {
-    const delayMs = cachedGL ? 600 : 0;
-    setTimeout(() => fetchFromGoogleSheets(false), delayMs);
+  // 2. Jalankan Secure Workspace Auth Gate sebelum membuka App Shell
+  if (typeof initAuthGate === 'function') {
+    initAuthGate();
+  } else {
+    onWorkspaceAuthenticated();
   }
 
-  // 5. Periodic Background Sync (setiap 3 menit, otomatis skip jika tab background)
-  setInterval(() => {
-    if (!document.hidden && typeof fetchFromGoogleSheets === 'function') {
-      fetchFromGoogleSheets(false);
-    }
-  }, 180000);
-
-  // 6. Keyboard Shortcuts Listener
+  // 3. Keyboard Shortcuts Listener (Protected Routes)
   document.addEventListener('keydown', (e) => {
-    // Ctrl+K atau Cmd+K membuka pencarian cerdas dari mana saja
+    if (typeof isUserAuthenticated === 'function' && !isUserAuthenticated()) {
+      return;
+    }
+
     if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
       e.preventDefault();
       if (typeof openSearchModal === 'function') openSearchModal();
@@ -232,15 +260,24 @@ window.addEventListener('DOMContentLoaded', () => {
 
     const activeTag = document.activeElement ? document.activeElement.tagName : '';
 
-    // Tombol '/' saat tidak fokus di input
     if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag)) {
       e.preventDefault();
       if (typeof openSearchModal === 'function') openSearchModal();
       return;
     }
 
-    // Escape menutup modal lapis paling atas terlebih dahulu (Stage 2 -> Detail -> Stage 1)
+    // Escape menutup modal lapis paling atas terlebih dahulu
     if (e.key === 'Escape') {
+      const resetModal = document.getElementById('resetCacheConfirmModal');
+      if (resetModal && !resetModal.classList.contains('hidden')) {
+        if (typeof closeResetCacheModal === 'function') closeResetCacheModal();
+        return;
+      }
+      const mobSettings = document.getElementById('mobileSettingsSheet');
+      if (mobSettings && !mobSettings.classList.contains('hidden')) {
+        if (typeof closeMobileSettingsSheet === 'function') closeMobileSettingsSheet();
+        return;
+      }
       const bphModal = document.getElementById('bphGeneratorModal');
       if (bphModal && !bphModal.classList.contains('hidden')) {
         if (typeof closeBphGenerator === 'function') closeBphGenerator();

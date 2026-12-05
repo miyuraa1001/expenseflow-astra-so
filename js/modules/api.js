@@ -38,46 +38,57 @@ function canUseVercelProxy() {
 }
 
 /**
- * Simpan konfigurasi GAS URL & Bearer Token dari menu Setting
+ * Simpan konfigurasi GAS URL & Bearer Token dari menu Advanced Settings (Khusus Admin)
  */
 function saveGasConfig() {
+  if (typeof isUserAdmin === 'function' && !isUserAdmin()) {
+    showToast('Hanya administrator terotorisasi yang dapat mengubah konfigurasi endpoint.', 'error');
+    return;
+  }
   const url = (document.getElementById('cfgGasUrl')?.value || '').trim();
   const token = (document.getElementById('cfgApiToken')?.value || '').trim();
 
   StorageManager.setGasUrl(url);
   StorageManager.setApiToken(token);
-  showToast('Konfigurasi Endpoint Apps Script disimpan!', 'success');
+  showToast('Konfigurasi Endpoint Apps Script disimpan.', 'success');
 
-  fetchFromGoogleSheets(true);
+  fetchFromGoogleSheets(true, true);
 }
 
 /**
- * Uji koneksi backend Apps Script (atau /api/proxy)
+ * Uji koneksi backend Apps Script (atau /api/proxy berautentikasi)
  */
 async function testGasConnection() {
   const manualUrl = (document.getElementById('cfgGasUrl')?.value || '').trim();
-  const targetUrl = manualUrl || (canUseVercelProxy() ? '/api/proxy' : '');
+  const useProxy = !manualUrl && canUseVercelProxy();
+  const targetUrl = manualUrl || (useProxy ? '/api/proxy' : '');
 
   if (!targetUrl) {
-    showToast('Masukkan URL Web App Apps Script terlebih dahulu.', 'error');
+    showToast('URL Endpoint Apps Script belum diatur.', 'error');
     return;
   }
 
   showToast('Menguji koneksi ke backend Apps Script...', 'info');
   try {
-    const res = await fetch(targetUrl);
+    const res = await fetch(targetUrl, useProxy ? { credentials: 'include' } : {});
+    if (res.status === 401) {
+      if (typeof handleSessionExpired === 'function') handleSessionExpired();
+      return;
+    }
     const data = await res.json();
     if (data && data.status === 'online') {
       const glCnt = data.counts?.masterGL ?? '-';
       const actCnt = data.counts?.activityCodes ?? '-';
-      showToast(`Backend online (${data.version || 'v4.0'}) · ${glCnt} pola GL & ${actCnt} kode YYY.`, 'success');
+      showToast(`Backend online (${data.version || 'v4'}) · ${glCnt} pola GL & ${actCnt} kode YYY.`, 'success');
       const dot = document.getElementById('sidebarSyncDot');
       if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+    } else if (data && data.status === 'error') {
+      showToast(data.message || 'Backend menolak permintaan.', 'error');
     } else {
-      showToast('Backend merespons namun format berbeda.', 'info');
+      showToast('Backend merespons namun format tidak dikenali.', 'info');
     }
   } catch (err) {
-    showToast('Koneksi gagal. Pastikan Deploy Web App: Who has access = Anyone.', 'error');
+    showToast('Koneksi gagal. Periksa jaringan atau status deploy Web App.', 'error');
   }
 }
 
@@ -87,35 +98,13 @@ function toggleGasConfigCollapsible() {
 }
 
 /**
- * Update statistik pada halaman Setting
+ * Update statistik pada halaman Setting (delegasi ke renderSettingsView)
  */
 function updateAccountViewStats() {
-  const elCoa = document.getElementById('accStatsCoa');
-  const elNotes = document.getElementById('accStatsNotes');
-  const badge = document.getElementById('accountSyncStatusBadge');
-  const url = StorageManager.getGasUrl();
-
-  const totalPatterns = Array.isArray(window.appState.masterGL) ? window.appState.masterGL.length : 0;
-  const totalAct = Array.isArray(window.appState.activityCodes) ? window.appState.activityCodes.length : 0;
-  const totalNotes = Array.isArray(window.appState.notes) ? window.appState.notes.length : 0;
-
-  if (elCoa) {
-    elCoa.textContent = totalPatterns > 0
-      ? `${totalPatterns} Pola · ${totalAct} Kode YYY`
-      : 'Belum Tersinkron';
-  }
-  if (elNotes) elNotes.textContent = `${totalNotes} Catatan`;
-
-  if (badge) {
-    if (url || canUseVercelProxy()) {
-      badge.textContent = 'TWO-WAY SYNC AKTIF';
-      badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 self-start sm:self-auto';
-    } else if (totalPatterns > 0) {
-      badge.textContent = 'LIVE READ · GVIZ';
-      badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 self-start sm:self-auto';
-    } else {
-      badge.textContent = 'MENUNGGU SINKRON';
-      badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 self-start sm:self-auto';
+  if (typeof renderSettingsView === 'function') {
+    const accView = document.getElementById('view-account');
+    if (accView && !accView.classList.contains('hidden')) {
+      renderSettingsView();
     }
   }
 }
@@ -267,10 +256,25 @@ let _lastSyncEpochMs = 0;
  * Sinkronisasi Utama: Coba Apps Script / Proxy (?action=GET_ALL) -> Fallback Direct GViz 3-Sheet
  * Hemat baterai & jaringan: skip background sync otomatis bila tab tersembunyi atau baru sinkron < 180 dtk.
  */
-async function fetchFromGoogleSheets(showNotification = true) {
+async function fetchFromGoogleSheets(showNotification = true, forceSync = false) {
+  if (typeof isUserAuthenticated === 'function' && !isUserAuthenticated()) {
+    return;
+  }
+
   const now = Date.now();
   const hasExistingData = Array.isArray(window.appState.masterGL) && window.appState.masterGL.length > 0;
-  if (!showNotification && hasExistingData && (document.hidden || (now - _lastSyncEpochMs) < 180000)) {
+  if (!forceSync && !showNotification && hasExistingData && (document.hidden || (now - _lastSyncEpochMs) < 180000)) {
+    return;
+  }
+
+  if (navigator.onLine === false) {
+    window.appState.syncMeta = {
+      ...(window.appState.syncMeta || {}),
+      state: hasExistingData ? 'cache' : 'error',
+      errorMessage: 'Perangkat sedang offline. Menampilkan data cache lokal.'
+    };
+    updateAccountViewStats();
+    if (showNotification) showToast('Perangkat offline. Tidak dapat menyinkronkan ke server.', 'error');
     return;
   }
 
@@ -278,8 +282,10 @@ async function fetchFromGoogleSheets(showNotification = true) {
   window.appState.coaLoading = !hasExistingData;
   window.appState.syncMeta = {
     ...(window.appState.syncMeta || {}),
-    state: 'syncing'
+    state: 'syncing',
+    errorMessage: ''
   };
+  updateAccountViewStats();
   if (!hasExistingData && typeof renderDashboard === 'function') {
     renderDashboard();
   }
@@ -298,16 +304,29 @@ async function fetchFromGoogleSheets(showNotification = true) {
 
   let synced = false;
   let syncSource = '';
+  let syncErrorMsg = '';
 
   try {
-    // Prioritas 1: GAS Web App URL atau Vercel Proxy (?action=GET_ALL)
-    const apiBase = gasUrl || (canUseVercelProxy() ? '/api/proxy' : '');
+    const useProxy = !gasUrl && canUseVercelProxy();
+    const apiBase = gasUrl || (useProxy ? '/api/proxy' : '');
     if (apiBase) {
       try {
         const sep = apiBase.includes('?') ? '&' : '?';
-        const res = await fetch(`${apiBase}${sep}action=GET_ALL&historyLimit=60`);
+        const directToken = (typeof getActiveDirectSessionToken === 'function') ? getActiveDirectSessionToken() : '';
+        const tokParam = (!useProxy && directToken) ? `&sessionToken=${encodeURIComponent(directToken)}` : '';
+        const res = await fetch(`${apiBase}${sep}action=GET_ALL&historyLimit=60${tokParam}`, useProxy ? { credentials: 'include' } : {});
+        if (res.status === 401) {
+          if (typeof handleSessionExpired === 'function') {
+            handleSessionExpired('Sesi akses Anda telah kedaluwarsa. Silakan masuk kembali.');
+          }
+          return;
+        }
         if (res.ok) {
           const json = await res.json();
+          if (json && (json.code === 'SESSION_EXPIRED' || json.code === 'UNAUTHORIZED')) {
+            if (typeof handleSessionExpired === 'function') handleSessionExpired(json.message);
+            return;
+          }
           if (json && json.status === 'success' && Array.isArray(json.masterGL) && json.masterGL.length > 0) {
             applyDatabaseSnapshot(json.masterGL, json.activityCodes, json.recentHistory);
             synced = true;
@@ -315,26 +334,34 @@ async function fetchFromGoogleSheets(showNotification = true) {
           }
         }
       } catch (gasErr) {
+        syncErrorMsg = gasErr?.message || 'Gagal menjangkau Apps Script.';
         console.warn('GAS GET_ALL fallback ke GViz:', gasErr);
       }
     }
 
-    // Prioritas 2: Direct Google Sheets GViz Live untuk 3 tab sekaligus
     if (!synced) {
       const gviz = await fetchDirectGvizAll();
       if (gviz.masterGL && gviz.masterGL.length > 0) {
         applyDatabaseSnapshot(gviz.masterGL, gviz.activityCodes, gviz.historyLogs);
         synced = true;
         syncSource = 'gviz';
+        syncErrorMsg = '';
+      } else {
+        syncErrorMsg = syncErrorMsg || 'Gagal menjangkau sumber Master Google Sheets.';
       }
     }
 
-    if (synced) _lastSyncEpochMs = Date.now();
+    const syncedIso = synced ? new Date().toISOString() : (window.appState.syncMeta?.lastSyncedAt || StorageManager.getLastSyncAt());
+    if (synced) {
+      _lastSyncEpochMs = Date.now();
+      StorageManager.setLastSyncAt(syncedIso);
+    }
     const hasCached = Array.isArray(window.appState.masterGL) && window.appState.masterGL.length > 0;
     window.appState.syncMeta = {
-      state: synced ? 'live' : (hasCached ? 'cache' : 'error'),
+      state: synced ? 'live' : 'error',
       source: synced ? syncSource : (hasCached ? 'cache' : ''),
-      lastSyncedAt: synced ? new Date().toISOString() : (window.appState.syncMeta?.lastSyncedAt || null)
+      lastSyncedAt: syncedIso,
+      errorMessage: synced ? '' : syncErrorMsg
     };
 
     const dot = document.getElementById('sidebarSyncDot');
@@ -343,29 +370,30 @@ async function fetchFromGoogleSheets(showNotification = true) {
         ? 'w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0'
         : (hasCached ? 'w-2 h-2 rounded-full bg-amber-500 flex-shrink-0' : 'w-2 h-2 rounded-full bg-rose-500 flex-shrink-0');
     }
-    if (statusLabel) statusLabel.textContent = synced ? 'Tersinkron' : (hasCached ? 'Cache Lokal' : 'Offline');
+    if (statusLabel) statusLabel.textContent = synced ? 'Tersinkron' : (hasCached ? 'Cache Lokal' : 'Gagal Sinkron');
 
     if (showNotification) {
       if (synced) {
         showToast(
-          `Sinkron sukses: ${window.appState.masterGL.length} pola GL & ${window.appState.activityCodes.length} kode YYY.`,
+          `Sinkron selesai: ${window.appState.masterGL.length} pola GL & ${window.appState.activityCodes.length} kode YYY.`,
           'success'
         );
       } else {
-        showToast('Tidak dapat menjangkau Google Sheets. Menampilkan cache lokal.', 'info');
+        showToast(syncErrorMsg || 'Sinkronisasi gagal. Menampilkan cache lokal.', 'error');
       }
     }
   } catch (err) {
     console.warn('Sync error:', err);
     const hasCached = Array.isArray(window.appState.masterGL) && window.appState.masterGL.length > 0;
     window.appState.syncMeta = {
-      state: hasCached ? 'cache' : 'error',
+      state: 'error',
       source: hasCached ? 'cache' : '',
-      lastSyncedAt: window.appState.syncMeta?.lastSyncedAt || null
+      lastSyncedAt: window.appState.syncMeta?.lastSyncedAt || StorageManager.getLastSyncAt(),
+      errorMessage: err?.message || 'Koneksi sinkronisasi gagal.'
     };
-    if (statusLabel) statusLabel.textContent = hasCached ? 'Cache Lokal' : 'Offline';
+    if (statusLabel) statusLabel.textContent = hasCached ? 'Cache Lokal' : 'Gagal Sinkron';
     if (showNotification) {
-      showToast('Gagal sinkronisasi. Menampilkan data tersimpan lokal.', 'info');
+      showToast('Sinkronisasi gagal. Menampilkan data tersimpan lokal.', 'error');
     }
   } finally {
     window.appState.coaLoading = false;
@@ -373,11 +401,11 @@ async function fetchFromGoogleSheets(showNotification = true) {
     if (dashView && !dashView.classList.contains('hidden') && typeof renderDashboard === 'function') {
       renderDashboard();
     }
+    updateAccountViewStats();
     if (syncIcon) syncIcon.classList.remove('animate-spin');
     if (accSyncIcon) accSyncIcon.classList.remove('animate-spin');
     if (coaSyncIcon) coaSyncIcon.classList.remove('animate-spin');
     if (btnAccountSync) btnAccountSync.classList.remove('opacity-75', 'pointer-events-none');
-    if (typeof renderDashboard === 'function') renderDashboard();
   }
 }
 
@@ -401,15 +429,25 @@ async function submitContributionToBackend(action, payload) {
   try {
     const endpoint = useProxy ? '/api/proxy' : gasUrl;
     const reqBody = { action, payload };
-    if (token) reqBody.token = token;
+    const directToken = (typeof getActiveDirectSessionToken === 'function') ? getActiveDirectSessionToken() : '';
+    if (!useProxy && directToken) reqBody.sessionToken = directToken;
+    if (!useProxy && token) reqBody.token = token;
 
     const response = await fetch(endpoint, {
       method: 'POST',
+      credentials: useProxy ? 'include' : 'same-origin',
       headers: {
         'Content-Type': useProxy ? 'application/json' : 'text/plain;charset=utf-8'
       },
       body: JSON.stringify(reqBody)
     });
+
+    if (response.status === 401) {
+      if (typeof handleSessionExpired === 'function') {
+        handleSessionExpired('Sesi Anda telah kedaluwarsa. Silakan masuk kembali untuk menyimpan perubahan.');
+      }
+      return { status: 'error', code: 'SESSION_EXPIRED', message: 'Sesi telah kedaluwarsa.' };
+    }
 
     const text = await response.text();
     let parsed;
@@ -419,9 +457,13 @@ async function submitContributionToBackend(action, payload) {
       parsed = { status: 'error', message: 'Respons backend tidak valid.' };
     }
 
+    if (parsed.code === 'SESSION_EXPIRED' || parsed.code === 'UNAUTHORIZED') {
+      if (typeof handleSessionExpired === 'function') handleSessionExpired(parsed.message);
+      return parsed;
+    }
+
     if (parsed.status === 'success') {
-      // Langsung refresh database 3-sheet agar perubahan & log history langsung tampil
-      fetchFromGoogleSheets(false);
+      fetchFromGoogleSheets(false, true);
     }
     return parsed;
   } catch (err) {
@@ -433,7 +475,7 @@ async function submitContributionToBackend(action, payload) {
 }
 
 function triggerManualSync() {
-  fetchFromGoogleSheets(true);
+  fetchFromGoogleSheets(true, true);
 }
 
 // Expose globally

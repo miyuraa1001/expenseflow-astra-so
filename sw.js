@@ -3,7 +3,7 @@
  * Memungkinkan instalasi aplikasi (Desktop & Mobile) serta akses cepat offline untuk App Shell.
  */
 
-const CACHE_NAME = 'expenseflow-pwa-v1.8';
+const CACHE_NAME = 'expenseflow-pwa-v1.9';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
@@ -13,6 +13,8 @@ const APP_SHELL_ASSETS = [
   './js/data/coa-data.js',
   './js/modules/storage.js',
   './js/modules/utils.js',
+  './js/modules/auth.js',
+  './js/modules/settings.js',
   './js/modules/modals.js',
   './js/modules/api.js',
   './js/modules/coa.js',
@@ -41,7 +43,6 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then((cache) => cache.addAll(APP_SHELL_ASSETS))
-      .then(() => self.skipWaiting())
       .catch((err) => console.warn('SW install precache warning:', err))
   );
 });
@@ -56,14 +57,21 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
 
-  // Biarkan request Google Sheets / Apps Script langsung ke jaringan (selalu realtime)
+  // Jangan pernah cache endpoint API autentikasi/proxy atau Google Sheets/Apps Script
   if (
+    url.pathname.startsWith('/api/') ||
     url.hostname.includes('docs.google.com') ||
     url.hostname.includes('script.google.com') ||
     url.hostname.includes('googleusercontent.com')

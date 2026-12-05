@@ -6,6 +6,27 @@
  */
 
 let deferredPwaPrompt = null;
+let waitingSwWorker = null;
+let swStatusLabel = 'Memeriksa...';
+
+function getPwaStatusSnapshot() {
+  return {
+    standalone: isRunningStandalone(),
+    canInstallPrompt: Boolean(deferredPwaPrompt),
+    updateAvailable: Boolean(waitingSwWorker),
+    swStatus: swStatusLabel
+  };
+}
+
+function applyPwaUpdate() {
+  if (!waitingSwWorker) {
+    if (typeof showToast === 'function') showToast('Aplikasi sudah menggunakan versi terbaru.', 'info');
+    return;
+  }
+  // Pembaruan SW aman: hanya mengganti cache App Shell tanpa menyentuh localStorage pengguna
+  waitingSwWorker.postMessage({ type: 'SKIP_WAITING' });
+  if (typeof showToast === 'function') showToast('Menerapkan pembaruan aplikasi...', 'info');
+}
 
 function isRunningStandalone() {
   return (
@@ -69,8 +90,9 @@ function updatePwaInstallUi() {
     settingBtn.disabled = false;
     settingBtn.className = 'px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow-md shadow-blue-600/25 transition-all flex items-center justify-center gap-2 active:scale-95';
   }
-  if (settingBtnLabel) {
-    settingBtnLabel.textContent = deferredPwaPrompt ? 'Install Aplikasi Sekarang' : 'Download / Install Aplikasi';
+  if (typeof renderSettingsView === 'function') {
+    const accView = document.getElementById('view-account');
+    if (accView && !accView.classList.contains('hidden')) renderSettingsView();
   }
 }
 
@@ -199,11 +221,39 @@ function closePwaInstallModal() {
  * Inisialisasi PWA Service Worker & Install Event Listeners
  */
 function initPwa() {
-  // 1. Daftar Service Worker pada origin HTTP/HTTPS yang mendukung
   if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-    navigator.serviceWorker.register('./sw.js').catch((err) => {
-      console.warn('Service Worker registration skipped:', err);
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      swStatusLabel = reg.active ? 'Aktif (Offline Siap)' : 'Terdaftar';
+      if (reg.waiting) {
+        waitingSwWorker = reg.waiting;
+        swStatusLabel = 'Update Tersedia';
+      }
+      reg.addEventListener('updatefound', () => {
+        const newWorker = reg.installing;
+        if (!newWorker) return;
+        newWorker.addEventListener('statechange', () => {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            waitingSwWorker = newWorker;
+            swStatusLabel = 'Update Tersedia';
+            updatePwaInstallUi();
+          }
+        });
+      });
+      updatePwaInstallUi();
+    }).catch(() => {
+      swStatusLabel = 'Tidak Aktif';
+      updatePwaInstallUi();
     });
+
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+  } else {
+    swStatusLabel = 'Tidak Didukung';
   }
 
   // 2. Tangkap native install prompt browser (Chrome / Edge / Android)
@@ -233,3 +283,5 @@ window.triggerPwaInstall = triggerPwaInstall;
 window.openPwaInstallModal = openPwaInstallModal;
 window.closePwaInstallModal = closePwaInstallModal;
 window.updatePwaInstallUi = updatePwaInstallUi;
+window.getPwaStatusSnapshot = getPwaStatusSnapshot;
+window.applyPwaUpdate = applyPwaUpdate;
