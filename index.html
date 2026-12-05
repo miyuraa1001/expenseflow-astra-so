@@ -1676,13 +1676,13 @@ function doGet(e) {
   <!-- =================================================================
        MODAL 5: PANDUAN INSTALL APLIKASI (PWA DESKTOP & MOBILE)
        ================================================================= -->
-  <div id="pwaInstallModal" class="fixed inset-0 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md transition-all" onclick="if(event.target === this) closePwaInstallModal()">
+  <div id="pwaInstallModal" class="fixed inset-0 z-[65] hidden flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md transition-all" role="dialog" aria-modal="true" aria-label="Panduan Install ExpenseFlow" onclick="if(event.target === this) closePwaInstallModal()">
     <div class="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl glass-panel p-5 sm:p-6 space-y-4 shadow-2xl border border-white/20" onclick="event.stopPropagation()">
       <div class="w-10 h-1 rounded-full bg-slate-400/40 mx-auto block sm:hidden -mt-1 mb-1"></div>
 
       <div class="flex items-start justify-between gap-3 border-b border-slate-200/60 dark:border-white/10 pb-3.5">
         <div class="flex items-center gap-3">
-          <img src="assets/icons/pwa-icon-192.png" alt="Ikon Aplikasi ExpenseFlow" class="w-12 h-12 rounded-2xl shadow-lg shadow-blue-600/25 border border-white/15 flex-shrink-0">
+          <img src="assets/icons/pwa-icon-192.png?v=4" alt="Ikon Aplikasi ExpenseFlow" class="w-12 h-12 rounded-2xl shadow-lg shadow-blue-600/25 border border-white/15 flex-shrink-0">
           <div>
             <h3 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">Install ExpenseFlow</h3>
             <p class="text-[11px] text-slate-500 dark:text-slate-400">Astra Daihatsu Lampung · PWA App</p>
