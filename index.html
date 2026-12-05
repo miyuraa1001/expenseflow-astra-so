@@ -313,6 +313,20 @@
           </div>
           <span id="sidebarSyncDot" class="w-2 h-2 rounded-full bg-amber-500 flex-shrink-0" title="Status Sinkronisasi Database"></span>
         </div>
+
+        <button
+          id="sidebarLogoutBtn"
+          type="button"
+          onclick="logoutWorkspace(true)"
+          title="Keluar dari Workspace"
+          class="sidebar-nav-btn ef-btn-press w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors text-left"
+          style="background-color:var(--ef-danger-bg); border-color:transparent; color:var(--ef-danger-text)"
+        >
+          <div class="flex items-center gap-2.5 min-w-0">
+            <i data-lucide="log-out" class="w-4 h-4 flex-shrink-0"></i>
+            <span class="sidebar-label truncate">Keluar</span>
+          </div>
+        </button>
       </div>
     </aside>
 

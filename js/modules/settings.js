@@ -20,7 +20,6 @@ const SETTINGS_CATEGORIES = [
   { id: 'appearance', label: 'Appearance', icon: 'palette', shortDesc: 'Tema, kepadatan, gerak & performa' },
   { id: 'database', label: 'Database & Sync', icon: 'database', shortDesc: 'Master COA, cache & sinkronisasi' },
   { id: 'bph', label: 'BPH Standard', icon: 'file-badge-2', shortDesc: 'Format 9-char & Sub Profit Center' },
-  { id: 'security', label: 'Workspace Access', icon: 'shield-check', shortDesc: 'Validasi NPK, sesi aktif & keluar' },
   { id: 'application', label: 'Application', icon: 'smartphone', shortDesc: 'PWA, mode aplikasi & pembaruan' },
   { id: 'advanced', label: 'Advanced Settings', icon: 'sliders-horizontal', shortDesc: 'Endpoint Apps Script & pemeliharaan' },
   { id: 'about', label: 'About ExpenseFlow', icon: 'info', shortDesc: 'Versi, standar COA & legal' }
@@ -121,10 +120,6 @@ function getCategoryLivePill(catId) {
     const saved = typeof getSavedSubProfitCenter === 'function' ? getSavedSubProfitCenter() : '';
     return saved ? saved : 'Belum Diatur';
   }
-  if (catId === 'security') {
-    const auth = typeof getAuthStateSnapshot === 'function' ? getAuthStateSnapshot() : { authenticated: false };
-    return auth.authenticated ? 'Aktif' : 'Terkunci';
-  }
   if (catId === 'application') {
     const pwa = typeof getPwaStatusSnapshot === 'function' ? getPwaStatusSnapshot() : { standalone: false, updateAvailable: false };
     if (pwa.updateAvailable) return 'Update';
@@ -144,7 +139,6 @@ function renderCategoryContentHtml(catId) {
   if (catId === 'appearance') return renderAppearanceSectionHtml();
   if (catId === 'database') return renderDatabaseSectionHtml();
   if (catId === 'bph') return renderBphStandardSectionHtml();
-  if (catId === 'security') return renderSecuritySectionHtml();
   if (catId === 'application') return renderApplicationSectionHtml();
   if (catId === 'advanced') return renderAdvancedSectionHtml();
   if (catId === 'about') return renderAboutSectionHtml();
@@ -484,58 +478,6 @@ function renderBphStandardSectionHtml() {
   `;
 }
 
-function renderSecuritySectionHtml() {
-  const auth = typeof getAuthStateSnapshot === 'function' ? getAuthStateSnapshot() : { authenticated: false, session: null };
-  const s = auth.session || {};
-
-  return `
-    <div class="space-y-4">
-      <div class="flex items-start justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-bold tracking-tight" style="color:var(--ef-text)">Workspace Access</h3>
-          <p class="text-xs mt-0.5" style="color:var(--ef-text-secondary)">Validasi akses internal berbasis NPK tanpa profil karyawan.</p>
-        </div>
-        <span class="${auth.authenticated ? 'ef-badge-success' : 'ef-badge-warning'} px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold whitespace-nowrap">
-          ${auth.authenticated ? 'NPK Terverifikasi' : 'Belum Terverifikasi'}
-        </span>
-      </div>
-
-      <div class="ef-settings-group">
-        <div class="ef-settings-row flex items-center justify-between gap-3 text-xs">
-          <span style="color:var(--ef-text-secondary)">Status NPK</span>
-          <span class="font-semibold" style="color:var(--ef-success-text)">${auth.authenticated ? 'NPK Terverifikasi' : 'Tidak Aktif'}</span>
-        </div>
-
-        <div class="ef-settings-row flex items-center justify-between gap-3 text-xs">
-          <span style="color:var(--ef-text-secondary)">Metode Validasi</span>
-          <span class="font-medium" style="color:var(--ef-text)">${escSetHtml(s.method || 'NPK Karyawan')}</span>
-        </div>
-
-        <div class="ef-settings-row flex items-center justify-between gap-3 text-xs">
-          <span style="color:var(--ef-text-secondary)">Status Sesi</span>
-          <span class="font-mono text-[11px]" style="color:var(--ef-text)">${auth.authenticated ? 'Aktif' : 'Terkunci'}${s.expiresAt ? ` · s/d ${escSetHtml(formatWibDateTime(s.expiresAt))}` : ''}</span>
-        </div>
-
-        <div class="ef-settings-row text-[11px] leading-relaxed" style="color:var(--ef-text-secondary)">
-          Sesi divalidasi ulang secara berkala ke <code class="font-mono">Master_Karyawan</code>. Catatan pribadi dan cache lokal terisolasi khusus untuk sesi NPK ini dan tidak dihapus saat Anda keluar.
-        </div>
-
-        <div class="ef-settings-row flex flex-wrap items-center justify-between gap-2">
-          <button type="button" onclick="verifySessionManually()" class="ef-btn-press min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5" style="border-color:var(--ef-border); color:var(--ef-text)">
-            <i data-lucide="shield" class="w-3.5 h-3.5"></i>
-            <span>Verifikasi Sesi</span>
-          </button>
-
-          <button type="button" onclick="logoutWorkspace(true)" class="ef-btn-press min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 ef-badge-danger">
-            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-            <span>Keluar dari Workspace</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
 function renderApplicationSectionHtml() {
   const pwa = typeof getPwaStatusSnapshot === 'function'
     ? getPwaStatusSnapshot()
@@ -736,6 +678,10 @@ function renderSettingsView() {
   const auth = typeof getAuthStateSnapshot === 'function' ? getAuthStateSnapshot() : { authenticated: false };
   const db = getDatabaseStatusSummary();
 
+  if (!SETTINGS_CATEGORIES.some(c => c.id === settingsState.activeCategory)) {
+    settingsState.activeCategory = 'general';
+  }
+
   if (isDesktop) {
     root.innerHTML = `
       <div class="space-y-4">
@@ -753,10 +699,6 @@ function renderSettingsView() {
               <p class="text-[11px] truncate" style="color:var(--ef-text-secondary)">Internal Knowledge Workspace · ${db.totalPatterns} Pola COA · ${EXPENSEFLOW_APP_VERSION}</p>
             </div>
           </div>
-          <button type="button" onclick="logoutWorkspace(true)" class="ef-btn-press px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5" style="border-color:var(--ef-border); color:var(--ef-text-secondary)">
-            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-            <span>Keluar</span>
-          </button>
         </div>
 
         <!-- Responsive Desktop Settings Layout: Horizontal Tabs on 768-1023px, Sticky 220px Rail on >=1024px -->
@@ -791,7 +733,7 @@ function renderSettingsView() {
   } else {
     // Mobile Native Grouped Settings List (< 768px)
     const groupA = SETTINGS_CATEGORIES.slice(0, 4);
-    const groupB = SETTINGS_CATEGORIES.slice(4, 8);
+    const groupB = SETTINGS_CATEGORIES.slice(4);
 
     const renderMobileRow = (cat) => {
       const pill = getCategoryLivePill(cat.id);
@@ -834,8 +776,20 @@ function renderSettingsView() {
         </div>
 
         <div class="space-y-1.5">
-          <p class="px-1 text-[10px] font-mono font-semibold uppercase tracking-wider" style="color:var(--ef-text-muted)">Akses & Sistem</p>
+          <p class="px-1 text-[10px] font-mono font-semibold uppercase tracking-wider" style="color:var(--ef-text-muted)">Sistem</p>
           <div class="ef-settings-group">${groupB.map(renderMobileRow).join('')}</div>
+        </div>
+
+        <!-- Mobile Logout Button (Paling Bawah Menu Setting) -->
+        <div class="pt-1">
+          <button
+            type="button"
+            onclick="logoutWorkspace(true)"
+            class="ef-btn-press ef-badge-danger w-full min-h-[48px] px-4 py-3 rounded-2xl text-xs font-semibold inline-flex items-center justify-center gap-2"
+          >
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+            <span>Keluar dari Workspace</span>
+          </button>
         </div>
       </div>
     `;
