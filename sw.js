@@ -3,7 +3,7 @@
  * Memungkinkan instalasi aplikasi (Desktop & Mobile) serta akses cepat offline untuk App Shell.
  */
 
-const CACHE_NAME = 'expenseflow-pwa-v2.3';
+const CACHE_NAME = 'expenseflow-pwa-v2.4';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
@@ -33,6 +33,7 @@ const APP_SHELL_ASSETS = [
   './assets/hero-3d/hero-3d-folder.webp',
   './assets/icons/pwa-icon-192.png',
   './assets/icons/pwa-icon-512.png',
+  './assets/icons/pwa-icon-maskable-512.png',
   './assets/icons/apple-touch-icon.png',
   './assets/icons/app-logo.png',
   './assets/icons/favicon-64.png',
