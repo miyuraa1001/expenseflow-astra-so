@@ -11,9 +11,13 @@ const coaViewState = {
   activeBab: 'ALL',         // 'ALL' | '700' | '710' | '720' | 'PERLU_KODE'
   page: 1,
   pageSize: 25,
+  codesLimit: 36,
+  treeGroupLimits: {},
   expandedIds: new Set(),
   expandedTreeGroups: new Set()
 };
+
+let coaTreeCache = new Map();
 
 let coaSearchDebounceTimer = null;
 
@@ -55,7 +59,7 @@ function matchesBabFilter(row, babFilter) {
 }
 
 /**
- * Update state & re-render seluruh view Book
+ * Update state & tandai Book dirty (lazy render agar tidak membebani DOM saat Book tersembunyi)
  */
 function updateCoaFromData(glList) {
   if (Array.isArray(glList)) {
@@ -63,10 +67,19 @@ function updateCoaFromData(glList) {
     window.appState.masterCoa = glList;
   }
   coaViewState.page = 1;
+  coaViewState.codesLimit = 36;
+  coaViewState.treeGroupLimits = {};
   coaViewState.expandedIds.clear();
-  renderCoaView();
-  if (typeof renderDashboard === 'function') renderDashboard();
-  if (typeof updateAccountViewStats === 'function') updateAccountViewStats();
+
+  const coaViewEl = document.getElementById('view-coa');
+  const isCoaVisible = coaViewEl && !coaViewEl.classList.contains('hidden');
+  if (isCoaVisible) {
+    renderCoaView();
+  } else {
+    if (!window.appState.dirtyViews) window.appState.dirtyViews = {};
+    window.appState.dirtyViews.coa = true;
+    if (typeof updateCoaLiveStatusUi === 'function') updateCoaLiveStatusUi();
+  }
 }
 
 /**
@@ -94,7 +107,8 @@ function renderCoaView() {
     renderCoaTable(container, coaViewState.keyword, coaViewState.activeBab);
   }
 
-  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons(container);
+  if (window.appState.dirtyViews) window.appState.dirtyViews.coa = false;
 }
 
 /**
@@ -318,7 +332,7 @@ function renderCoaTable(container, filterKeyword = '', babFilter = 'ALL') {
         </div>
       </div>
 
-      <div class="overflow-x-auto max-h-[70vh] overflow-y-auto custom-scrollbar">
+      <div class="overflow-x-auto md:max-h-[70vh] md:overflow-y-auto custom-scrollbar">
         <table class="w-full text-left border-collapse">
           <thead class="sticky top-0 z-20 shadow-sm">
             <tr class="text-[10px] sm:text-[11px] font-mono tracking-wider select-none">
@@ -341,8 +355,64 @@ function renderCoaTable(container, filterKeyword = '', babFilter = 'ALL') {
   `;
 }
 
+function buildCoaTreeCardsHtml(grpId, items) {
+  const limit = coaViewState.treeGroupLimits[grpId] || 24;
+  const visible = items.slice(0, limit);
+  const remaining = items.length - visible.length;
+
+  const cardsHtml = visible.map(row => {
+    const safeId = escCoaHtml(row.idPola).replace(/'/g, "\\'");
+    const hasYyy = row.kodeYYY && row.kodeYYY.length === 3;
+    return `
+      <div class="coa-virtual-card p-3.5 rounded-xl bg-white/90 dark:bg-slate-900/85 border border-slate-200/70 dark:border-white/10 hover:border-blue-500/45 transition-colors flex flex-col justify-between gap-2">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="px-2 py-0.5 rounded-md bg-blue-600/10 text-blue-600 dark:text-blue-400 font-mono font-bold text-xs border border-blue-500/20">${escCoaHtml(row.glAccount)}</span>
+            ${hasYyy
+              ? `<span class="px-1.5 py-0.5 rounded bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 font-mono font-bold text-[10px]">${escCoaHtml(row.kodeYYY)}</span>`
+              : `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-mono font-bold text-[10px]">Perlu YYY</span>`}
+          </div>
+          <div class="flex items-center gap-1 flex-shrink-0">
+            <button type="button" onclick="openEditPatternModal('${safeId}')" class="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-400 hover:text-blue-500" title="Edit / Lengkapi YYY">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            </button>
+            <button type="button" onclick="openAccountReferenceModal('${safeId}')" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold">
+              Detail BPH
+            </button>
+          </div>
+        </div>
+        <div>
+          <h4 class="font-bold text-xs text-slate-900 dark:text-white">${escCoaHtml(row.aktivitasInti)}</h4>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escCoaHtml(row.namaGLAccount)}</p>
+        </div>
+        ${row.contohBPHRiil ? `<div class="font-mono text-[10px] text-blue-600 dark:text-blue-400 bg-blue-500/5 px-2 py-1 rounded border border-blue-500/15 truncate">${escCoaHtml(row.contohBPHRiil)}</div>` : ''}
+      </div>
+    `;
+  }).join('');
+
+  const loadMoreHtml = remaining > 0 ? `
+    <div class="md:col-span-2 flex justify-center pt-1">
+      <button type="button" onclick="loadMoreCoaTreeGroup('${grpId}')" class="min-h-[40px] px-4 py-2 rounded-xl glass-panel text-xs font-semibold text-blue-600 dark:text-blue-400 hover:border-blue-500/40">
+        Muat ${Math.min(24, remaining)} pola lainnya (sisa ${remaining})
+      </button>
+    </div>
+  ` : '';
+
+  return cardsHtml + loadMoreHtml;
+}
+
+function loadMoreCoaTreeGroup(grpId) {
+  coaViewState.treeGroupLimits[grpId] = (coaViewState.treeGroupLimits[grpId] || 24) + 24;
+  const panel = document.getElementById(`panel-${grpId}`);
+  const items = coaTreeCache.get(grpId);
+  if (panel && items) {
+    panel.innerHTML = buildCoaTreeCardsHtml(grpId, items);
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons(panel);
+  }
+}
+
 /**
- * MODE 2: HIERARKI DIKELOMPOKKAN BERDASARKAN KATEGORI BAB & GL ACCOUNT
+ * MODE 2: HIERARKI DIKELOMPOKKAN BERDASARKAN KATEGORI BAB & GL ACCOUNT (LAZY VIRTUALIZED)
  */
 function renderCoaTree(container, filterKeyword = '', babFilter = 'ALL') {
   const rawList = getActiveCoaFlatList();
@@ -361,7 +431,6 @@ function renderCoaTree(container, filterKeyword = '', babFilter = 'ALL') {
     return;
   }
 
-  // Group by Kategori_BAB -> GL_Account
   const catMap = new Map();
   filtered.forEach(row => {
     const catKey = row.kategoriBab || `BAB ${classifyBabBucket(row)}`;
@@ -370,16 +439,18 @@ function renderCoaTree(container, filterKeyword = '', babFilter = 'ALL') {
   });
 
   const sortedCats = Array.from(catMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  coaTreeCache = new Map();
 
   const html = sortedCats.map(([catName, items], idx) => {
     const grpId = `grp_${idx}`;
+    coaTreeCache.set(grpId, items);
     const isOpen = kw !== '' || coaViewState.expandedTreeGroups.has(grpId) || idx === 0;
     const bucket = classifyBabBucket(items[0]);
-    const accentDot = bucket === '700' ? 'bg-emerald-500' : bucket === '710' ? 'bg-indigo-500' : 'bg-blue-500';
+    const accentDot = bucket === '700' ? 'bg-emerald-500' : bucket === '710' ? 'bg-violet-500' : 'bg-blue-500';
 
     return `
       <div class="rounded-2xl glass-panel border border-slate-200/70 dark:border-white/10 overflow-hidden">
-        <button type="button" onclick="toggleSubBabAccordion('${grpId}')" class="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors">
+        <button type="button" onclick="toggleSubBabAccordion('${grpId}')" class="w-full min-h-[48px] px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors">
           <div class="flex items-center gap-2.5 min-w-0">
             <span class="w-2.5 h-2.5 rounded-full ${accentDot} flex-shrink-0"></span>
             <span class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">${escCoaHtml(catName)}</span>
@@ -388,36 +459,8 @@ function renderCoaTree(container, filterKeyword = '', babFilter = 'ALL') {
           <i id="chevron-${grpId}" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform ${isOpen ? 'rotate-180 text-blue-500' : ''}"></i>
         </button>
 
-        <div id="panel-${grpId}" class="${isOpen ? '' : 'hidden'} p-3 grid grid-cols-1 md:grid-cols-2 gap-2.5 border-t border-slate-200/60 dark:border-white/10 bg-black/[0.02] dark:bg-black/20">
-          ${items.map(row => {
-            const safeId = escCoaHtml(row.idPola).replace(/'/g, "\\'");
-            const hasYyy = row.kodeYYY && row.kodeYYY.length === 3;
-            return `
-              <div class="p-3.5 rounded-xl bg-white/90 dark:bg-slate-900/85 border border-slate-200/70 dark:border-white/10 hover:border-blue-500/45 transition-all flex flex-col justify-between gap-2">
-                <div class="flex items-start justify-between gap-2">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="px-2 py-0.5 rounded-md bg-blue-600/10 text-blue-600 dark:text-blue-400 font-mono font-bold text-xs border border-blue-500/20">${escCoaHtml(row.glAccount)}</span>
-                    ${hasYyy
-                      ? `<span class="px-1.5 py-0.5 rounded bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 font-mono font-bold text-[10px]">${escCoaHtml(row.kodeYYY)}</span>`
-                      : `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-mono font-bold text-[10px]">Perlu YYY</span>`}
-                  </div>
-                  <div class="flex items-center gap-1 flex-shrink-0">
-                    <button type="button" onclick="openEditPatternModal('${safeId}')" class="p-1 rounded-lg border border-slate-200 dark:border-white/10 text-slate-400 hover:text-blue-500" title="Edit / Lengkapi YYY">
-                      <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                    </button>
-                    <button type="button" onclick="openAccountReferenceModal('${safeId}')" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold">
-                      Detail BPH
-                    </button>
-                  </div>
-                </div>
-                <div>
-                  <h4 class="font-bold text-xs text-slate-900 dark:text-white">${escCoaHtml(row.aktivitasInti)}</h4>
-                  <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escCoaHtml(row.namaGLAccount)}</p>
-                </div>
-                ${row.contohBPHRiil ? `<div class="font-mono text-[10px] text-blue-600 dark:text-blue-400 bg-blue-500/5 px-2 py-1 rounded border border-blue-500/15 truncate">${escCoaHtml(row.contohBPHRiil)}</div>` : ''}
-              </div>
-            `;
-          }).join('')}
+        <div id="panel-${grpId}" data-rendered="${isOpen ? '1' : '0'}" class="${isOpen ? '' : 'hidden'} p-3 grid grid-cols-1 md:grid-cols-2 gap-2.5 border-t border-slate-200/60 dark:border-white/10 bg-black/[0.02] dark:bg-black/20">
+          ${isOpen ? buildCoaTreeCardsHtml(grpId, items) : ''}
         </div>
       </div>
     `;
@@ -427,7 +470,7 @@ function renderCoaTree(container, filterKeyword = '', babFilter = 'ALL') {
 }
 
 /**
- * MODE 3: REFERENSI KODE AKTIVITAS (88+ KODE YYY TAB BUDGET)
+ * MODE 3: REFERENSI KODE AKTIVITAS (88+ KODE YYY TAB BUDGET — O(N) + WINDOWED)
  */
 function renderActivityCodesView(container, filterKeyword = '') {
   const codes = Array.isArray(window.appState.activityCodes) ? window.appState.activityCodes : [];
@@ -437,6 +480,16 @@ function renderActivityCodesView(container, filterKeyword = '') {
     !kw || c.kodeYYY.toLowerCase().includes(kw) || c.keteranganAktivitas.toLowerCase().includes(kw)
   );
 
+  // Single O(N) pass to count Master GL usage per Kode_YYY
+  const usageMap = new Map();
+  (window.appState.masterGL || []).forEach(r => {
+    if (r.kodeYYY) usageMap.set(r.kodeYYY, (usageMap.get(r.kodeYYY) || 0) + 1);
+  });
+
+  const limit = kw ? filtered.length : (coaViewState.codesLimit || 36);
+  const visible = filtered.slice(0, limit);
+  const remaining = filtered.length - visible.length;
+
   container.innerHTML = `
     <div class="space-y-3 pb-6">
       <div class="p-3.5 sm:px-5 rounded-2xl glass-panel flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -445,7 +498,7 @@ function renderActivityCodesView(container, filterKeyword = '') {
           <span class="font-bold text-slate-900 dark:text-white">Referensi Kode Aktivitas (YYY)</span>
           <span class="text-slate-400">&bull; ${filtered.length} Kode Resmi</span>
         </div>
-        <button type="button" onclick="openContributeModal('ADD_ACTIVITY')" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm active:scale-95">
+        <button type="button" onclick="openContributeModal('ADD_ACTIVITY')" class="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm active:scale-95">
           <i data-lucide="plus" class="w-3.5 h-3.5"></i>
           <span>Tambah Kode YYY Baru</span>
         </button>
@@ -457,11 +510,11 @@ function renderActivityCodesView(container, filterKeyword = '') {
         </div>
       ` : `
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          ${filtered.map(item => {
+          ${visible.map(item => {
             const safeCode = escCoaHtml(item.kodeYYY).replace(/'/g, "\\'");
-            const usageCount = (window.appState.masterGL || []).filter(r => r.kodeYYY === item.kodeYYY).length;
+            const usageCount = usageMap.get(item.kodeYYY) || 0;
             return `
-              <button type="button" onclick="searchPatternsByYyy('${safeCode}')" class="p-3.5 rounded-2xl glass-panel saas-card text-left flex items-center justify-between gap-3 group">
+              <button type="button" onclick="searchPatternsByYyy('${safeCode}')" class="coa-virtual-card min-h-[60px] p-3.5 rounded-2xl glass-panel saas-card text-left flex items-center justify-between gap-3 group">
                 <div class="flex items-center gap-3 min-w-0">
                   <span class="px-2.5 py-1.5 rounded-xl font-mono font-extrabold text-xs bg-blue-600/12 text-blue-600 dark:text-blue-400 border border-blue-500/25 flex-shrink-0">
                     ${escCoaHtml(item.kodeYYY)}
@@ -476,9 +529,21 @@ function renderActivityCodesView(container, filterKeyword = '') {
             `;
           }).join('')}
         </div>
+        ${remaining > 0 ? `
+          <div class="flex justify-center pt-1">
+            <button type="button" onclick="loadMoreActivityCodes()" class="min-h-[44px] px-4 py-2 rounded-xl glass-panel text-xs font-semibold text-blue-600 dark:text-blue-400 hover:border-blue-500/40">
+              Muat ${Math.min(36, remaining)} kode lainnya (sisa ${remaining})
+            </button>
+          </div>
+        ` : ''}
       `}
     </div>
   `;
+}
+
+function loadMoreActivityCodes() {
+  coaViewState.codesLimit = (coaViewState.codesLimit || 36) + 36;
+  renderCoaView();
 }
 
 function searchPatternsByYyy(kodeYYY) {
@@ -661,7 +726,17 @@ function toggleSubBabAccordion(grpId) {
 
   const panel = document.getElementById(`panel-${grpId}`);
   const chevron = document.getElementById(`chevron-${grpId}`);
-  if (panel) panel.classList.toggle('hidden', !willOpen);
+  if (panel) {
+    if (willOpen && panel.dataset.rendered !== '1') {
+      const items = coaTreeCache.get(grpId);
+      if (items) {
+        panel.innerHTML = buildCoaTreeCardsHtml(grpId, items);
+        panel.dataset.rendered = '1';
+        if (typeof refreshLucideIcons === 'function') refreshLucideIcons(panel);
+      }
+    }
+    panel.classList.toggle('hidden', !willOpen);
+  }
   if (chevron) {
     chevron.classList.toggle('rotate-180', willOpen);
     chevron.classList.toggle('text-blue-500', willOpen);
@@ -684,6 +759,8 @@ window.updateCoaFromData = updateCoaFromData;
 window.renderCoaView = renderCoaView;
 window.renderCoaTable = renderCoaTable;
 window.renderCoaTree = renderCoaTree;
+window.loadMoreCoaTreeGroup = loadMoreCoaTreeGroup;
+window.loadMoreActivityCodes = loadMoreActivityCodes;
 window.setCoaViewMode = setCoaViewMode;
 window.setCoaBabFilter = setCoaBabFilter;
 window.handleCoaSearchInput = handleCoaSearchInput;

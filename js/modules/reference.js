@@ -286,12 +286,12 @@ function copyQuickRefAccount(code, btnEl, event) {
     if (btnEl) {
       btnEl.dataset.copied = '1';
       btnEl.innerHTML = '<i data-lucide="check" class="w-3.5 h-3.5 text-emerald-500"></i>';
-      if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+      if (typeof refreshLucideIcons === 'function') refreshLucideIcons(btnEl, true);
       setTimeout(() => {
         if (btnEl && btnEl.dataset.copied === '1') {
           btnEl.dataset.copied = '0';
           btnEl.innerHTML = '<i data-lucide="copy" class="w-3.5 h-3.5"></i>';
-          if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+          if (typeof refreshLucideIcons === 'function') refreshLucideIcons(btnEl, true);
         }
       }, 1500);
     }
@@ -701,7 +701,7 @@ function openAccountReferenceModal(codeOrId, opts = {}) {
 
   modal.classList.remove('hidden');
   if (typeof populateContribDatalists === 'function') populateContribDatalists();
-  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons(modal, true);
 }
 
 function closeAccountReferenceModal() {

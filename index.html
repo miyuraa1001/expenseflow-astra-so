@@ -16,41 +16,21 @@
   <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 
-  <!-- Fonts: Plus Jakarta Sans, Inter & JetBrains Mono -->
+  <!-- Preload Above-the-Fold 3D Hero WebP (LCP Optimization) -->
+  <link rel="preload" as="image" type="image/webp" href="assets/hero-3d/hero-3d-stage.webp" fetchpriority="high">
+
+  <!-- Fonts: Plus Jakarta Sans, Inter & JetBrains Mono (Non-render-blocking for fast LCP) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
 
-  <!-- Tailwind CSS & Lucide Icons CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
-
-  <!-- Tailwind Configuration -->
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', '"Inter"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-            mono: ['"JetBrains Mono"', 'monospace'],
-          },
-          colors: {
-            brand: {
-              50: '#f0f5ff',
-              100: '#e0ecff',
-              500: '#2563eb',
-              600: '#1d4ed8',
-              700: '#1e40af',
-            }
-          }
-        }
-      }
-    }
-  </script>
-
-  <!-- Modular Stylesheet -->
+  <!-- Pre-compiled Static Tailwind CSS (Zero Runtime JIT Overhead) & Modular Stylesheet -->
+  <link rel="stylesheet" href="css/tailwind.min.css">
   <link rel="stylesheet" href="css/style.css">
+
+  <!-- Deferred Lucide Icons CDN (Non-render-blocking) -->
+  <script defer src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body class="text-slate-800 dark:text-slate-100 antialiased selection:bg-blue-500/30 selection:text-blue-500">
 
@@ -144,7 +124,7 @@
           class="sidebar-install-btn w-full px-2.5 py-2 rounded-xl bg-gradient-to-r from-blue-600/12 to-indigo-600/12 hover:from-blue-600/20 hover:to-indigo-600/20 border border-blue-500/25 flex items-center justify-between gap-2 text-left transition-all active:scale-[0.98] group"
         >
           <div class="flex items-center gap-2 min-w-0">
-            <img src="assets/icons/pwa-icon-192.png" alt="Icon PWA" class="w-6 h-6 rounded-lg shadow-sm flex-shrink-0">
+            <img src="assets/icons/pwa-icon-192.png" alt="Icon PWA" width="24" height="24" loading="lazy" decoding="async" class="w-6 h-6 rounded-lg shadow-sm flex-shrink-0">
             <div class="sidebar-label min-w-0">
               <p class="text-[11px] font-bold text-blue-700 dark:text-blue-300 truncate">Install Aplikasi</p>
               <p class="text-[9px] text-slate-500 dark:text-slate-400 truncate">Akses cepat offline</p>
@@ -244,7 +224,7 @@
               <!-- Left Copy & CTA (Mobile ~60%) -->
               <div class="hero-mobile-copy sm:flex-1 min-w-0 space-y-2 sm:space-y-3">
                 <!-- Single Unified Validated System Status Pill -->
-                <div class="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-white/[0.08] border border-white/15 backdrop-blur-md text-[10px] sm:text-[11px] font-medium text-blue-100 max-w-full">
+                <div class="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-white/[0.08] border border-white/15 sm:backdrop-blur-md text-[10px] sm:text-[11px] font-medium text-blue-100 max-w-full">
                   <span id="heroSyncDot" class="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0"></span>
                   <span class="sm:hidden truncate">Master SO 2021</span>
                   <span class="hidden sm:inline truncate">Master Referensi SO 2021</span>
@@ -292,31 +272,46 @@
                 <!-- Volumetric Electric Blue, Cyan & Indigo Backlight (Inverse Parallax Plane) -->
                 <div class="hero-3d-aura" aria-hidden="true"></div>
 
-                <!-- 3D Perspective Stage -->
+                <!-- 3D Perspective Stage (Lightweight Transparent WebP + PNG Fallback) -->
                 <div class="hero-3d-stage-tilt">
                   <div class="hero-3d-layer hero-3d-layer-core">
                     <div class="hero-3d-float-core w-full h-full">
-                      <img src="assets/hero-3d/hero-3d-stage.png" alt="" width="840" height="560" fetchpriority="high" decoding="async">
+                      <picture>
+                        <source srcset="assets/hero-3d/hero-3d-stage.webp" type="image/webp">
+                        <img src="assets/hero-3d/hero-3d-stage.png" alt="" width="720" height="480" fetchpriority="high" decoding="async">
+                      </picture>
                     </div>
                   </div>
                   <div class="hero-3d-layer hero-3d-layer-card700">
                     <div class="hero-3d-float-a">
-                      <img src="assets/hero-3d/hero-3d-card-700.png" alt="" width="205" height="137" decoding="async">
+                      <picture>
+                        <source srcset="assets/hero-3d/hero-3d-card-700.webp" type="image/webp">
+                        <img src="assets/hero-3d/hero-3d-card-700.png" alt="" width="205" height="137" decoding="async">
+                      </picture>
                     </div>
                   </div>
                   <div class="hero-3d-layer hero-3d-layer-bookmark">
                     <div class="hero-3d-float-b">
-                      <img src="assets/hero-3d/hero-3d-bookmark.png" alt="" width="110" height="113" decoding="async">
+                      <picture>
+                        <source srcset="assets/hero-3d/hero-3d-bookmark.webp" type="image/webp">
+                        <img src="assets/hero-3d/hero-3d-bookmark.png" alt="" width="110" height="113" decoding="async">
+                      </picture>
                     </div>
                   </div>
                   <div class="hero-3d-layer hero-3d-layer-calendar">
                     <div class="hero-3d-float-c">
-                      <img src="assets/hero-3d/hero-3d-calendar.png" alt="" width="136" height="138" decoding="async">
+                      <picture>
+                        <source srcset="assets/hero-3d/hero-3d-calendar.webp" type="image/webp">
+                        <img src="assets/hero-3d/hero-3d-calendar.png" alt="" width="136" height="138" decoding="async">
+                      </picture>
                     </div>
                   </div>
                   <div class="hero-3d-layer hero-3d-layer-folder">
                     <div class="hero-3d-float-d">
-                      <img src="assets/hero-3d/hero-3d-folder.png" alt="" width="109" height="104" decoding="async">
+                      <picture>
+                        <source srcset="assets/hero-3d/hero-3d-folder.webp" type="image/webp">
+                        <img src="assets/hero-3d/hero-3d-folder.png" alt="" width="109" height="104" decoding="async">
+                      </picture>
                     </div>
                   </div>
                 </div>
@@ -439,13 +434,19 @@
                   </button>
                 </div>
 
-                <div id="quickReferenceGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+                <div
+                  id="quickReferenceGrid"
+                  role="region"
+                  aria-label="Quick Reference Akses Cepat"
+                  class="qr-mobile-carousel no-scrollbar min-h-[122px] sm:min-h-[196px]"
+                >
                   <!-- Populated dynamically by renderQuickReferenceGrid() in dashboard.js -->
                 </div>
+                <div id="quickRefCarouselDots" class="sm:hidden min-h-[10px] flex items-center justify-center gap-1.5 pt-0.5" aria-label="Indikator posisi akses cepat"></div>
               </div>
 
               <!-- ACCOUNT DIRECTORY (Mobile: Compact Horizontal Navigation List | Desktop: 3-Col Cards Untouched) -->
-              <div class="space-y-2.5">
+              <div data-reveal class="space-y-2.5">
                 <div class="flex items-center justify-between gap-2 px-0.5">
                   <div class="min-w-0">
                     <h3 class="text-[16px] md:text-sm font-bold text-slate-900 dark:text-white tracking-tight">Account Directory</h3>
@@ -602,7 +603,7 @@
             <div class="lg:hidden space-y-5 min-w-0">
 
               <!-- Mobile My Workspace (Compact 2×2 Bento Grid) -->
-              <div class="space-y-2.5">
+              <div data-reveal class="space-y-2.5">
                 <div class="flex items-center justify-between px-0.5">
                   <h3 class="text-[16px] font-bold text-slate-900 dark:text-white tracking-tight">My Workspace</h3>
                   <button type="button" onclick="openNoteModal()" class="min-h-[36px] px-2 text-xs font-semibold text-blue-600 dark:text-blue-400 inline-flex items-center gap-1">
@@ -690,7 +691,7 @@
               </div>
 
               <!-- Mobile Daily Work Journal (Single Compact Card -> Opens Bottom Sheet Editor) -->
-              <div class="rounded-[16px] glass-panel p-3.5 flex items-center justify-between gap-3">
+              <div data-reveal class="rounded-[16px] glass-panel p-3.5 flex items-center justify-between gap-3">
                 <button
                   type="button"
                   onclick="openJournalBottomSheet(false)"
@@ -1289,8 +1290,9 @@
 
       </div>
 
-      <!-- MOBILE FLOATING BOTTOM NAVIGATION (64px + Safe Area Inset Bottom, 44px+ Touch Targets) -->
+      <!-- MOBILE FLOATING BOTTOM NAVIGATION (64px + Safe Area Inset Bottom, Animated Active Indicator, 44px+ Touch Targets) -->
       <nav id="mobileBottomNav" aria-label="Navigasi Mobile" class="mobile-bottom-nav md:hidden fixed inset-x-3 glass-panel border border-white/40 dark:border-white/15 flex items-center justify-around px-1 z-40 shadow-2xl">
+        <span id="mobileNavIndicator" class="mobile-nav-indicator opacity-0" aria-hidden="true"></span>
         <!-- Tab 1: Dashboard -->
         <button onclick="switchView('dashboard')" id="mobile-nav-dashboard" class="min-h-[48px] min-w-[44px] flex flex-col items-center justify-center flex-1 py-1 text-blue-600 dark:text-blue-400 transition-colors">
           <i data-lucide="layout-grid" class="w-5 h-5"></i>
@@ -1402,8 +1404,8 @@
   <!-- =================================================================
        MODAL 2: DETAIL REFERENSI AKUN COA & STANDAR TEKS BPH
        ================================================================= -->
-  <div id="referenceDetailModal" class="fixed inset-0 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-5 bg-black/75 backdrop-blur-md transition-all overflow-hidden" onclick="if(event.target === this) closeAccountReferenceModal()">
-    <div class="w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl glass-panel p-5 sm:p-6 max-h-[92vh] overflow-y-auto custom-scrollbar shadow-2xl border border-white/20" onclick="event.stopPropagation()">
+  <div id="referenceDetailModal" class="fixed inset-0 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-5 bg-black/75 sm:backdrop-blur-md transition-opacity overflow-hidden" onclick="if(event.target === this) closeAccountReferenceModal()">
+    <div class="mobile-sheet-panel w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl glass-panel p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-h-[92vh] overflow-y-auto custom-scrollbar shadow-2xl border border-white/20" onclick="event.stopPropagation()">
       <div class="w-10 h-1 rounded-full bg-slate-400/40 mx-auto block sm:hidden -mt-1 mb-3"></div>
       <div id="referenceDetailBody" class="space-y-4">
         <!-- Rendered dynamically by reference.js -->
@@ -1414,8 +1416,8 @@
   <!-- =================================================================
        MODAL 3: CATATAN & PENGINGAT PEKERJAAN PRIBADI
        ================================================================= -->
-  <div id="noteModal" class="fixed inset-0 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md transition-all" onclick="if(event.target === this) closeNoteModal()">
-    <div class="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl glass-panel p-5 sm:p-6 space-y-4 max-h-[92vh] overflow-y-auto custom-scrollbar shadow-2xl border border-white/20" onclick="event.stopPropagation()">
+  <div id="noteModal" class="fixed inset-0 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 sm:backdrop-blur-md transition-opacity" onclick="if(event.target === this) closeNoteModal()">
+    <div class="mobile-sheet-panel w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl glass-panel p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[92vh] overflow-y-auto custom-scrollbar shadow-2xl border border-white/20" onclick="event.stopPropagation()">
       <div class="w-10 h-1 rounded-full bg-slate-400/40 mx-auto block sm:hidden -mt-1 mb-2"></div>
 
       <div class="flex items-center justify-between border-b border-slate-200/60 dark:border-white/10 pb-3">
@@ -1908,20 +1910,20 @@ function doGet(e) {
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toastContainer" class="fixed top-5 right-5 z-50 pointer-events-none space-y-2"></div>
 
-  <!-- APPLICATION SCRIPTS (MODULAR ARCHITECTURE) -->
-  <script src="js/data/coa-data.js"></script>
-  <script src="js/modules/storage.js"></script>
-  <script src="js/modules/utils.js"></script>
-  <script src="js/modules/modals.js"></script>
-  <script src="js/modules/api.js"></script>
-  <script src="js/modules/coa.js"></script>
-  <script src="js/modules/contribute.js"></script>
-  <script src="js/modules/reference.js"></script>
-  <script src="js/modules/notes.js"></script>
-  <script src="js/modules/dashboard.js"></script>
-  <script src="js/modules/search.js"></script>
-  <script src="js/modules/hero-scene.js"></script>
-  <script src="js/modules/pwa.js"></script>
-  <script src="js/app.js"></script>
+  <!-- APPLICATION SCRIPTS (DEFERRED MODULAR ARCHITECTURE — ZERO RENDER-BLOCKING) -->
+  <script defer src="js/data/coa-data.js"></script>
+  <script defer src="js/modules/storage.js"></script>
+  <script defer src="js/modules/utils.js"></script>
+  <script defer src="js/modules/modals.js"></script>
+  <script defer src="js/modules/api.js"></script>
+  <script defer src="js/modules/coa.js"></script>
+  <script defer src="js/modules/contribute.js"></script>
+  <script defer src="js/modules/reference.js"></script>
+  <script defer src="js/modules/notes.js"></script>
+  <script defer src="js/modules/dashboard.js"></script>
+  <script defer src="js/modules/search.js"></script>
+  <script defer src="js/modules/hero-scene.js"></script>
+  <script defer src="js/modules/pwa.js"></script>
+  <script defer src="js/app.js"></script>
 </body>
 </html>

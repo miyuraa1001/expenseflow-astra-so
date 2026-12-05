@@ -275,22 +275,35 @@ function applyDatabaseSnapshot(masterGL, activityCodes, historyLogs) {
   if (typeof updateCoaFromData === 'function') {
     updateCoaFromData(window.appState.masterGL);
   }
-  updateAccountViewStats();
+  const accView = document.getElementById('view-account');
+  if (accView && !accView.classList.contains('hidden')) {
+    updateAccountViewStats();
+  }
   updateCoaLiveStatusUi();
-  if (typeof renderDashboard === 'function') renderDashboard();
 }
+
+let _lastSyncEpochMs = 0;
 
 /**
  * Sinkronisasi Utama: Coba Apps Script / Proxy (?action=GET_ALL) -> Fallback Direct GViz 3-Sheet
+ * Hemat baterai & jaringan: skip background sync otomatis bila tab tersembunyi atau baru sinkron < 180 dtk.
  */
 async function fetchFromGoogleSheets(showNotification = true) {
+  const now = Date.now();
+  const hasExistingData = Array.isArray(window.appState.masterGL) && window.appState.masterGL.length > 0;
+  if (!showNotification && hasExistingData && (document.hidden || (now - _lastSyncEpochMs) < 180000)) {
+    return;
+  }
+
   const gasUrl = StorageManager.getGasUrl();
-  window.appState.coaLoading = true;
+  window.appState.coaLoading = !hasExistingData;
   window.appState.syncMeta = {
     ...(window.appState.syncMeta || {}),
     state: 'syncing'
   };
-  if (typeof renderDashboard === 'function') renderDashboard();
+  if (!hasExistingData && typeof renderDashboard === 'function') {
+    renderDashboard();
+  }
 
   const syncIcon = document.getElementById('syncIconSvg');
   const accSyncIcon = document.getElementById('accSyncIcon');
@@ -337,6 +350,7 @@ async function fetchFromGoogleSheets(showNotification = true) {
       }
     }
 
+    if (synced) _lastSyncEpochMs = Date.now();
     const hasCached = Array.isArray(window.appState.masterGL) && window.appState.masterGL.length > 0;
     window.appState.syncMeta = {
       state: synced ? 'live' : (hasCached ? 'cache' : 'error'),
@@ -376,7 +390,10 @@ async function fetchFromGoogleSheets(showNotification = true) {
     }
   } finally {
     window.appState.coaLoading = false;
-    if (typeof renderDashboard === 'function') renderDashboard();
+    const dashView = document.getElementById('view-dashboard');
+    if (dashView && !dashView.classList.contains('hidden') && typeof renderDashboard === 'function') {
+      renderDashboard();
+    }
     if (syncIcon) syncIcon.classList.remove('animate-spin');
     if (accSyncIcon) accSyncIcon.classList.remove('animate-spin');
     if (coaSyncIcon) coaSyncIcon.classList.remove('animate-spin');

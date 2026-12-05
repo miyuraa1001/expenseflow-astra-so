@@ -363,7 +363,7 @@ function renderQuickReferenceGrid() {
         tabindex="0"
         onclick="openQuickReference('${safeKey}')"
         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openQuickReference('${safeKey}');}"
-        class="p-3 rounded-[16px] sm:rounded-2xl glass-panel saas-card text-left flex flex-col justify-between gap-2 cursor-pointer group focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+        class="qr-carousel-card p-3 rounded-[16px] sm:rounded-2xl glass-panel saas-card text-left flex flex-col justify-between gap-2 cursor-pointer group focus:outline-none focus:ring-2 focus:ring-blue-500/40"
       >
         <!-- Row 1 (Mobile: Icon + Kode YYY | Desktop: Icon + Name + Kode YYY) -->
         <div class="flex items-center justify-between gap-2">
@@ -402,7 +402,8 @@ function renderQuickReferenceGrid() {
     `;
   }).join('');
 
-  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons(grid);
+  if (typeof initQuickRefCarousel === 'function') initQuickRefCarousel();
 }
 
 function openDirectoryBab(bab) {
@@ -576,7 +577,7 @@ function renderMyWorkspace() {
       </div>
     </div>
   `;
-  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons(container);
 }
 
 /**
@@ -666,7 +667,7 @@ function renderPinnedReminders() {
       }).join('')}
     </div>
   `;
-  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons(container);
 }
 
 function openQuickPinnedReminder() {
@@ -852,11 +853,12 @@ function renderDailyWorkJournal() {
 
   if (listEl) {
     listEl.innerHTML = entries.length === 0 ? emptyMarkup : renderEntriesMarkup('max-h-44 overflow-y-auto custom-scrollbar pr-0.5');
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons(listEl);
   }
   if (sheetListEl) {
     sheetListEl.innerHTML = entries.length === 0 ? emptyMarkup : renderEntriesMarkup('');
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons(sheetListEl);
   }
-  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
 }
 
 // ==============================================================================
@@ -1047,7 +1049,7 @@ function openMobileWorkspaceSheet(tabKey = 'favorites') {
   }
 
   sheet.classList.remove('hidden');
-  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons(sheet, true);
 }
 
 function closeMobileWorkspaceSheet() {

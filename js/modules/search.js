@@ -106,12 +106,25 @@ function setCustomGlobalSpc(val) {
   }
 }
 
+let _leafAccountsCache = null;
+let _leafAccountsSrcRef = null;
+let _leafAccountsActLen = -1;
+let _smartSearchDebounceTimer = null;
+
 /**
- * Ambil seluruh pola dari Master GL Reference dalam bentuk terstruktur untuk pencarian
+ * Ambil seluruh pola dari Master GL Reference dalam bentuk terstruktur (Memoized per snapshot)
  */
 function getAllLeafAccounts() {
   const flatList = (typeof getActiveCoaFlatList === 'function') ? getActiveCoaFlatList() : [];
-  return flatList.map(item => {
+  const actLen = Array.isArray(window.appState.activityCodes) ? window.appState.activityCodes.length : 0;
+
+  if (_leafAccountsCache && _leafAccountsSrcRef === flatList && _leafAccountsActLen === actLen) {
+    return _leafAccountsCache;
+  }
+
+  _leafAccountsSrcRef = flatList;
+  _leafAccountsActLen = actLen;
+  _leafAccountsCache = flatList.map(item => {
     const groupCode = (item.glAccount || '').slice(0, 3) || '720';
     const color = groupCode.startsWith('70') ? 'emerald' : groupCode.startsWith('71') ? 'indigo' : 'blue';
     const yyyMeaning = (item.kodeYYY && typeof getActivityCodeDescription === 'function')
@@ -136,12 +149,27 @@ function getAllLeafAccounts() {
       color
     };
   });
+  return _leafAccountsCache;
+}
+
+/**
+ * Debounced input wrapper agar ketikan cepat di Android tetap 60fps
+ */
+function handleSmartSearch(rawQuery) {
+  const val = String(rawQuery || '');
+  if (!val.trim()) {
+    clearTimeout(_smartSearchDebounceTimer);
+    runSmartSearchNow('');
+    return;
+  }
+  clearTimeout(_smartSearchDebounceTimer);
+  _smartSearchDebounceTimer = setTimeout(() => runSmartSearchNow(val), 90);
 }
 
 /**
  * Mesin Pencarian Cerdas Master GL Reference + Referensi Kode Aktivitas
  */
-function handleSmartSearch(rawQuery) {
+function runSmartSearchNow(rawQuery) {
   const container = document.getElementById('smartSearchResultsContainer');
   const statsEl = document.getElementById('searchResultStats');
   if (!container) return;

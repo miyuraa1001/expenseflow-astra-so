@@ -4,8 +4,38 @@
  * Application Bootstrap, View Transitions Router & Keyboard Shortcuts
  */
 
+const viewScrollPositions = {
+  dashboard: 0,
+  coa: 0,
+  notes: 0,
+  account: 0
+};
+let activeViewKey = 'dashboard';
+
+function updateMobileNavIndicator(viewKey) {
+  const indicator = document.getElementById('mobileNavIndicator');
+  const nav = document.getElementById('mobileBottomNav');
+  const activeTab = document.getElementById(`mobile-nav-${viewKey}`);
+  if (!indicator || !nav || !activeTab) return;
+
+  const navRect = nav.getBoundingClientRect();
+  const tabRect = activeTab.getBoundingClientRect();
+  if (!navRect.width || !tabRect.width) return;
+
+  const centerOffset = (tabRect.left - navRect.left) + (tabRect.width / 2) - 14;
+  indicator.style.transform = `translate3d(${Math.round(centerOffset)}px, 0, 0)`;
+  indicator.style.opacity = '1';
+}
+
 function applyViewDomUpdate(viewKey) {
   const views = ['dashboard', 'coa', 'notes', 'account'];
+  const scrollContainer = document.getElementById('workspaceScrollContainer');
+
+  // Preserve previous view scroll position
+  if (scrollContainer && activeViewKey) {
+    viewScrollPositions[activeViewKey] = scrollContainer.scrollTop;
+  }
+  activeViewKey = viewKey;
 
   views.forEach(v => {
     const el = document.getElementById(`view-${v}`);
@@ -25,7 +55,13 @@ function applyViewDomUpdate(viewKey) {
   });
 
   const activeEl = document.getElementById(`view-${viewKey}`);
-  if (activeEl) activeEl.classList.remove('hidden');
+  if (activeEl) {
+    activeEl.classList.remove('hidden');
+    // Re-trigger lightweight 200ms page entrance animation
+    activeEl.classList.remove('view-enter');
+    void activeEl.offsetWidth;
+    activeEl.classList.add('view-enter');
+  }
 
   const activeNav = document.getElementById(`nav-${viewKey}`);
   if (activeNav) {
@@ -49,8 +85,11 @@ function applyViewDomUpdate(viewKey) {
   } else if (viewKey === 'coa') {
     if (titleEl) titleEl.textContent = 'Book Master COA';
     if (subEl) subEl.textContent = 'Kamus Referensi SO 2021 · Astra Daihatsu Lampung';
-    if (typeof renderCoaView === 'function') renderCoaView();
-    if (typeof fetchFromGoogleSheets === 'function' && (!window.appState.masterCoa || window.appState.masterCoa.length === 0)) {
+    // Lazy render Book view only when opened or marked dirty
+    const container = document.getElementById('coaMainContainer');
+    const isDirty = !window.appState.dirtyViews || window.appState.dirtyViews.coa !== false || !container || !container.children.length;
+    if (isDirty && typeof renderCoaView === 'function') renderCoaView();
+    if (typeof fetchFromGoogleSheets === 'function' && (!window.appState.masterGL || window.appState.masterGL.length === 0)) {
       fetchFromGoogleSheets(false);
     }
   } else if (viewKey === 'notes') {
@@ -65,10 +104,13 @@ function applyViewDomUpdate(viewKey) {
     syncSettingSpcDropdown();
   }
 
-  const scrollContainer = document.getElementById('workspaceScrollContainer');
-  if (scrollContainer) scrollContainer.scrollTop = 0;
+  // Restore saved scroll position for this view
+  if (scrollContainer) {
+    scrollContainer.scrollTop = viewScrollPositions[viewKey] || 0;
+  }
 
-  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+  updateMobileNavIndicator(viewKey);
+  if (typeof refreshLucideIcons === 'function' && activeEl) refreshLucideIcons(activeEl);
 }
 
 function syncSettingSpcDropdown() {
@@ -86,10 +128,11 @@ function syncSettingSpcDropdown() {
 function switchView(viewKey) {
   const validViews = ['dashboard', 'coa', 'notes', 'account'];
   const target = validViews.includes(viewKey) ? viewKey : 'dashboard';
+  const isMobile = window.innerWidth < 768;
 
-  if (!document.startViewTransition) {
+  // On mobile, skip full-screen ViewTransition bitmap capture for instant <50ms tab switch
+  if (isMobile || !document.startViewTransition) {
     applyViewDomUpdate(target);
-    document.getElementById('pageTitle')?.focus({ preventScroll: true });
     return;
   }
 
@@ -156,29 +199,32 @@ window.addEventListener('DOMContentLoaded', () => {
     updateCoaFromData(cachedGL);
   }
 
-  // 3. Initialize Theme, Sidebar, PWA, Hero 3D Parallax, Icons & Views
+  // 3. Initialize Theme, Sidebar, PWA, Hero Motion, Icons & Active Dashboard ONLY (Lazy render hidden views)
+  window.appState.dirtyViews = { coa: true, notes: true };
   initTheme();
   initDesktopSidebar();
   syncSettingSpcDropdown();
   if (typeof initPwa === 'function') initPwa();
-  if (typeof initHero3dParallax === 'function') initHero3dParallax();
-  if (typeof renderNotesView === 'function') renderNotesView();
+  if (typeof updateNotesBadges === 'function') updateNotesBadges();
   if (typeof renderDashboard === 'function') renderDashboard();
-  if (typeof renderCoaView === 'function') renderCoaView();
-  if (typeof updateAccountViewStats === 'function') updateAccountViewStats();
-  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons(document, true);
+  if (typeof initHero3dParallax === 'function') initHero3dParallax();
+  if (typeof initSectionReveals === 'function') initSectionReveals();
+  requestAnimationFrame(() => updateMobileNavIndicator('dashboard'));
+  window.addEventListener('resize', () => updateMobileNavIndicator(activeViewKey), { passive: true });
 
-  // 4. Automatic Live Sync with Google Sheets Master COA (GViz Realtime & Apps Script)
+  // 4. Automatic Live Sync with Google Sheets Master COA (deferred slightly after first paint if cached)
   if (typeof fetchFromGoogleSheets === 'function') {
-    fetchFromGoogleSheets(false);
+    const delayMs = cachedGL ? 600 : 0;
+    setTimeout(() => fetchFromGoogleSheets(false), delayMs);
   }
 
-  // 5. Periodic Background Sync (Realtime Master COA refresh setiap 60 detik)
+  // 5. Periodic Background Sync (setiap 3 menit, otomatis skip jika tab background)
   setInterval(() => {
-    if (typeof fetchFromGoogleSheets === 'function') {
+    if (!document.hidden && typeof fetchFromGoogleSheets === 'function') {
       fetchFromGoogleSheets(false);
     }
-  }, 60000);
+  }, 180000);
 
   // 6. Keyboard Shortcuts Listener
   document.addEventListener('keydown', (e) => {

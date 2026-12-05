@@ -11,12 +11,77 @@ function formatNumber(num) {
 }
 
 /**
- * Re-render Lucide icons safely after dynamic DOM updates
+ * Convert kebab-case Lucide icon name (e.g. 'arrow-up-right') to PascalCase ('ArrowUpRight')
  */
-function refreshLucideIcons() {
-  if (window.lucide && typeof window.lucide.createIcons === 'function') {
+function toLucidePascal(name) {
+  return String(name || '')
+    .trim()
+    .split(/[^a-zA-Z0-9]+/)
+    .filter(Boolean)
+    .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+    .join('');
+}
+
+let _lucideRafId = null;
+const _lucidePendingRoots = new Set();
+
+function hydrateLucideWithin(rootEl) {
+  if (!window.lucide) return;
+  const target = (rootEl && rootEl.querySelectorAll) ? rootEl : document;
+  const nodes = target.querySelectorAll('i[data-lucide], span[data-lucide]');
+  if (!nodes.length) return;
+
+  // Fast-path: hydrate only unrendered nodes directly via lucide.createElement (avoids full-DOM scan)
+  if (window.lucide.icons && typeof window.lucide.createElement === 'function') {
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      const rawName = el.getAttribute('data-lucide');
+      if (!rawName) continue;
+      const iconDef = window.lucide.icons[toLucidePascal(rawName)];
+      if (!iconDef) continue;
+
+      const svg = window.lucide.createElement(iconDef);
+      // Copy classes, id, aria, style, title attributes cleanly
+      for (let a = 0; a < el.attributes.length; a++) {
+        const attr = el.attributes[a];
+        if (attr.name === 'data-lucide') continue;
+        if (attr.name === 'class') {
+          const base = svg.getAttribute('class') || '';
+          svg.setAttribute('class', base ? `${base} ${attr.value}` : attr.value);
+        } else {
+          svg.setAttribute(attr.name, attr.value);
+        }
+      }
+      el.replaceWith(svg);
+    }
+    return;
+  }
+
+  // Safe fallback if UMD shape differs
+  if (typeof window.lucide.createIcons === 'function') {
     window.lucide.createIcons();
   }
+}
+
+/**
+ * Re-render Lucide icons efficiently (scoped & coalesced per frame)
+ * @param {Element|Document} [rootEl] Optional container to restrict DOM query
+ * @param {boolean} [immediate=false] Run synchronously when needed (e.g. instant copy check)
+ */
+function refreshLucideIcons(rootEl = null, immediate = false) {
+  if (!window.lucide) return;
+  if (immediate || rootEl) {
+    hydrateLucideWithin(rootEl || document);
+    return;
+  }
+  _lucidePendingRoots.add(document);
+  if (_lucideRafId !== null) return;
+  _lucideRafId = requestAnimationFrame(() => {
+    _lucideRafId = null;
+    const roots = Array.from(_lucidePendingRoots);
+    _lucidePendingRoots.clear();
+    roots.forEach(r => hydrateLucideWithin(r));
+  });
 }
 
 /**
