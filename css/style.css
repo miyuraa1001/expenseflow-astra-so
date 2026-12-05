@@ -1195,11 +1195,47 @@ html.dark {
   box-shadow: 0 4px 12px rgba(117, 97, 173, 0.24);
 }
 
-/* Hide ugly native WebKit search clear 'x' so only our custom clear button shows */
+/* Hide ugly native WebKit search clear 'x' & harsh inner focus outline */
 #smartSearchInput::-webkit-search-cancel-button,
 #smartSearchInput::-webkit-search-decoration {
   -webkit-appearance: none;
   appearance: none;
+}
+
+#smartSearchInput:focus,
+#smartSearchInput:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Floating Smart Search Palette (Both Mobile & Desktop) */
+.ef-search-backdrop {
+  padding: max(3rem, calc(env(safe-area-inset-top) + 1rem)) 14px max(1.25rem, calc(env(safe-area-inset-bottom) + 0.75rem));
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.ef-search-floating-card {
+  background-color: var(--ef-search-surface);
+  height: auto;
+  max-height: calc(100dvh - 5rem);
+  border-radius: 22px;
+  border: 1px solid var(--ef-search-border);
+  box-shadow: 0 24px 64px -12px rgba(2, 6, 23, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+.light .ef-search-floating-card {
+  box-shadow: 0 24px 56px -14px rgba(48, 42, 67, 0.22), 0 0 0 1px rgba(117, 97, 173, 0.12);
+}
+
+@media (min-width: 768px) {
+  .ef-search-backdrop {
+    padding: 7vh 24px 24px;
+  }
+  .ef-search-floating-card {
+    max-height: 82vh;
+    border-radius: 16px;
+  }
 }
 
 .ef-search-header {
