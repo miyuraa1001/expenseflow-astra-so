@@ -120,14 +120,14 @@ function openContributeModal(mode = 'ADD_PATTERN', prefill = {}) {
 
   // Isi otomatis identitas kontributor terakhir dari localStorage (tanpa login, tetap bisa diubah)
   const savedId = StorageManager.loadContributor();
-  const defaultSpc = (typeof getSavedSubProfitCenter === 'function') ? getSavedSubProfitCenter() : 'V0001';
+  const confirmedSpc = (typeof getSavedSubProfitCenter === 'function') ? getSavedSubProfitCenter() : '';
 
   const namaEl = document.getElementById('cContributorNama');
   const npkEl = document.getElementById('cContributorNpk');
   const spcEl = document.getElementById('cContributorSpc');
   if (namaEl) namaEl.value = savedId.nama || '';
   if (npkEl) npkEl.value = savedId.npk || '';
-  if (spcEl) spcEl.value = savedId.cabangSpc || defaultSpc || 'V0001';
+  if (spcEl) spcEl.value = savedId.cabangSpc || confirmedSpc || '';
 
   // Isi prefill untuk pola BPH atau edit
   const glEl = document.getElementById('cGlAccount');
@@ -196,7 +196,7 @@ function updateContribBphPreview() {
   const previewEl = document.getElementById('contribBphLivePreview');
   if (!previewEl) return;
 
-  const spc = (document.getElementById('cContributorSpc')?.value || 'V0001').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5) || 'V0001';
+  const spc = (document.getElementById('cContributorSpc')?.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5) || 'V000X';
   const yyyEl = document.getElementById('cKodeYYY');
   const yyy = (yyyEl?.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
   if (yyyEl && yyyEl.value !== yyy) yyyEl.value = yyy;
@@ -221,7 +221,7 @@ async function handleContributeSubmit(e) {
 
   const nama = (document.getElementById('cContributorNama')?.value || '').trim();
   const npk = (document.getElementById('cContributorNpk')?.value || '').trim().toUpperCase();
-  const cabangSpc = (document.getElementById('cContributorSpc')?.value || 'V0001').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5) || 'V0001';
+  const cabangSpc = (document.getElementById('cContributorSpc')?.value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   const alasanCatatan = (document.getElementById('cAlasanCatatan')?.value || '').trim();
 
   if (nama.length < 3) {

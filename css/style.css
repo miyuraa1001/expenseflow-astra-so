@@ -994,3 +994,235 @@ html.dark {
     background: var(--ef-scrollbar-thumb-dark);
   }
 }
+
+/* ==========================================================================
+   Smart Search (Stage 1) & Compliant BPH Generator (Stage 2)
+   Tokens: Dark (#080E1C / #111A2B / #151F30 / #28364C / #2563EB / #60A5FA)
+   ========================================================================== */
+:root {
+  --ef-search-bg: #ffffff;
+  --ef-search-surface: #f8fafc;
+  --ef-search-elevated: #f1f5f9;
+  --ef-search-border: #e2e8f0;
+  --ef-search-text: #0f172a;
+  --ef-search-muted: #64748b;
+  --ef-search-accent: #2563eb;
+  --ef-search-account: #1d4ed8;
+}
+
+.dark {
+  --ef-search-bg: #080e1c;
+  --ef-search-surface: #111a2b;
+  --ef-search-elevated: #151f30;
+  --ef-search-border: #28364c;
+  --ef-search-text: #f1f5f9;
+  --ef-search-muted: #94a3b8;
+  --ef-search-accent: #2563eb;
+  --ef-search-account: #60a5fa;
+}
+
+.ef-search-shell {
+  background-color: var(--ef-search-bg);
+  color: var(--ef-search-text);
+  border-color: var(--ef-search-border);
+}
+
+@media (min-width: 768px) {
+  .ef-search-shell {
+    background-color: var(--ef-search-surface);
+  }
+}
+
+.ef-search-surface {
+  background-color: var(--ef-search-surface);
+  border-color: var(--ef-search-border);
+}
+
+.ef-search-elevated {
+  background-color: var(--ef-search-elevated);
+  border-color: var(--ef-search-border);
+}
+
+.ef-search-card {
+  background-color: var(--ef-search-surface);
+  border: 1px solid var(--ef-search-border);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.ef-search-card:hover,
+.ef-search-card.is-active {
+  border-color: rgba(37, 99, 235, 0.58);
+  background-color: var(--ef-search-elevated);
+}
+
+.dark .ef-search-card.is-active {
+  box-shadow: inset 2px 0 0 0 #2563eb;
+}
+
+.light .ef-search-card.is-active {
+  background-color: rgba(37, 99, 235, 0.05);
+  box-shadow: inset 2px 0 0 0 #2563eb;
+}
+
+.ef-search-tab {
+  color: var(--ef-search-muted);
+  border: 1px solid transparent;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.ef-search-tab:hover {
+  color: var(--ef-search-text);
+  background-color: var(--ef-search-elevated);
+}
+
+.ef-search-tab.is-active {
+  background-color: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+}
+
+/* Custom Accessible SPC Type Radio Cards (Zero Native Android Select) */
+.ef-spc-card {
+  background-color: var(--ef-search-elevated);
+  border: 1px solid var(--ef-search-border);
+  color: var(--ef-search-text);
+  transition: border-color 150ms ease, background-color 150ms ease, transform 120ms ease;
+}
+
+.ef-spc-card:hover {
+  border-color: rgba(96, 165, 250, 0.55);
+}
+
+.ef-spc-card:active {
+  transform: scale(0.985);
+}
+
+.ef-spc-card.is-selected {
+  border-color: #2563eb;
+  background-color: rgba(37, 99, 235, 0.14);
+}
+
+.light .ef-spc-card.is-selected {
+  background-color: rgba(37, 99, 235, 0.08);
+}
+
+/* 9-Char BPH Slot Breakdown Cells */
+.ef-bph-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 30px;
+  border-radius: 7px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid var(--ef-search-border);
+  background-color: var(--ef-search-bg);
+  color: var(--ef-search-text);
+  flex-shrink: 0;
+}
+
+.ef-bph-slot.is-valid {
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #34d399;
+}
+
+.light .ef-bph-slot.is-valid {
+  color: #059669;
+  border-color: rgba(5, 150, 105, 0.35);
+}
+
+.ef-bph-slot.is-placeholder {
+  border-color: rgba(251, 191, 36, 0.6);
+  background-color: rgba(251, 191, 36, 0.12);
+  color: #fbbf24;
+}
+
+.light .ef-bph-slot.is-placeholder {
+  color: #b45309;
+}
+
+.ef-bph-slot.is-error {
+  border-color: rgba(244, 63, 94, 0.65);
+  background-color: rgba(244, 63, 94, 0.12);
+  color: #fb7185;
+}
+
+.ef-bph-slot.is-yyy {
+  border-color: rgba(96, 165, 250, 0.5);
+  color: #60a5fa;
+}
+
+.light .ef-bph-slot.is-yyy {
+  color: #2563eb;
+}
+
+/* Motion: Desktop Palette 180ms, Mobile Fullscreen 220ms, Stage 2 Drawer/Sheet 250ms */
+@keyframes efSearchPaletteIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes efSearchMobileIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes efBphDrawerIn {
+  from {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes efBphSheetIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .search-palette-panel {
+    animation: efSearchMobileIn 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @media (min-width: 768px) {
+    .search-palette-panel {
+      animation: efSearchPaletteIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+  }
+
+  .bph-stage2-panel {
+    animation: efBphSheetIn 250ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @media (min-width: 768px) {
+    .bph-stage2-panel {
+      animation: efBphDrawerIn 250ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+  }
+}
+
+.ef-copy-pulse {
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms ease, background-color 150ms ease;
+}

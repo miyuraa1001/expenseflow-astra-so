@@ -1,15 +1,172 @@
 /**
  * js/modules/search.js
- * ExpenseFlow v4 — Smart Spotlight Search & Generator Standar Text BPH 9-Karakter
- * Membaca 100% langsung dari:
- * - Master GL Reference (456+ pola BPH & 11-digit SAP GL Account)
- * - Referensi Kode Aktivitas (88+ kode YYY resmi TAB Budget)
- * Mendukung kontribusi kolaboratif langsung (Tambah Pola / Lengkapi Kode YYY dengan Nama & NPK).
+ * ExpenseFlow — Premium Smart Search (Stage 1) & Compliant BPH Generator (Stage 2)
+ *
+ * Acuan Standarisasi Text BPH:
+ * - TAB - Budget.pdf — Refreshment Standarisasi Text BPH ADH Meeting 2024
+ * - Format wajib: XXXXX-YYY Deskripsi Aktivitas (awalan 9 karakter)
+ * - ZERO asumsi pemetaan kode cabang secara otomatis
+ * - Validasi Struktur Format (9-char) dipisahkan secara eksplisit dari Validasi Kode Unit Operasional
+ * - Membaca 100% langsung dari Master GL Reference & Referensi Kode Aktivitas
  */
 
-const STORAGE_KEY_SPC = 'EF_SUB_PROFIT_CENTER';
-let currentGlobalSpc = localStorage.getItem(STORAGE_KEY_SPC) || 'V0001';
+const STORAGE_KEY_CONFIRMED_SPC = 'EF_CONFIRMED_SPC_V2';
+const STORAGE_KEY_SEARCH_HISTORY = 'EF_SEARCH_HISTORY_V2';
+const SEARCH_PAGE_SIZE = 20;
 
+const OFFICIAL_SPC_TYPES = [
+  {
+    id: 'V_OUTLET',
+    label: 'V Outlet',
+    pattern: 'V000X',
+    prefix: 'V000',
+    isPattern: true,
+    note: 'Pola referensi V000X — ganti X dengan kode aktual outlet dari master resmi.'
+  },
+  {
+    id: 'V_OUTLET_NON_BA',
+    label: 'V Outlet non BA',
+    pattern: 'V001X',
+    prefix: 'V001',
+    isPattern: true,
+    note: 'Pola referensi V001X — ganti X dengan kode aktual outlet non-BA dari master resmi.'
+  },
+  {
+    id: 'DSP',
+    label: 'DSP',
+    pattern: 'SP22X',
+    prefix: 'SP22',
+    isPattern: true,
+    note: 'Pola SP22X — sesuaikan kode DSP berdasarkan IMO NSFD resmi.'
+  },
+  {
+    id: 'SSP',
+    label: 'SSP',
+    pattern: 'SSP01',
+    prefix: 'SSP01',
+    isPattern: false,
+    note: 'Kode tetap Sub Profit Center unit SSP.'
+  },
+  {
+    id: 'DMS',
+    label: 'DMS',
+    pattern: 'DMS01',
+    prefix: 'DMS01',
+    isPattern: false,
+    note: 'Kode tetap Sub Profit Center unit DMS.'
+  }
+];
+
+const OFFICIAL_BPH_EXAMPLES = [
+  { text: 'V000X-MET Konsumsi meeting', note: 'V Outlet · Meeting' },
+  { text: 'V000X-CUC Cuci wearpack Feb', note: 'V Outlet · Laundry' },
+  { text: 'DMS01-TOL By Tol DMS Jan', note: 'DMS · Tol Operasional' },
+  { text: 'SP22X-ADV By cetak spanduk', note: 'DSP · Promosi' },
+  { text: 'V001X-CSE Cleaning Service', note: 'V Outlet non BA · Kebersihan' }
+];
+
+const POPULAR_SEARCH_ITEMS = [
+  { q: 'makan lembur', icon: 'utensils', label: 'Makan Lembur', code: 'CAF' },
+  { q: 'air mineral', icon: 'droplets', label: 'Air Galon', code: 'CAF' },
+  { q: 'cleaning service', icon: 'sparkles', label: 'Cleaning Service', code: 'CSE' },
+  { q: 'cuci wearpack', icon: 'shirt', label: 'Cuci Wearpack', code: 'CUC' },
+  { q: 'solar genset', icon: 'fuel', label: 'Solar Genset', code: 'GNS' },
+  { q: 'listrik pln', icon: 'zap', label: 'Listrik PLN', code: 'PLN' },
+  { q: 'kirim unit', icon: 'truck', label: 'Kirim Unit', code: 'SHP' },
+  { q: 'atk', icon: 'file-text', label: 'ATK Kantor', code: 'ATK' },
+  { q: 'pameran', icon: 'megaphone', label: 'Pameran / Movex', code: 'EXH' },
+  { q: 'iklan', icon: 'radio', label: 'Iklan & Promosi', code: 'ADV' },
+  { q: 'meeting', icon: 'users', label: 'Meeting', code: 'MET' },
+  { q: 'servis ac', icon: 'wind', label: 'Servis & Perbaikan', code: 'RPR' }
+];
+
+// =========================================================================
+// PERSISTENCE: USER-CONFIRMED SPC (ZERO AUTO-ASSUMPTIONS) & SEARCH HISTORY
+// =========================================================================
+function getSpcTypeDef(typeId) {
+  return OFFICIAL_SPC_TYPES.find(t => t.id === typeId) || OFFICIAL_SPC_TYPES[0];
+}
+
+function loadConfirmedSpcConfig() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_CONFIRMED_SPC);
+    if (!raw) return { typeId: 'V_OUTLET', actualCode: '', confirmed: false };
+    const parsed = JSON.parse(raw);
+    const typeDef = getSpcTypeDef(parsed?.typeId);
+    const cleanCode = String(parsed?.actualCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+    const isConcrete = !typeDef.isPattern && cleanCode === typeDef.pattern;
+    const validConfirmed = Boolean(parsed?.confirmed && cleanCode.length === 5 && !cleanCode.includes('X')) || isConcrete;
+    return {
+      typeId: typeDef.id,
+      actualCode: cleanCode,
+      confirmed: validConfirmed
+    };
+  } catch (e) {
+    return { typeId: 'V_OUTLET', actualCode: '', confirmed: false };
+  }
+}
+
+function saveConfirmedSpcConfig(cfg) {
+  const typeDef = getSpcTypeDef(cfg?.typeId);
+  const cleanCode = String(cfg?.actualCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  const confirmed = Boolean(cfg?.confirmed && cleanCode.length === 5 && !cleanCode.includes('X'));
+  const next = { typeId: typeDef.id, actualCode: cleanCode, confirmed };
+  try {
+    localStorage.setItem(STORAGE_KEY_CONFIRMED_SPC, JSON.stringify(next));
+  } catch (e) {}
+  syncSettingSpcUi();
+  return next;
+}
+
+function clearConfirmedSpcConfig() {
+  try {
+    localStorage.removeItem(STORAGE_KEY_CONFIRMED_SPC);
+  } catch (e) {}
+  syncSettingSpcUi();
+}
+
+/**
+ * Mengembalikan kode SPC aktual HANYA jika sudah dikonfirmasi pengguna (atau '' jika belum).
+ * Tidak pernah mengasumsikan kode cabang aktual secara otomatis.
+ */
+function getSavedSubProfitCenter() {
+  const cfg = loadConfirmedSpcConfig();
+  if (cfg.confirmed && cfg.actualCode.length === 5 && !cfg.actualCode.includes('X')) {
+    return cfg.actualCode;
+  }
+  return '';
+}
+
+function loadRecentSearchQueries() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_SEARCH_HISTORY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.slice(0, 6) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveRecentSearchQuery(query) {
+  const q = String(query || '').trim();
+  if (q.length < 2) return;
+  const list = loadRecentSearchQueries().filter(item => item.toLowerCase() !== q.toLowerCase());
+  list.unshift(q);
+  try {
+    localStorage.setItem(STORAGE_KEY_SEARCH_HISTORY, JSON.stringify(list.slice(0, 6)));
+  } catch (e) {}
+}
+
+function clearRecentSearchQueries() {
+  try {
+    localStorage.removeItem(STORAGE_KEY_SEARCH_HISTORY);
+  } catch (e) {}
+  if (!searchState.query) runSmartSearchNow('');
+}
+
+// =========================================================================
+// HTML ESCAPE & OFFICIAL VALIDATION HELPERS
+// =========================================================================
 function escSearchHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -19,101 +176,150 @@ function escSearchHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-function openSearchModal(initialQuery = '') {
-  const modal = document.getElementById('searchModal');
-  const input = document.getElementById('smartSearchInput');
-  const spcSelect = document.getElementById('globalSpcSelect');
-  const spcCustom = document.getElementById('globalSpcCustom');
+function hasZeroLetterOAmbiguity(spc, typeId) {
+  const code = String(spc || '').toUpperCase();
+  if (!code || !code.includes('O')) return false;
+  if (typeId === 'V_OUTLET' || typeId === 'V_OUTLET_NON_BA') {
+    return code.slice(1).includes('O');
+  }
+  if (typeId === 'DSP') {
+    return code.slice(2).includes('O');
+  }
+  if (typeId === 'SSP' || typeId === 'DMS') {
+    return code.slice(3).includes('O');
+  }
+  return /[0-9]O|O[0-9]/.test(code);
+}
 
-  if (!modal) return;
-  modal.classList.remove('hidden');
+function isOfficialYyyCode(code, patternYyy = '') {
+  const yyy = String(code || '').toUpperCase().trim();
+  if (!/^[A-Z0-9]{3}$/.test(yyy)) return false;
+  const list = Array.isArray(window.appState?.activityCodes) ? window.appState.activityCodes : [];
+  if (list.length > 0) {
+    if (list.some(item => String(item.kodeYYY || '').toUpperCase() === yyy)) return true;
+    // Izinkan kode resmi yang tercatat langsung di Master GL Reference jika belum sinkron di sheet Referensi
+    if (patternYyy && yyy === String(patternYyy).toUpperCase()) return true;
+    return false;
+  }
+  // Saat sheet activityCodes belum selesai sync, terima kode 3-char dari Master GL Reference
+  return Boolean(patternYyy && yyy === String(patternYyy).toUpperCase());
+}
 
-  const savedSpc = getSavedSubProfitCenter();
-  if (spcSelect) {
-    const knownValues = ['V0001', 'V0002', 'V0003', 'V0004', 'V0005', 'SP22X', 'SSP01', 'DMS01'];
-    if (knownValues.includes(savedSpc)) {
-      spcSelect.value = savedSpc;
-      if (spcCustom) spcCustom.classList.add('hidden');
-    } else {
-      spcSelect.value = 'CUSTOM';
-      if (spcCustom) {
-        spcCustom.classList.remove('hidden');
-        spcCustom.value = savedSpc;
-      }
+/**
+ * Evaluasi Standar Teks BPH — MEMISAHKAN:
+ * 1) structure: validasi format struktur 9 karakter (XXXXX-YYY Deskripsi)
+ * 2) operational: validasi kebenaran kode unit operasional & kode YYY resmi
+ */
+function evaluateBphDraft({ typeId, rawSpc, confirmed, kodeYYY, description, patternYyy = '' }) {
+  const typeDef = getSpcTypeDef(typeId);
+  const spcClean = String(rawSpc || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  const displaySpc = spcClean || typeDef.pattern;
+  const yyyClean = String(kodeYYY || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
+  const descClean = String(description || '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+  const zeroOError = hasZeroLetterOAmbiguity(spcClean, typeDef.id);
+  const hasPlaceholderX = !spcClean || spcClean.includes('X');
+  const isConcreteOfficial = !typeDef.isPattern && spcClean === typeDef.pattern;
+
+  const prefix = `${displaySpc}-${yyyClean || '___'}`;
+  const formattedText = descClean ? `${prefix} ${descClean}` : `${prefix} `;
+
+  // 1. Validasi Format Struktur (9-Karakter Awalan + 1 Spasi + Deskripsi)
+  const spcStructOk = /^[A-Z0-9]{5}$/.test(spcClean);
+  const yyyStructOk = /^[A-Z0-9]{3}$/.test(yyyClean);
+  const descStructOk = descClean.length > 0;
+  const structureValid = spcStructOk && yyyStructOk && descStructOk && `${spcClean}-${yyyClean}`.length === 9;
+
+  let structureMsg = 'Format 9-karakter valid (5-char + "-" + 3-char + spasi + deskripsi).';
+  if (!spcStructOk) {
+    structureMsg = `Sub Profit Center baru ${spcClean.length}/5 karakter (wajib tepat 5 karakter).`;
+  } else if (!yyyStructOk) {
+    structureMsg = `Kode Aktivitas (YYY) baru ${yyyClean.length}/3 karakter (wajib tepat 3 karakter).`;
+  } else if (!descStructOk) {
+    structureMsg = 'Deskripsi aktivitas setelah kode YYY belum diisi.';
+  }
+
+  // 2. Validasi Kode Unit Operasional (TERPISAH dari validasi panjang 5-char!)
+  let operationalValid = false;
+  let operationalStatus = 'blocked';
+  let operationalMsg = '';
+  let prefixMismatchWarning = '';
+
+  if (zeroOError) {
+    operationalStatus = 'zero_o_error';
+    operationalMsg = 'Terdeteksi huruf "O" pada posisi angka — pastikan menggunakan angka nol ("0").';
+  } else if (!spcClean || spcClean.length !== 5) {
+    operationalStatus = 'incomplete_spc';
+    operationalMsg = typeDef.isPattern
+      ? `Isi kode aktual 5 karakter untuk ${typeDef.label} (pola referensi: ${typeDef.pattern}).`
+      : `Kode Sub Profit Center wajib 5 karakter.`;
+  } else if (hasPlaceholderX) {
+    operationalStatus = 'placeholder_x';
+    operationalMsg = `"${spcClean}" masih berupa pola referensi (mengandung X). Ganti dengan kode aktual unit dari master resmi sebelum menyalin BPH operasional.`;
+  } else if (!isOfficialYyyCode(yyyClean, patternYyy)) {
+    operationalStatus = yyyClean.length < 3 ? 'missing_yyy' : 'unregistered_yyy';
+    operationalMsg = yyyClean.length < 3
+      ? 'Kode YYY belum tersedia pada pola ini. Pilih kode resmi dari Referensi Kode Aktivitas atau lengkapi Master.'
+      : `Kode YYY "${yyyClean}" tidak terdaftar pada Referensi Kode Aktivitas resmi.`;
+  } else if (!descStructOk) {
+    operationalStatus = 'missing_desc';
+    operationalMsg = 'Isi deskripsi aktivitas secara singkat dan jelas setelah kode YYY.';
+  } else if (!isConcreteOfficial && !confirmed) {
+    operationalStatus = 'unconfirmed';
+    operationalMsg = `Konfirmasi bahwa "${spcClean}" adalah kode aktual resmi unit Anda agar BPH dapat disalin.`;
+  } else {
+    operationalValid = true;
+    operationalStatus = 'ready';
+    operationalMsg = isConcreteOfficial
+      ? `Kode tetap resmi ${spcClean} & YYY ${yyyClean} siap digunakan di SAP/BPH.`
+      : `Kode unit aktual ${spcClean} (terkonfirmasi) & YYY ${yyyClean} siap digunakan di SAP/BPH.`;
+  }
+
+  if (spcClean.length === 5 && !hasPlaceholderX && !zeroOError) {
+    if (typeDef.isPattern && !spcClean.startsWith(typeDef.prefix)) {
+      prefixMismatchWarning = `Catatan: kode "${spcClean}" tidak diawali "${typeDef.prefix}" (${typeDef.label}). Pastikan sesuai master resmi.`;
     }
   }
 
-  if (input) {
-    input.value = initialQuery;
-    setTimeout(() => {
-      input.focus();
-      if (initialQuery) input.select();
-    }, 60);
-  }
-
-  handleSmartSearch(initialQuery);
+  return {
+    typeDef,
+    spcClean,
+    displaySpc,
+    yyyClean,
+    descClean,
+    formattedText: formattedText.trimEnd(),
+    zeroOError,
+    hasPlaceholderX,
+    isConcreteOfficial,
+    prefixMismatchWarning,
+    structure: {
+      valid: structureValid,
+      message: structureMsg
+    },
+    operational: {
+      valid: operationalValid,
+      status: operationalStatus,
+      message: operationalMsg
+    },
+    canCopyOperational: structureValid && operationalValid
+  };
 }
 
-function closeSearchModal() {
-  const modal = document.getElementById('searchModal');
-  if (modal) modal.classList.add('hidden');
-}
-
-function getSavedSubProfitCenter() {
-  return currentGlobalSpc || 'V0001';
-}
-
-function setGlobalSubProfitCenter(value) {
-  const customInput = document.getElementById('globalSpcCustom');
-  if (value === 'CUSTOM') {
-    if (customInput) {
-      customInput.classList.remove('hidden');
-      customInput.value = currentGlobalSpc || 'V0001';
-      customInput.focus();
-    }
-    return;
-  }
-
-  if (customInput) customInput.classList.add('hidden');
-  currentGlobalSpc = (value || 'V0001').toUpperCase().trim().slice(0, 5);
-  localStorage.setItem(STORAGE_KEY_SPC, currentGlobalSpc);
-
-  const settingSelect = document.getElementById('settingDefaultSpc');
-  if (settingSelect && settingSelect.value !== currentGlobalSpc) {
-    settingSelect.value = currentGlobalSpc;
-  }
-
-  document.querySelectorAll('.card-spc-input').forEach(inp => {
-    inp.value = currentGlobalSpc;
-    const cardId = inp.dataset.cardId;
-    if (cardId) updateCardBphPreview(cardId);
-  });
-}
-
-function setCustomGlobalSpc(val) {
-  const cleaned = (val || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-  const customInput = document.getElementById('globalSpcCustom');
-  if (customInput && customInput.value !== cleaned) customInput.value = cleaned;
-
-  if (cleaned.length === 5) {
-    currentGlobalSpc = cleaned;
-    localStorage.setItem(STORAGE_KEY_SPC, currentGlobalSpc);
-    document.querySelectorAll('.card-spc-input').forEach(inp => {
-      inp.value = currentGlobalSpc;
-      const cardId = inp.dataset.cardId;
-      if (cardId) updateCardBphPreview(cardId);
-    });
-  }
-}
-
+// =========================================================================
+// STAGE 1: MEMOIZED SEARCH INDEX & SMART SEARCH ENGINE
+// =========================================================================
 let _leafAccountsCache = null;
 let _leafAccountsSrcRef = null;
 let _leafAccountsActLen = -1;
 let _smartSearchDebounceTimer = null;
 
-/**
- * Ambil seluruh pola dari Master GL Reference dalam bentuk terstruktur (Memoized per snapshot)
- */
+const searchState = {
+  query: '',
+  tab: 'all', // 'all' | 'gl' | 'yyy' | 'bph'
+  results: [],
+  visibleLimit: SEARCH_PAGE_SIZE,
+  activeIndex: 0
+};
+
 function getAllLeafAccounts() {
   const flatList = (typeof getActiveCoaFlatList === 'function') ? getActiveCoaFlatList() : [];
   const actLen = Array.isArray(window.appState.activityCodes) ? window.appState.activityCodes.length : 0;
@@ -125,463 +331,595 @@ function getAllLeafAccounts() {
   _leafAccountsSrcRef = flatList;
   _leafAccountsActLen = actLen;
   _leafAccountsCache = flatList.map(item => {
-    const groupCode = (item.glAccount || '').slice(0, 3) || '720';
+    const code = String(item.glAccount || '');
+    const groupCode = code.slice(0, 3) || '720';
     const color = groupCode.startsWith('70') ? 'emerald' : groupCode.startsWith('71') ? 'indigo' : 'blue';
-    const yyyMeaning = (item.kodeYYY && typeof getActivityCodeDescription === 'function')
-      ? getActivityCodeDescription(item.kodeYYY)
+    const kodeYYY = String(item.kodeYYY || '').toUpperCase();
+    const yyyMeaning = (kodeYYY && typeof getActivityCodeDescription === 'function')
+      ? getActivityCodeDescription(kodeYYY)
       : '';
+    const name = item.namaGLAccount || item.aktivitasInti || '';
+    const aktivitasInti = item.aktivitasInti || item.namaGLAccount || '';
+    const kategoriBab = item.kategoriBab || `BAB ${groupCode}`;
+    const detail = item.konteksPilihan || '';
+    const templateBPH = item.templateBPH || '';
+    const example = item.contohBPHRiil || '';
+    const tax = item.catatanAuditPajak || '';
 
     return {
       idPola: item.idPola || '',
-      code: item.glAccount || '',
-      name: item.namaGLAccount || item.aktivitasInti || '',
-      aktivitasInti: item.aktivitasInti || item.namaGLAccount || '',
+      code,
+      name,
+      aktivitasInti,
       groupCode,
-      kategoriBab: item.kategoriBab || `BAB ${groupCode}`,
-      kodeYYY: item.kodeYYY || '',
+      kategoriBab,
+      kodeYYY,
       yyyMeaning,
-      statusKode: item.statusKode || (item.kodeYYY ? 'LENGKAP' : 'PERLU_KODE_YYY'),
-      detail: item.konteksPilihan || '',
-      templateBPH: item.templateBPH || '',
-      example: item.contohBPHRiil || '',
-      tax: item.catatanAuditPajak || 'Bukan Obyek PPh',
-      skorPopularitas: item.skorPopularitas || 0,
-      color
+      statusKode: item.statusKode || (kodeYYY ? 'LENGKAP' : 'PERLU_KODE_YYY'),
+      detail,
+      templateBPH,
+      example,
+      tax,
+      skorPopularitas: Number(item.skorPopularitas) || 0,
+      color,
+      // Pre-computed lowercase fields untuk zero-allocation keystroke scoring
+      _idL: String(item.idPola || '').toLowerCase(),
+      _aktL: aktivitasInti.toLowerCase(),
+      _nameL: name.toLowerCase(),
+      _yyyL: kodeYYY.toLowerCase(),
+      _yyyDescL: yyyMeaning.toLowerCase(),
+      _detailL: detail.toLowerCase(),
+      _tplL: templateBPH.toLowerCase(),
+      _exL: example.toLowerCase(),
+      _katL: kategoriBab.toLowerCase()
     };
   });
   return _leafAccountsCache;
 }
 
-/**
- * Debounced input wrapper agar ketikan cepat di Android tetap 60fps
- */
+function updateSearchFooterStatus() {
+  const el = document.getElementById('searchFooterDbStatus');
+  if (!el) return;
+  const totalPatterns = getAllLeafAccounts().length;
+  const totalYyy = Array.isArray(window.appState?.activityCodes) ? window.appState.activityCodes.length : 0;
+  const syncState = window.appState?.syncMeta?.state;
+  const syncLabel = syncState === 'live' ? 'Live' : syncState === 'cache' ? 'Cache' : 'Master';
+  el.textContent = `${totalPatterns} pola COA · ${totalYyy} kode YYY · ${syncLabel}`;
+}
+
+function openSearchModal(initialQuery = '') {
+  const modal = document.getElementById('searchModal');
+  const input = document.getElementById('smartSearchInput');
+  if (!modal) return;
+
+  modal.classList.remove('hidden');
+  document.body.classList.add('overflow-hidden');
+
+  searchState.visibleLimit = SEARCH_PAGE_SIZE;
+  searchState.activeIndex = 0;
+  updateSearchFooterStatus();
+  updateSearchTabButtons();
+
+  if (input) {
+    input.value = initialQuery || '';
+    toggleSearchClearBtn(input.value);
+    requestAnimationFrame(() => {
+      input.focus();
+      if (initialQuery) input.select();
+    });
+  }
+
+  runSmartSearchNow(initialQuery || '');
+}
+
+function closeSearchModal() {
+  const modal = document.getElementById('searchModal');
+  if (modal) modal.classList.add('hidden');
+  const bphModal = document.getElementById('bphGeneratorModal');
+  if (!bphModal || bphModal.classList.contains('hidden')) {
+    document.body.classList.remove('overflow-hidden');
+  }
+}
+
+function toggleSearchClearBtn(val) {
+  const btn = document.getElementById('smartSearchClearBtn');
+  if (!btn) return;
+  btn.classList.toggle('hidden', !String(val || '').length);
+}
+
+function clearSmartSearchInput() {
+  const input = document.getElementById('smartSearchInput');
+  if (input) {
+    input.value = '';
+    input.focus();
+  }
+  toggleSearchClearBtn('');
+  runSmartSearchNow('');
+}
+
+function updateSearchTabButtons() {
+  document.querySelectorAll('#searchFilterTabs [data-search-tab]').forEach(btn => {
+    const isAct = btn.getAttribute('data-search-tab') === searchState.tab;
+    btn.classList.toggle('is-active', isAct);
+    btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+  });
+}
+
+function setSmartSearchTab(tabKey) {
+  if (!['all', 'gl', 'yyy', 'bph'].includes(tabKey)) return;
+  searchState.tab = tabKey;
+  searchState.visibleLimit = SEARCH_PAGE_SIZE;
+  searchState.activeIndex = 0;
+  updateSearchTabButtons();
+  runSmartSearchNow(searchState.query);
+}
+
 function handleSmartSearch(rawQuery) {
   const val = String(rawQuery || '');
+  searchState.query = val;
+  toggleSearchClearBtn(val);
+
   if (!val.trim()) {
     clearTimeout(_smartSearchDebounceTimer);
     runSmartSearchNow('');
     return;
   }
   clearTimeout(_smartSearchDebounceTimer);
-  _smartSearchDebounceTimer = setTimeout(() => runSmartSearchNow(val), 90);
+  _smartSearchDebounceTimer = setTimeout(() => runSmartSearchNow(val), 85);
 }
 
-/**
- * Mesin Pencarian Cerdas Master GL Reference + Referensi Kode Aktivitas
- */
+function handleSmartSearchKeydown(event) {
+  if (event.key === 'ArrowDown') {
+    if (!searchState.results.length) return;
+    event.preventDefault();
+    const maxIdx = Math.min(searchState.results.length, searchState.visibleLimit) - 1;
+    searchState.activeIndex = searchState.activeIndex < maxIdx ? searchState.activeIndex + 1 : 0;
+    syncActiveSearchCardHighlight();
+  } else if (event.key === 'ArrowUp') {
+    if (!searchState.results.length) return;
+    event.preventDefault();
+    const maxIdx = Math.min(searchState.results.length, searchState.visibleLimit) - 1;
+    searchState.activeIndex = searchState.activeIndex > 0 ? searchState.activeIndex - 1 : maxIdx;
+    syncActiveSearchCardHighlight();
+  } else if (event.key === 'Enter') {
+    if (!searchState.results.length) return;
+    event.preventDefault();
+    const chosen = searchState.results[searchState.activeIndex] || searchState.results[0];
+    if (chosen) {
+      if (searchState.query.trim()) saveRecentSearchQuery(searchState.query.trim());
+      openBphGenerator(chosen.idPola || chosen.code);
+    }
+  }
+}
+
+function syncActiveSearchCardHighlight() {
+  const container = document.getElementById('smartSearchResultsContainer');
+  if (!container) return;
+  const cards = container.querySelectorAll('[data-search-idx]');
+  cards.forEach(card => {
+    const idx = Number(card.getAttribute('data-search-idx'));
+    const active = idx === searchState.activeIndex;
+    card.classList.toggle('is-active', active);
+    if (active) {
+      card.scrollIntoView({ block: 'nearest' });
+    }
+  });
+}
+
+function scorePatternsForSearch(rawQuery, tab) {
+  const query = String(rawQuery || '').trim().toLowerCase();
+  const queryDigits = query.replace(/[^0-9]/g, '');
+  const queryTokens = query.split(/\s+/).filter(Boolean);
+  const allPatterns = getAllLeafAccounts();
+  const keywords = window.intentKeywords || [];
+
+  const matchedIntents = (tab === 'all' || tab === 'bph')
+    ? keywords.filter(k => Array.isArray(k.trigger) && k.trigger.some(t => query.includes(t) || t.includes(query)))
+    : [];
+
+  const results = [];
+
+  for (let i = 0; i < allPatterns.length; i++) {
+    const acc = allPatterns[i];
+    let score = 0;
+    let matchReason = '';
+
+    if (tab === 'gl') {
+      if (queryDigits.length >= 2 && acc.code === queryDigits) {
+        score += 220;
+        matchReason = 'GL Persis';
+      } else if (queryDigits.length >= 2 && acc.code.startsWith(queryDigits)) {
+        score += 170;
+        matchReason = 'Awalan GL';
+      } else if (queryDigits.length >= 3 && acc.code.includes(queryDigits)) {
+        score += 130;
+        matchReason = 'Nomor GL';
+      }
+      if (acc._nameL === query) {
+        score += 140;
+        matchReason = matchReason || 'Nama GL Persis';
+      } else if (acc._nameL.includes(query)) {
+        score += 85;
+        matchReason = matchReason || 'Nama GL';
+      } else if (acc._katL.includes(query)) {
+        score += 40;
+        matchReason = matchReason || 'BAB COA';
+      }
+    } else if (tab === 'yyy') {
+      if (acc._yyyL && acc._yyyL === query) {
+        score += 220;
+        matchReason = `Kode ${acc.kodeYYY}`;
+      } else if (acc._yyyL && acc._yyyL.startsWith(query)) {
+        score += 150;
+        matchReason = `Kode ${acc.kodeYYY}`;
+      } else if (acc._yyyL && acc._yyyL.includes(query)) {
+        score += 100;
+        matchReason = `Kode ${acc.kodeYYY}`;
+      }
+      if (acc._yyyDescL && acc._yyyDescL.includes(query)) {
+        score += 95;
+        matchReason = matchReason || `Arti ${acc.kodeYYY}`;
+      }
+      if (score === 0 && acc.kodeYYY && acc._aktL.includes(query)) {
+        score += 45;
+        matchReason = `Aktivitas (${acc.kodeYYY})`;
+      }
+    } else if (tab === 'bph') {
+      if (acc._aktL === query) {
+        score += 160;
+        matchReason = 'Aktivitas Persis';
+      } else if (acc._aktL.includes(query)) {
+        score += 110;
+        matchReason = 'Aktivitas BPH';
+      }
+      if (acc._tplL.includes(query) || acc._exL.includes(query)) {
+        score += 85;
+        matchReason = matchReason || 'Contoh Teks BPH';
+      }
+      if (acc._detailL.includes(query)) {
+        score += 50;
+        matchReason = matchReason || 'Konteks BPH';
+      }
+      if (queryTokens.length > 1 && queryTokens.every(tok => tok.length >= 2 && (acc._aktL.includes(tok) || acc._exL.includes(tok) || acc._detailL.includes(tok)))) {
+        score += 75;
+        matchReason = matchReason || 'Kata Kunci BPH';
+      }
+      for (let m = 0; m < matchedIntents.length; m++) {
+        const intent = matchedIntents[m];
+        if ((intent.coa && acc.code === intent.coa) || (intent.activityCode && acc.kodeYYY === intent.activityCode)) {
+          score += 55;
+          matchReason = matchReason || 'Intent BPH';
+        }
+      }
+    } else {
+      // Tab 'all': prioritas tertinggi exact GL Account & exact Kode YYY
+      if (queryDigits.length >= 4 && acc.code === queryDigits) {
+        score += 240;
+        matchReason = 'GL Account Persis';
+      } else if (queryDigits.length >= 4 && acc.code.startsWith(queryDigits)) {
+        score += 190;
+        matchReason = 'Awalan GL Account';
+      } else if (queryDigits.length >= 4 && acc.code.includes(queryDigits)) {
+        score += 145;
+        matchReason = 'Nomor GL Account';
+      }
+
+      if (acc._yyyL && acc._yyyL === query) {
+        score += 230;
+        matchReason = matchReason || `Kode ${acc.kodeYYY}`;
+      } else if (acc._idL === query) {
+        score += 200;
+        matchReason = matchReason || 'ID Pola';
+      }
+
+      if (acc._aktL === query) {
+        score += 140;
+        matchReason = matchReason || 'Aktivitas Persis';
+      } else if (acc._aktL.includes(query)) {
+        score += 95;
+        matchReason = matchReason || 'Aktivitas';
+      } else if (queryTokens.length > 1 && queryTokens.every(tok => tok.length >= 2 && (acc._aktL.includes(tok) || acc._nameL.includes(tok) || acc._detailL.includes(tok) || acc._exL.includes(tok)))) {
+        score += 80;
+        matchReason = matchReason || 'Kata Kunci';
+      } else if (queryTokens.some(tok => tok.length > 2 && acc._aktL.includes(tok))) {
+        score += 42;
+        matchReason = matchReason || 'Aktivitas';
+      }
+
+      for (let m = 0; m < matchedIntents.length; m++) {
+        const intent = matchedIntents[m];
+        const glMatch = intent.coa && acc.code === intent.coa;
+        const yyyMatch = intent.activityCode && acc.kodeYYY === intent.activityCode;
+        if (glMatch && yyyMatch) {
+          score += 80;
+          matchReason = matchReason || 'Smart Intent';
+        } else if (glMatch || yyyMatch) {
+          score += 45;
+          matchReason = matchReason || 'Smart Intent';
+        }
+      }
+
+      if (acc._nameL.includes(query)) {
+        score += 58;
+        matchReason = matchReason || 'Nama GL';
+      }
+      if (acc._yyyDescL && acc._yyyDescL.includes(query)) {
+        score += 54;
+        matchReason = matchReason || `Arti ${acc.kodeYYY}`;
+      }
+      if (acc._detailL.includes(query)) {
+        score += 34;
+        matchReason = matchReason || 'Konteks';
+      }
+      if (acc._exL.includes(query)) {
+        score += 30;
+        matchReason = matchReason || 'Contoh BPH';
+      }
+      if (acc._katL.includes(query)) {
+        score += 24;
+        matchReason = matchReason || 'Kategori BAB';
+      }
+    }
+
+    if (score > 0) {
+      if (acc.skorPopularitas > 0) {
+        score += Math.min(16, Math.log10(acc.skorPopularitas + 1) * 6);
+      }
+      results.push({ ...acc, score, matchReason });
+    }
+  }
+
+  results.sort((a, b) => b.score - a.score);
+  return results;
+}
+
+function renderSearchDiscoveryState(container, statsEl) {
+  const recentQueries = loadRecentSearchQueries();
+  if (statsEl) {
+    const tabHint = searchState.tab === 'gl'
+      ? 'Filter GL Account'
+      : searchState.tab === 'yyy'
+        ? 'Filter Kode YYY'
+        : searchState.tab === 'bph'
+          ? 'Filter Teks BPH'
+          : 'Siap mencari';
+    statsEl.textContent = tabHint;
+  }
+
+  const recentSection = recentQueries.length > 0 ? `
+    <section class="space-y-2">
+      <div class="flex items-center justify-between">
+        <h4 class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">Pencarian Terakhir</h4>
+        <button type="button" onclick="clearRecentSearchQueries()" class="text-[11px] font-medium text-slate-400 hover:text-rose-500 transition-colors">Hapus</button>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        ${recentQueries.map(q => {
+          const safeQ = escSearchHtml(q).replace(/'/g, "\\'");
+          return `
+            <button type="button" onclick="selectQuickSearchTag('${safeQ}')" class="ef-btn-press inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-[#151F30] border border-slate-200 dark:border-[#28364C] text-slate-700 dark:text-[#F1F5F9] hover:border-[#2563EB] transition-colors">
+              <i data-lucide="clock" class="w-3 h-3 text-slate-400 dark:text-[#94A3B8]"></i>
+              <span>${escSearchHtml(q)}</span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </section>
+  ` : '';
+
+  container.innerHTML = `
+    <div class="space-y-4">
+      ${recentSection}
+
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h4 class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">Pencarian Populer</h4>
+          <span class="text-[10px] font-mono text-slate-400 dark:text-[#94A3B8]">1-Klik Cari</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+          ${POPULAR_SEARCH_ITEMS.map(item => `
+            <button
+              type="button"
+              onclick="selectQuickSearchTag('${item.q}')"
+              class="ef-btn-press ef-search-card rounded-xl px-3 py-2.5 text-left flex items-center gap-2.5 min-h-[48px] group"
+            >
+              <span class="w-7 h-7 rounded-lg bg-blue-500/10 text-[#2563EB] dark:text-[#60A5FA] flex items-center justify-center flex-shrink-0">
+                <i data-lucide="${item.icon}" class="w-3.5 h-3.5"></i>
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block text-xs font-semibold text-slate-800 dark:text-[#F1F5F9] leading-tight break-words">${item.label}</span>
+                <span class="block text-[10px] font-mono text-slate-400 dark:text-[#94A3B8] mt-0.5">${item.code}</span>
+              </span>
+            </button>
+          `).join('')}
+        </div>
+      </section>
+    </div>
+  `;
+
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons(container, true);
+}
+
+function buildSearchResultCardHtml(item, idx) {
+  const isActive = idx === searchState.activeIndex;
+  const hasValidYyy = item.kodeYYY.length === 3;
+  const isTaxSubject = item.tax && item.tax.toLowerCase().includes('obyek pph') && !item.tax.toLowerCase().includes('bukan');
+  const showTaxBadge = Boolean(item.tax && item.tax !== '-');
+
+  const taxBadgeCls = isTaxSubject
+    ? 'bg-amber-500/12 text-amber-600 dark:text-[#FBBF24] border-amber-500/30 font-semibold'
+    : 'bg-emerald-500/10 text-emerald-600 dark:text-[#34D399] border-emerald-500/20';
+
+  const safeCode = escSearchHtml(item.code).replace(/'/g, "\\'");
+  const safeId = escSearchHtml(item.idPola || item.code).replace(/'/g, "\\'");
+  const safeName = escSearchHtml(item.aktivitasInti || item.name).replace(/'/g, "\\'");
+  const safeYyy = escSearchHtml(item.kodeYYY).replace(/'/g, "\\'");
+  const isFav = typeof isFavoriteAccount === 'function' && isFavoriteAccount(item.code);
+
+  return `
+    <article
+      data-search-idx="${idx}"
+      onmouseenter="setSearchHoverIndex(${idx})"
+      class="ef-search-card ${isActive ? 'is-active' : ''} rounded-xl p-3 md:px-4 md:py-3 space-y-2.5"
+    >
+      <div class="flex flex-col md:flex-row md:items-start justify-between gap-2">
+        <div class="min-w-0 space-y-1 flex-1">
+          <!-- Nama Aktivitas (TANPA TRUNCATION) -->
+          <h3 class="text-[13.5px] md:text-sm font-semibold text-slate-900 dark:text-[#F1F5F9] leading-snug break-words">
+            ${escSearchHtml(item.aktivitasInti)}
+          </h3>
+          <!-- Nama GL + Full 11-digit GL Account -->
+          <div class="flex items-center flex-wrap gap-x-2 gap-y-1 text-xs">
+            <span class="font-mono font-bold text-[#2563EB] dark:text-[#60A5FA] tracking-tight select-all">${escSearchHtml(item.code)}</span>
+            <span class="text-slate-300 dark:text-[#28364C]">&bull;</span>
+            <span class="text-slate-600 dark:text-[#94A3B8] break-words">${escSearchHtml(item.name)}</span>
+          </div>
+          <!-- Badges: Kode YYY, Kategori BAB, Pajak/Audit -->
+          <div class="flex items-center flex-wrap gap-1.5 pt-0.5">
+            ${hasValidYyy
+              ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-blue-500/12 text-[#2563EB] dark:text-[#60A5FA] border border-blue-500/25" title="${escSearchHtml(item.yyyMeaning || 'Kode Aktivitas Resmi')}">${escSearchHtml(item.kodeYYY)}${item.yyyMeaning ? ` · ${escSearchHtml(item.yyyMeaning.slice(0, 26))}${item.yyyMeaning.length > 26 ? '…' : ''}` : ''}</span>`
+              : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-amber-500/12 text-amber-600 dark:text-[#FBBF24] border border-amber-500/30">Perlu YYY</span>`}
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 dark:bg-[#080E1C] text-slate-600 dark:text-[#94A3B8] border border-slate-200 dark:border-[#28364C]">${escSearchHtml(item.kategoriBab)}</span>
+            ${showTaxBadge ? `<span class="px-2 py-0.5 rounded-md text-[10px] border ${taxBadgeCls}">${escSearchHtml(item.tax)}</span>` : ''}
+          </div>
+        </div>
+
+        <!-- Primary & Utility Actions -->
+        <div class="flex items-center justify-between md:justify-end gap-1.5 pt-2 md:pt-0 border-t md:border-t-0 border-slate-200/70 dark:border-[#28364C] flex-shrink-0 flex-wrap">
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              onclick="copySearchResultGl('${safeCode}', this)"
+              class="ef-copy-pulse ef-btn-press min-h-[34px] px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-[#080E1C] border border-slate-200 dark:border-[#28364C] text-slate-700 dark:text-[#F1F5F9] hover:border-[#60A5FA] text-[11px] font-semibold inline-flex items-center gap-1"
+              title="Salin Nomor GL Account"
+            >
+              <i data-lucide="copy" class="w-3.5 h-3.5 text-slate-400 dark:text-[#94A3B8]"></i>
+              <span>Copy GL</span>
+            </button>
+
+            <button
+              type="button"
+              onclick="toggleSearchCardFavorite('${safeCode}', '${safeName}', '${item.groupCode}', '${safeYyy}', '${safeId}', this)"
+              class="ef-btn-press min-h-[34px] min-w-[34px] px-2 py-1.5 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center transition-colors ${isFav ? 'bg-amber-500/12 border-amber-500/35 text-amber-500' : 'bg-slate-100 dark:bg-[#080E1C] border-slate-200 dark:border-[#28364C] text-slate-500 dark:text-[#94A3B8] hover:text-amber-500'}"
+              title="${isFav ? 'Hapus dari Favorit' : 'Simpan ke Favorit'}"
+              aria-label="Favorit"
+            >
+              <i data-lucide="star" class="w-3.5 h-3.5 ${isFav ? 'fill-amber-400 text-amber-400' : ''}"></i>
+            </button>
+
+            <button
+              type="button"
+              onclick="openSearchResultDetail('${safeId}', '${safeCode}')"
+              class="ef-btn-press min-h-[34px] px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-[#080E1C] border border-slate-200 dark:border-[#28364C] text-slate-700 dark:text-[#F1F5F9] hover:border-[#60A5FA] text-[11px] font-semibold inline-flex items-center gap-1"
+              title="Lihat Detail Referensi"
+            >
+              <i data-lucide="info" class="w-3.5 h-3.5 text-slate-400 dark:text-[#94A3B8]"></i>
+              <span>Detail</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onclick="openSearchResultBph('${safeId}', '${safeCode}')"
+            class="ef-btn-press min-h-[34px] px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-500 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 shadow-sm"
+          >
+            <i data-lucide="file-badge-2" class="w-3.5 h-3.5"></i>
+            <span>Buat BPH</span>
+          </button>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function renderSearchResultsList(container, statsEl) {
+  const total = searchState.results.length;
+  const visible = searchState.results.slice(0, searchState.visibleLimit);
+  const remaining = Math.max(0, total - visible.length);
+
+  if (statsEl) {
+    statsEl.textContent = total > visible.length
+      ? `${visible.length} dari ${total} hasil`
+      : `${total} hasil`;
+  }
+
+  if (total === 0) {
+    const safeQ = escSearchHtml(searchState.query).replace(/'/g, "\\'");
+    container.innerHTML = `
+      <div class="ef-search-surface rounded-2xl border p-6 text-center space-y-3">
+        <div class="w-11 h-11 rounded-xl bg-amber-500/12 text-amber-500 dark:text-[#FBBF24] flex items-center justify-center mx-auto">
+          <i data-lucide="search-x" class="w-5 h-5"></i>
+        </div>
+        <div class="space-y-1">
+          <h4 class="text-sm font-semibold text-slate-900 dark:text-[#F1F5F9]">Akun atau Pola Tidak Ditemukan</h4>
+          <p class="text-xs text-slate-500 dark:text-[#94A3B8] max-w-sm mx-auto">
+            Tidak ada hasil untuk <em>"${escSearchHtml(searchState.query)}"</em> pada filter ini.
+          </p>
+        </div>
+        <div class="flex items-center justify-center gap-2 flex-wrap pt-1">
+          ${searchState.tab !== 'all' ? `
+            <button type="button" onclick="setSmartSearchTab('all')" class="ef-btn-press px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-[#151F30] border border-slate-200 dark:border-[#28364C] text-xs font-semibold text-slate-700 dark:text-[#F1F5F9]">
+              Cari di Semua
+            </button>
+          ` : ''}
+          <button type="button" onclick="closeSearchModal(); openContributeModal('ADD_PATTERN', { aktivitasInti: '${safeQ}' });" class="ef-btn-press px-3.5 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center gap-1.5">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Tambah Pola Baru</span>
+          </button>
+        </div>
+      </div>
+    `;
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons(container, true);
+    return;
+  }
+
+  const loadMoreHtml = remaining > 0 ? `
+    <div class="pt-1 flex justify-center">
+      <button type="button" onclick="loadMoreSearchResults()" class="ef-btn-press px-4 py-2 rounded-xl bg-slate-100 dark:bg-[#151F30] border border-slate-200 dark:border-[#28364C] text-xs font-semibold text-slate-700 dark:text-[#F1F5F9] hover:border-[#2563EB] transition-colors">
+        Muat ${Math.min(SEARCH_PAGE_SIZE, remaining)} hasil lagi (sisa ${remaining})
+      </button>
+    </div>
+  ` : '';
+
+  container.innerHTML = `<div class="space-y-2">${visible.map((item, idx) => buildSearchResultCardHtml(item, idx)).join('')}</div>${loadMoreHtml}`;
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons(container, true);
+}
+
 function runSmartSearchNow(rawQuery) {
   const container = document.getElementById('smartSearchResultsContainer');
   const statsEl = document.getElementById('searchResultStats');
   if (!container) return;
 
-  const query = (rawQuery || '').trim().toLowerCase();
-  const queryDigits = query.replace(/[^0-9]/g, '');
-  const allPatterns = getAllLeafAccounts();
-  const keywords = window.intentKeywords || [];
+  updateSearchFooterStatus();
+  searchState.query = String(rawQuery || '');
+  searchState.visibleLimit = SEARCH_PAGE_SIZE;
+  searchState.activeIndex = 0;
 
-  // Tampilan Kosong (Pencarian Populer Cabang)
-  if (!query) {
-    if (statsEl) statsEl.textContent = `Tersedia ${allPatterns.length} pola BPH & ${(window.appState.activityCodes || []).length} kode YYY. Pilih topik atau ketik kata kunci:`;
-    const popularTags = [
-      { q: 'makan lembur', icon: 'utensils', label: 'Makan Lembur (CAF)' },
-      { q: 'air mineral', icon: 'droplets', label: 'Air Mineral / Galon' },
-      { q: 'cleaning service', icon: 'sparkles', label: 'Cleaning Service (CSE)' },
-      { q: 'cuci wearpack', icon: 'shirt', label: 'Cuci Wearpack (CUC)' },
-      { q: 'solar genset', icon: 'fuel', label: 'Solar Genset (GNS)' },
-      { q: 'listrik pln', icon: 'zap', label: 'Listrik PLN (PLN)' },
-      { q: 'kirim unit', icon: 'truck', label: 'Kirim Unit (SHP)' },
-      { q: 'atk', icon: 'file-text', label: 'ATK Kantor (ATK)' },
-      { q: 'pameran', icon: 'megaphone', label: 'Pameran / Movex (EXH)' },
-      { q: 'iklan', icon: 'radio', label: 'Iklan & Promosi (ADV)' },
-      { q: 'meeting', icon: 'users', label: 'Meeting & Akomodasi (MET)' },
-      { q: 'servis ac', icon: 'wind', label: 'Servis & Perbaikan (RPR)' }
-    ];
-
-    container.innerHTML = `
-      <div class="space-y-4 py-2 pb-8">
-        <div class="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-xs shadow-sm">
-          <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
-            <div class="flex items-center gap-2 font-bold text-blue-600 dark:text-blue-400">
-              <i data-lucide="sparkles" class="w-4 h-4 flex-shrink-0"></i>
-              <span class="text-xs uppercase tracking-wide">Kamus Master GL Reference & Generator Text BPH</span>
-            </div>
-            <button onclick="closeSearchModal(); openContributeModal('ADD_PATTERN');" class="px-2.5 py-1 rounded-lg bg-blue-600/15 hover:bg-blue-600/25 text-blue-600 dark:text-blue-300 font-semibold text-[11px] inline-flex items-center gap-1 transition-colors">
-              <i data-lucide="plus" class="w-3 h-3"></i>
-              <span>Tambah Pola Baru</span>
-            </button>
-          </div>
-          <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
-            Ketik aktivitas operasional, nomor GL Account, atau kode 3-huruf YYY (contoh: <em>"makan lembur"</em>, <em>"solar genset"</em>, <em>"cuci wearpack"</em>, <em>"SHP"</em>, <em>"72206000000"</em>).
-          </p>
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between mb-2.5">
-            <h4 class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider font-mono">
-              Pencarian Populer Cabang:
-            </h4>
-            <span class="text-[10px] text-slate-400 font-mono">1-Klik Langsung Cari</span>
-          </div>
-          <div class="flex flex-wrap gap-2 text-xs">
-            ${popularTags.map(t => `
-              <button onclick="selectQuickSearchTag('${t.q}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-panel hover:bg-blue-600 hover:text-white transition-all text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 active:scale-95 shadow-sm group">
-                <i data-lucide="${t.icon}" class="w-3.5 h-3.5 text-blue-500 group-hover:text-white transition-colors"></i>
-                <span>${t.label}</span>
-              </button>
-            `).join('')}
-          </div>
-        </div>
-      </div>
-    `;
-    if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+  if (!searchState.query.trim()) {
+    searchState.results = [];
+    renderSearchDiscoveryState(container, statsEl);
     return;
   }
 
-  const queryTokens = query.split(/\s+/).filter(Boolean);
-
-  // Cari kecocokan intent global terlebih dahulu untuk boost kode YYY / GL Account yang relevan
-  const matchedIntents = keywords.filter(k =>
-    Array.isArray(k.trigger) && k.trigger.some(t => query.includes(t) || t.includes(query))
-  );
-
-  // Scoring Engine terhadap seluruh baris Master GL Reference
-  const scored = allPatterns.map(acc => {
-    let score = 0;
-    let matchReason = '';
-    let contextTip = '';
-
-    const aktLower = acc.aktivitasInti.toLowerCase();
-    const namaLower = acc.name.toLowerCase();
-    const yyyLower = acc.kodeYYY.toLowerCase();
-    const yyyDescLower = acc.yyyMeaning.toLowerCase();
-    const detailLower = acc.detail.toLowerCase();
-    const exampleLower = acc.example.toLowerCase();
-    const katLower = acc.kategoriBab.toLowerCase();
-
-    // 1. Exact ID_Pola atau GL_Account atau Kode_YYY
-    if (acc.idPola.toLowerCase() === query) {
-      score += 140;
-      matchReason = 'ID Pola Persis';
-    }
-    if (yyyLower && yyyLower === query) {
-      score += 130;
-      matchReason = `Kode Aktivitas ${acc.kodeYYY}`;
-    }
-    if (queryDigits.length >= 4 && acc.code.includes(queryDigits)) {
-      score += 120;
-      matchReason = 'Nomor GL Account SAP';
-    }
-
-    // 2. Kecocokan langsung pada Aktivitas_Inti
-    if (aktLower === query) {
-      score += 110;
-      matchReason = matchReason || 'Aktivitas Inti Persis';
-    } else if (aktLower.includes(query)) {
-      score += 80;
-      matchReason = matchReason || 'Aktivitas Inti Master GL';
-    } else if (queryTokens.length > 1 && queryTokens.every(tok => tok.length >= 2 && (aktLower.includes(tok) || namaLower.includes(tok) || detailLower.includes(tok)))) {
-      score += 70;
-      matchReason = matchReason || 'Semua Kata Kunci Cocok';
-    } else if (queryTokens.some(tok => tok.length > 2 && aktLower.includes(tok))) {
-      score += 38;
-      matchReason = matchReason || 'Kata Kunci Aktivitas';
-    }
-
-    // 3. Kecocokan Intent Bahasa Alami
-    matchedIntents.forEach(intent => {
-      const glMatch = intent.coa && acc.code === intent.coa;
-      const yyyMatch = intent.activityCode && acc.kodeYYY === intent.activityCode;
-      if (glMatch && yyyMatch) {
-        score += 75;
-        matchReason = matchReason || 'Smart Intent Matcher';
-        if (intent.contextTip) contextTip = intent.contextTip;
-      } else if (glMatch || yyyMatch) {
-        score += 45;
-        matchReason = matchReason || 'Smart Intent Matcher';
-        if (intent.contextTip) contextTip = intent.contextTip;
-      }
-    });
-
-    // 4. Nama GL, Arti Kode YYY, Konteks Pilihan, Contoh BPH Riil, Kategori BAB
-    if (namaLower.includes(query)) {
-      score += 50;
-      matchReason = matchReason || 'Nama GL Account';
-    }
-    if (yyyDescLower && yyyDescLower.includes(query)) {
-      score += 48;
-      matchReason = matchReason || `Referensi Kode ${acc.kodeYYY}`;
-    }
-    if (detailLower.includes(query)) {
-      score += 34;
-      matchReason = matchReason || 'Konteks Pilihan';
-    }
-    if (exampleLower.includes(query)) {
-      score += 30;
-      matchReason = matchReason || 'Contoh BPH Riil';
-    }
-    if (katLower.includes(query)) {
-      score += 22;
-      matchReason = matchReason || 'Kategori BAB';
-    }
-
-    // Bonus popularitas riil SAP (ringan, agar pola terpopuler di atas saat skor sama)
-    if (score > 0 && acc.skorPopularitas > 0) {
-      score += Math.min(18, Math.log10(acc.skorPopularitas + 1) * 7);
-    }
-
-    return { ...acc, score, matchReason, contextTip };
-  }).filter(item => item.score > 0);
-
-  scored.sort((a, b) => b.score - a.score);
-  const topResults = scored.slice(0, 35);
-
-  if (statsEl) {
-    statsEl.textContent = scored.length > topResults.length
-      ? `Menampilkan ${topResults.length} teratas dari ${scored.length} pola relevan untuk "${rawQuery}":`
-      : `Ditemukan ${scored.length} pola relevan untuk "${rawQuery}":`;
-  }
-
-  // Empty State dengan 1-Klik Tambah Pola Baru (Nama + NPK)
-  if (topResults.length === 0) {
-    const safeQ = escSearchHtml(rawQuery).replace(/'/g, "\\'");
-    container.innerHTML = `
-      <div class="p-8 text-center glass-panel rounded-3xl space-y-3.5 border border-slate-200/60 dark:border-white/10">
-        <div class="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center mx-auto">
-          <i data-lucide="search-x" class="w-6 h-6"></i>
-        </div>
-        <h4 class="font-bold text-sm text-slate-800 dark:text-slate-100">Pola BPH / Akun Belum Tersedia</h4>
-        <p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
-          Tidak ditemukan pola untuk <em>"${escSearchHtml(rawQuery)}"</em> di Master GL Reference. Anda dapat langsung menambahkannya dengan menyertakan Nama & NPK.
-        </p>
-        <div class="pt-2 flex justify-center gap-2 flex-wrap">
-          <button onclick="closeSearchModal(); openContributeModal('ADD_PATTERN', { aktivitasInti: '${safeQ}' });" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow-md transition-all inline-flex items-center gap-1.5">
-            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-            <span>Tambah Pola BPH Baru</span>
-          </button>
-          <button onclick="closeSearchModal(); switchView('coa');" class="px-4 py-2 rounded-xl glass-panel hover:text-blue-500 font-semibold text-xs transition-all inline-flex items-center gap-1.5">
-            <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
-            <span>Jelajahi Book</span>
-          </button>
-        </div>
-      </div>
-    `;
-    if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
-    return;
-  }
-
-  const activeSpc = getSavedSubProfitCenter();
-
-  container.innerHTML = topResults.map((item, idx) => {
-    const cardId = `c_${idx}`;
-    const activityCode = item.kodeYYY || '';
-    const hasValidYyy = activityCode.length === 3;
-    const initialDesc = item.aktivitasInti || item.name;
-    const initialBphText = hasValidYyy
-      ? `${activeSpc}-${activityCode} ${initialDesc}`
-      : `${activeSpc}- ${initialDesc}`;
-
-    const isTaxSubject = item.tax && item.tax.toLowerCase().includes('obyek pph') && !item.tax.toLowerCase().includes('bukan');
-    const taxBadgeCls = isTaxSubject
-      ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 font-bold'
-      : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-medium';
-
-    const glPillCls = item.color === 'indigo'
-      ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30'
-      : item.color === 'emerald'
-        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
-        : 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30';
-
-    const safeCode = escSearchHtml(item.code).replace(/'/g, "\\'");
-    const safeId = escSearchHtml(item.idPola).replace(/'/g, "\\'");
-    const safeName = escSearchHtml(item.aktivitasInti || item.name).replace(/'/g, "\\'");
-    const isFav = typeof isFavoriteAccount === 'function' && isFavoriteAccount(item.code);
-
-    return `
-      <div class="p-4 sm:p-5 rounded-3xl glass-panel space-y-3.5 border border-slate-200/60 dark:border-white/10 hover:border-blue-500/40 transition-all shadow-md">
-        <!-- LAYER 1: IDENTITAS GL & POLA -->
-        <div class="flex items-start justify-between flex-wrap gap-2 pb-2 border-b border-slate-200/50 dark:border-white/5">
-          <div class="space-y-1 min-w-0">
-            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-              <span class="px-2.5 py-1 rounded-xl font-mono font-bold text-sm sm:text-base ${glPillCls}">${escSearchHtml(item.code)}</span>
-              <span class="text-[10px] font-mono px-2 py-0.5 rounded-md font-bold bg-slate-500/10 text-slate-500 dark:text-slate-300 border border-slate-500/20">${escSearchHtml(item.idPola)}</span>
-              ${hasValidYyy
-                ? `<span class="text-[10px] font-mono px-2 py-0.5 rounded-full font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">YYY: ${escSearchHtml(activityCode)}</span>`
-                : `<button type="button" onclick="closeSearchModal(); openEditPatternModal('${safeId}')" class="text-[10px] font-mono px-2 py-0.5 rounded-full font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/25">+ Perlu Kode YYY</button>`}
-            </div>
-            <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug pt-0.5">${escSearchHtml(item.aktivitasInti)}</h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-              ${escSearchHtml(item.kategoriBab)} &rsaquo; <span class="font-semibold text-slate-700 dark:text-slate-200">${escSearchHtml(item.name)}</span>
-              ${item.yyyMeaning ? ` &bull; ${escSearchHtml(item.yyyMeaning)}` : ''}
-            </p>
-          </div>
-
-          <div class="flex items-center gap-1.5 flex-wrap self-start">
-            <span class="text-[10px] font-mono px-2 py-0.5 rounded-lg ${taxBadgeCls}">${escSearchHtml(item.tax)}</span>
-            ${item.skorPopularitas > 0 ? `<span class="text-[10px] font-mono px-2 py-0.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 font-semibold">${item.skorPopularitas}x SAP</span>` : ''}
-          </div>
-        </div>
-
-        <!-- LAYER 2: GENERATOR STANDAR TEXT BPH (XXXXX-YYY KETERANGAN) -->
-        <div class="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-blue-500/5 via-indigo-500/5 to-transparent border border-blue-500/20 space-y-2.5">
-          <div class="flex items-center justify-between flex-wrap gap-2">
-            <div class="flex items-center gap-1.5 text-blue-600 dark:text-blue-400 font-bold text-[11px] font-mono">
-              <i data-lucide="file-badge-2" class="w-3.5 h-3.5"></i>
-              <span>GENERATOR TEXT BPH (9-CHAR WAJIB):</span>
-            </div>
-            <div id="badge_${cardId}">
-              ${hasValidYyy
-                ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 9-Char BPH Valid</span>`
-                : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Isi Kode YYY 3 Huruf</span>`}
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
-            <div class="sm:col-span-3">
-              <label class="block text-[9px] font-mono text-slate-400 uppercase font-bold mb-0.5">SUB PROFIT CENTER:</label>
-              <input id="spc_${cardId}" type="text" maxlength="5" value="${escSearchHtml(activeSpc)}" data-card-id="${cardId}" oninput="updateCardBphPreview('${cardId}')" class="card-spc-input w-full glass-input text-xs font-mono font-bold uppercase text-center px-2 py-1.5 rounded-xl focus:outline-none">
-            </div>
-            <div class="sm:col-span-2">
-              <label class="block text-[9px] font-mono text-slate-400 uppercase font-bold mb-0.5">KODE YYY:</label>
-              <input id="act_${cardId}" type="text" maxlength="3" value="${escSearchHtml(activityCode)}" list="contribYyyDatalist" oninput="updateCardBphPreview('${cardId}')" class="w-full glass-input text-xs font-mono font-bold uppercase text-center px-2 py-1.5 rounded-xl focus:outline-none text-blue-600 dark:text-blue-400" placeholder="YYY">
-            </div>
-            <div class="sm:col-span-7">
-              <label class="block text-[9px] font-mono text-slate-400 uppercase font-bold mb-0.5">KETERANGAN TRANSAKSI:</label>
-              <input id="desc_${cardId}" type="text" value="${escSearchHtml(initialDesc)}" oninput="updateCardBphPreview('${cardId}')" class="w-full glass-input text-xs px-2.5 py-1.5 rounded-xl focus:outline-none">
-            </div>
-          </div>
-
-          <div class="flex items-center gap-2 pt-1">
-            <input id="preview_${cardId}" type="text" readonly value="${escSearchHtml(initialBphText)}" class="flex-1 font-mono text-xs font-bold py-2 px-3 rounded-xl bg-white/80 dark:bg-black/40 border border-blue-500/30 text-blue-700 dark:text-blue-300 select-all focus:outline-none">
-            <button onclick="copyBphText('${cardId}', '${safeCode}', '${safeId}', '${safeName}')" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-md shadow-blue-500/25 transition-all flex-shrink-0 active:scale-95">
-              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-              <span>Salin BPH</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- LAYER 3: KONTEKS PILIHAN & CONTOH RIIL -->
-        <div class="space-y-2 text-xs text-slate-700 dark:text-slate-300">
-          ${item.detail ? `
-            <div class="p-3 rounded-2xl bg-black/5 dark:bg-white/5 border border-slate-200/50 dark:border-white/5 space-y-1">
-              <div class="flex items-center gap-1.5 text-blue-600 dark:text-blue-400 font-bold text-[11px]">
-                <i data-lucide="info" class="w-3.5 h-3.5"></i>
-                <span>Konteks Pilihan & Cakupan:</span>
-              </div>
-              <p class="leading-relaxed text-[11px] sm:text-xs">${escSearchHtml(item.detail)}</p>
-            </div>
-          ` : ''}
-
-          ${item.example ? `
-            <div class="px-3 py-2 rounded-xl bg-slate-500/5 border border-slate-500/15 text-[11px] font-mono text-slate-600 dark:text-slate-400 flex items-center gap-2">
-              <span class="font-bold text-slate-700 dark:text-slate-200 font-sans shrink-0">Contoh Riil SAP:</span>
-              <span class="truncate">"${escSearchHtml(item.example)}"</span>
-            </div>
-          ` : ''}
-
-          ${item.contextTip ? `
-            <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-700 dark:text-amber-300 flex items-start gap-2">
-              <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-500 flex-shrink-0 mt-0.5"></i>
-              <p class="leading-relaxed">${escSearchHtml(item.contextTip)}</p>
-            </div>
-          ` : ''}
-        </div>
-
-        <!-- LAYER 4: ACTION BUTTONS -->
-        <div class="pt-2 border-t border-slate-200/50 dark:border-white/10 flex items-center justify-between flex-wrap gap-2 text-xs">
-          <div class="text-[10px] text-slate-400 font-mono">
-            <span class="text-blue-500 font-semibold">${escSearchHtml(item.matchReason || 'Master GL Reference')}</span>
-          </div>
-
-          <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-            <button onclick="toggleSearchCardFavorite('${safeCode}', '${safeName}', '${item.groupCode}', '${escSearchHtml(activityCode)}', '${safeId}', this)" class="px-2.5 py-1.5 rounded-xl glass-panel hover:text-amber-500 font-semibold flex items-center gap-1 transition-all text-xs ${isFav ? 'text-amber-500 border-amber-500/30 bg-amber-500/10' : ''}">
-              <i data-lucide="star" class="w-3.5 h-3.5 ${isFav ? 'fill-amber-400 text-amber-400' : ''}"></i>
-              <span>Favorit</span>
-            </button>
-
-            <button onclick="copyAccountCode('${safeCode}')" class="px-2.5 py-1.5 rounded-xl glass-panel hover:text-blue-500 font-semibold flex items-center gap-1 transition-all text-xs">
-              <i data-lucide="hash" class="w-3.5 h-3.5"></i>
-              <span>Salin GL</span>
-            </button>
-
-            <button onclick="closeSearchModal(); openEditPatternModal('${safeId}')" class="px-2.5 py-1.5 rounded-xl glass-panel hover:text-amber-500 font-semibold flex items-center gap-1 transition-all text-xs">
-              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-              <span>${hasValidYyy ? 'Edit' : 'Isi YYY'}</span>
-            </button>
-
-            <button onclick="selectAccountForTransaction('${safeCode}', '${cardId}', '${safeId}')" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold flex items-center gap-1.5 shadow-sm transition-all text-xs active:scale-95">
-              <i data-lucide="notebook-pen" class="w-3.5 h-3.5"></i>
-              <span>Notes</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  if (typeof populateContribDatalists === 'function') populateContribDatalists();
-  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+  searchState.results = scorePatternsForSearch(searchState.query, searchState.tab);
+  renderSearchResultsList(container, statsEl);
 }
 
-function updateCardBphPreview(cardId) {
-  const spcInp = document.getElementById(`spc_${cardId}`);
-  const actInp = document.getElementById(`act_${cardId}`);
-  const descInp = document.getElementById(`desc_${cardId}`);
-  const previewInp = document.getElementById(`preview_${cardId}`);
-  const badgeEl = document.getElementById(`badge_${cardId}`);
-  if (!spcInp || !actInp || !descInp || !previewInp) return;
-
-  const spc = spcInp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-  if (spcInp.value !== spc) spcInp.value = spc;
-
-  const act = actInp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
-  if (actInp.value !== act) actInp.value = act;
-
-  const desc = descInp.value.replace(/_/g, ' ').trimStart();
-  previewInp.value = `${spc}-${act} ${desc}`.trimEnd();
-
-  const isValid = spc.length === 5 && act.length === 3 && desc.trim().length > 0;
-  if (badgeEl) {
-    badgeEl.innerHTML = isValid
-      ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 9-Char BPH Valid</span>`
-      : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Wajib 5+3 Char</span>`;
-  }
+function loadMoreSearchResults() {
+  const container = document.getElementById('smartSearchResultsContainer');
+  const statsEl = document.getElementById('searchResultStats');
+  if (!container) return;
+  searchState.visibleLimit += SEARCH_PAGE_SIZE;
+  renderSearchResultsList(container, statsEl);
 }
 
-function copyBphText(cardId, glCode = '', idPola = '', name = '') {
-  const previewInp = document.getElementById(`preview_${cardId}`);
-  if (!previewInp) return;
-  const text = previewInp.value.trim();
-  if (!text) return;
-
-  if (glCode && typeof recordRecentAccount === 'function') {
-    recordRecentAccount({ code: glCode, idPola, name: name || glCode, groupCode: glCode.slice(0, 3) });
-  }
-
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(() => {
-      showToast(`Text BPH "${text}" berhasil disalin!`, 'success');
-    }).catch(() => {
-      fallbackCopy(text);
-      showToast('Text BPH disalin ke clipboard!', 'success');
-    });
-  } else {
-    fallbackCopy(text);
-    showToast('Text BPH disalin ke clipboard!', 'success');
-  }
-}
-
-function copyAccountCode(code) {
-  if (typeof recordRecentAccount === 'function' && typeof findCoaAccountByCode === 'function') {
-    const resolved = findCoaAccountByCode(code);
-    if (resolved) recordRecentAccount({ code: resolved.code, idPola: resolved.idPola, name: resolved.aktivitasInti || resolved.name, groupCode: resolved.groupCode });
-  }
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(code).then(() => {
-      showToast(`GL Account ${code} disalin ke clipboard!`, 'success');
-    }).catch(() => fallbackCopy(code));
-  } else {
-    fallbackCopy(code);
-  }
+function setSearchHoverIndex(idx) {
+  if (searchState.activeIndex === idx) return;
+  searchState.activeIndex = idx;
+  const container = document.getElementById('smartSearchResultsContainer');
+  if (!container) return;
+  container.querySelectorAll('[data-search-idx]').forEach(card => {
+    card.classList.toggle('is-active', Number(card.getAttribute('data-search-idx')) === idx);
+  });
 }
 
 function selectQuickSearchTag(tag) {
@@ -590,10 +928,826 @@ function selectQuickSearchTag(tag) {
     input.value = tag;
     input.focus();
   }
-  handleSmartSearch(tag);
+  toggleSearchClearBtn(tag);
+  saveRecentSearchQuery(tag);
+  runSmartSearchNow(tag);
+}
+
+function openSearchResultBph(idPola, glCode) {
+  if (searchState.query.trim()) saveRecentSearchQuery(searchState.query.trim());
+  openBphGenerator(idPola || glCode);
+}
+
+function openSearchResultDetail(idPola, glCode) {
+  if (searchState.query.trim()) saveRecentSearchQuery(searchState.query.trim());
+  if (typeof openBookDetailPanel === 'function') {
+    openBookDetailPanel(idPola || glCode);
+  } else {
+    openBphGenerator(idPola || glCode);
+  }
+}
+
+function copySearchResultGl(code, btnEl) {
+  if (searchState.query.trim()) saveRecentSearchQuery(searchState.query.trim());
+  copyAccountCode(code);
+  if (btnEl) {
+    const prevHtml = btnEl.innerHTML;
+    btnEl.classList.add('border-emerald-500/50', 'text-emerald-600', 'dark:text-[#34D399]');
+    btnEl.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5"></i><span>Tersalin</span>`;
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons(btnEl, true);
+    setTimeout(() => {
+      btnEl.classList.remove('border-emerald-500/50', 'text-emerald-600', 'dark:text-[#34D399]');
+      btnEl.innerHTML = prevHtml;
+      if (typeof refreshLucideIcons === 'function') refreshLucideIcons(btnEl, true);
+    }, 1200);
+  }
+}
+
+// =========================================================================
+// STAGE 2: COMPLIANT BPH GENERATOR (DESKTOP DRAWER / MOBILE BOTTOM SHEET)
+// =========================================================================
+const bphGenState = {
+  account: null,
+  typeId: 'V_OUTLET',
+  rawSpc: '',
+  confirmed: false,
+  kodeYYY: '',
+  description: '',
+  showYyyPicker: false,
+  yyyFilter: '',
+  opts: {}
+};
+
+function openBphGenerator(codeOrId, opts = {}) {
+  const modal = document.getElementById('bphGeneratorModal');
+  const body = document.getElementById('bphGeneratorBody');
+  if (!modal || !body) return;
+
+  const acc = (typeof findCoaAccountByCode === 'function') ? findCoaAccountByCode(codeOrId) : null;
+  if (!acc) {
+    showToast(`Data ${codeOrId} belum ditemukan di Master GL Reference.`, 'info');
+    return;
+  }
+
+  const savedCfg = loadConfirmedSpcConfig();
+  const typeDef = getSpcTypeDef(savedCfg.typeId);
+  const actCode = String(opts.activityCode || acc.kodeYYY || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
+  const initialDesc = String(opts.defaultDesc || acc.aktivitasInti || acc.name || '').replace(/_/g, ' ').trim();
+
+  bphGenState.account = acc;
+  bphGenState.typeId = typeDef.id;
+  bphGenState.rawSpc = savedCfg.confirmed
+    ? savedCfg.actualCode
+    : (!typeDef.isPattern ? typeDef.pattern : '');
+  bphGenState.confirmed = savedCfg.confirmed || (!typeDef.isPattern && bphGenState.rawSpc === typeDef.pattern);
+  bphGenState.kodeYYY = actCode;
+  bphGenState.description = initialDesc;
+  bphGenState.showYyyPicker = false;
+  bphGenState.yyyFilter = '';
+  bphGenState.opts = opts || {};
+
+  if (typeof recordRecentAccount === 'function') {
+    recordRecentAccount({
+      code: acc.code,
+      idPola: acc.idPola,
+      name: acc.aktivitasInti || acc.name,
+      groupCode: acc.groupCode,
+      activityCode: actCode
+    });
+  }
+
+  renderBphGeneratorShell();
+  modal.classList.remove('hidden');
+  document.body.classList.add('overflow-hidden');
+}
+
+function closeBphGenerator() {
+  const modal = document.getElementById('bphGeneratorModal');
+  if (modal) modal.classList.add('hidden');
+  const searchModal = document.getElementById('searchModal');
+  if (!searchModal || searchModal.classList.contains('hidden')) {
+    document.body.classList.remove('overflow-hidden');
+  }
+}
+
+function buildBphSlotVisualHtml(evalRes) {
+  const spcChars = (evalRes.spcClean || evalRes.typeDef.pattern).padEnd(5, '_').slice(0, 5).split('');
+  const yyyChars = (evalRes.yyyClean || '___').padEnd(3, '_').slice(0, 3).split('');
+
+  const spcSlots = spcChars.map((ch, idx) => {
+    let cls = '';
+    if (ch === '_') {
+      cls = 'opacity-45';
+    } else if (evalRes.zeroOError && ch === 'O' && idx > 0) {
+      cls = 'is-error';
+    } else if (ch === 'X' || !evalRes.spcClean) {
+      cls = 'is-placeholder';
+    } else if (evalRes.operational.valid || (evalRes.spcClean.length === 5 && !evalRes.hasPlaceholderX)) {
+      cls = 'is-valid';
+    }
+    return `<span class="ef-bph-slot ${cls}">${escSearchHtml(ch)}</span>`;
+  }).join('');
+
+  const yyySlots = yyyChars.map(ch => {
+    const cls = ch === '_' ? 'is-placeholder' : (isOfficialYyyCode(evalRes.yyyClean, bphGenState.account?.kodeYYY) ? 'is-yyy' : 'is-error');
+    return `<span class="ef-bph-slot ${cls}">${escSearchHtml(ch)}</span>`;
+  }).join('');
+
+  return `
+    <div class="flex items-center gap-1 flex-wrap">
+      <div class="flex items-center gap-1" aria-label="5 karakter Sub Profit Center">${spcSlots}</div>
+      <span class="px-1 font-mono font-bold text-slate-400 dark:text-[#94A3B8]">-</span>
+      <div class="flex items-center gap-1" aria-label="3 karakter Kode Aktivitas">${yyySlots}</div>
+      <span class="ml-1 text-[10px] font-mono text-slate-400 dark:text-[#94A3B8]">9-char</span>
+    </div>
+  `;
+}
+
+function renderBphGeneratorShell() {
+  const body = document.getElementById('bphGeneratorBody');
+  const acc = bphGenState.account;
+  if (!body || !acc) return;
+
+  const evalRes = evaluateBphDraft({
+    typeId: bphGenState.typeId,
+    rawSpc: bphGenState.rawSpc,
+    confirmed: bphGenState.confirmed,
+    kodeYYY: bphGenState.kodeYYY,
+    description: bphGenState.description,
+    patternYyy: acc.kodeYYY
+  });
+
+  const typeDef = evalRes.typeDef;
+  const actMeaning = bphGenState.kodeYYY && typeof getActivityCodeDescription === 'function'
+    ? getActivityCodeDescription(bphGenState.kodeYYY)
+    : '';
+  const isTaxSubject = acc.tax && acc.tax.toLowerCase().includes('obyek pph') && !acc.tax.toLowerCase().includes('bukan');
+  const safeCodeJs = escSearchHtml(acc.code).replace(/'/g, "\\'");
+  const safeIdJs = escSearchHtml(acc.idPola || '').replace(/'/g, "\\'");
+  const safeNameJs = escSearchHtml(acc.aktivitasInti || acc.name).replace(/'/g, "\\'");
+  const isFav = typeof isFavoriteAccount === 'function' && isFavoriteAccount(acc.code);
+
+  const relatedHtml = (acc.relatedPatterns && acc.relatedPatterns.length > 1) ? `
+    <div class="space-y-1.5">
+      <p class="text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-400 dark:text-[#94A3B8]">Pola lain pada GL ${escSearchHtml(acc.code)}</p>
+      <div class="flex flex-wrap gap-1.5">
+        ${acc.relatedPatterns.slice(0, 8).map(p => {
+          const isCur = p.idPola === acc.idPola;
+          return `
+            <button type="button" onclick="openBphGenerator('${escSearchHtml(p.idPola)}')" class="px-2 py-1 rounded-lg text-[10px] font-mono border transition-colors ${isCur ? 'bg-[#2563EB] text-white border-[#2563EB] font-bold' : 'bg-slate-100 dark:bg-[#151F30] text-slate-600 dark:text-[#94A3B8] border-slate-200 dark:border-[#28364C] hover:border-[#60A5FA]'}">
+              ${p.kodeYYY ? `[${escSearchHtml(p.kodeYYY)}] ` : ''}${escSearchHtml(p.aktivitasInti).slice(0, 24)}
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  ` : '';
+
+  body.innerHTML = `
+    <!-- Sticky Header -->
+    <div class="flex-shrink-0 px-4 pt-3 pb-3 md:px-5 md:pt-4 border-b border-slate-200 dark:border-[#28364C] flex items-start justify-between gap-3">
+      <div class="min-w-0 space-y-1">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="px-2.5 py-0.5 rounded-lg font-mono font-bold text-xs md:text-sm bg-blue-500/12 text-[#2563EB] dark:text-[#60A5FA] border border-blue-500/25 select-all">${escSearchHtml(acc.code)}</span>
+          <span class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 dark:bg-[#151F30] text-slate-600 dark:text-[#94A3B8] border border-slate-200 dark:border-[#28364C]">${escSearchHtml(acc.kategoriBab)}</span>
+          ${acc.tax && acc.tax !== '-' ? `<span class="px-2 py-0.5 rounded-md text-[10px] border ${isTaxSubject ? 'bg-amber-500/12 text-amber-600 dark:text-[#FBBF24] border-amber-500/30 font-semibold' : 'bg-emerald-500/10 text-emerald-600 dark:text-[#34D399] border-emerald-500/25'}">${escSearchHtml(acc.tax)}</span>` : ''}
+        </div>
+        <h3 class="text-sm md:text-base font-bold text-slate-900 dark:text-[#F1F5F9] leading-snug break-words">${escSearchHtml(acc.aktivitasInti || acc.name)}</h3>
+        <p class="text-[11px] text-slate-500 dark:text-[#94A3B8]">GL: ${escSearchHtml(acc.name)}</p>
+      </div>
+
+      <div class="flex items-center gap-1 flex-shrink-0">
+        <button type="button" onclick="copyAccountCode('${safeCodeJs}')" class="ef-btn-press p-2 rounded-lg bg-slate-100 dark:bg-[#151F30] border border-slate-200 dark:border-[#28364C] text-slate-600 dark:text-[#94A3B8] hover:text-[#60A5FA]" title="Salin GL Account">
+          <i data-lucide="hash" class="w-4 h-4"></i>
+        </button>
+        <button id="bphGenFavBtn" type="button" onclick="toggleBphGeneratorFavorite('${safeCodeJs}', '${safeNameJs}', '${acc.groupCode}', '${escSearchHtml(bphGenState.kodeYYY)}', '${safeIdJs}')" class="ef-btn-press p-2 rounded-lg border ${isFav ? 'bg-amber-500/12 border-amber-500/35 text-amber-500' : 'bg-slate-100 dark:bg-[#151F30] border-slate-200 dark:border-[#28364C] text-slate-500 dark:text-[#94A3B8]'}" title="Favorit">
+          <i data-lucide="star" class="w-4 h-4 ${isFav ? 'fill-amber-400 text-amber-400' : ''}"></i>
+        </button>
+        <button type="button" onclick="closeBphGenerator()" class="ef-btn-press p-2 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-[#F1F5F9]" aria-label="Tutup BPH Generator">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Generator Form Body (Keyboard-Safe) -->
+    <div class="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-4 py-3.5 md:px-5 md:py-4 space-y-4 overscroll-contain">
+
+      <!-- 1. Custom Accessible Sub Profit Center Type Selector (NO Native Select) -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-[#94A3B8]">1. Jenis Sub Profit Center (Standar TAB)</label>
+          <span class="text-[10px] font-mono text-slate-400 dark:text-[#94A3B8]">5 Karakter</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5" role="radiogroup" aria-label="Pilih jenis Sub Profit Center">
+          ${OFFICIAL_SPC_TYPES.map(t => {
+            const selected = t.id === bphGenState.typeId;
+            return `
+              <button
+                type="button"
+                role="radio"
+                aria-checked="${selected ? 'true' : 'false'}"
+                onclick="selectBphSpcType('${t.id}')"
+                class="ef-spc-card ${selected ? 'is-selected' : ''} rounded-xl px-2.5 py-2 text-left flex flex-col gap-0.5 min-h-[48px]"
+              >
+                <span class="text-[11px] font-semibold leading-tight">${t.label}</span>
+                <span class="font-mono text-[11px] font-bold ${selected ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'text-slate-500 dark:text-[#94A3B8]'}">${t.pattern}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+        <p id="bphSpcTypeNote" class="text-[11px] text-slate-500 dark:text-[#94A3B8] leading-snug">${escSearchHtml(typeDef.note)}</p>
+      </div>
+
+      <!-- 2. Input Kode Aktual Sub Profit Center (5-Char) -->
+      <div class="space-y-2 p-3 rounded-xl bg-slate-50 dark:bg-[#151F30] border border-slate-200 dark:border-[#28364C]">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <label for="bphGenSpcInput" class="text-[11px] font-semibold text-slate-700 dark:text-[#F1F5F9]">
+            ${typeDef.isPattern ? `Kode Aktual 5-Char (${typeDef.label})` : `Kode Sub Profit Center (${typeDef.label})`}
+          </label>
+          <span class="text-[10px] font-mono text-amber-600 dark:text-[#FBBF24]">Gunakan angka nol (0), bukan huruf O</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <input
+            id="bphGenSpcInput"
+            type="text"
+            maxlength="5"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            value="${escSearchHtml(bphGenState.rawSpc)}"
+            placeholder="${escSearchHtml(typeDef.pattern)}"
+            oninput="handleBphGenSpcInput(this.value)"
+            class="w-32 px-3 py-2 rounded-lg bg-white dark:bg-[#080E1C] border border-slate-300 dark:border-[#28364C] focus:border-[#2563EB] font-mono text-sm font-bold uppercase tracking-widest text-center text-slate-900 dark:text-[#F1F5F9] focus:outline-none"
+          >
+          <button
+            type="button"
+            id="bphGenSaveUnitBtn"
+            onclick="saveCurrentBphSpcAsUserUnit()"
+            class="ef-btn-press px-3 py-2 rounded-lg bg-slate-200/80 dark:bg-[#080E1C] border border-slate-300 dark:border-[#28364C] text-[11px] font-semibold text-slate-700 dark:text-[#F1F5F9] hover:border-[#2563EB] transition-colors whitespace-nowrap"
+          >
+            Simpan Kode Unit
+          </button>
+        </div>
+
+        <div id="bphGenSpcConfirmRow" class="${(!typeDef.isPattern && bphGenState.rawSpc === typeDef.pattern) ? 'hidden' : 'pt-1'}">
+          <label class="inline-flex items-start gap-2 cursor-pointer select-none">
+            <input
+              id="bphGenConfirmCheck"
+              type="checkbox"
+              ${bphGenState.confirmed ? 'checked' : ''}
+              onchange="toggleBphSpcConfirmed(this.checked)"
+              class="mt-0.5 rounded border-slate-300 dark:border-[#28364C] text-[#2563EB] focus:ring-[#2563EB]"
+            >
+            <span class="text-[11px] text-slate-600 dark:text-[#94A3B8] leading-snug">
+              Saya konfirmasi kode aktual 5-karakter ini sesuai master resmi unit (bukan kode asumsi/placeholder X).
+            </span>
+          </label>
+        </div>
+        <p id="bphGenPrefixWarn" class="${evalRes.prefixMismatchWarning ? '' : 'hidden'} text-[11px] text-amber-600 dark:text-[#FBBF24] leading-snug">${escSearchHtml(evalRes.prefixMismatchWarning)}</p>
+      </div>
+
+      <!-- 3. Kode Aktivitas (YYY Resmi) & Deskripsi Aktivitas -->
+      <div class="space-y-3">
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-[#151F30] border border-slate-200 dark:border-[#28364C] space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-[11px] font-semibold text-slate-700 dark:text-[#F1F5F9]">2. Kode Aktivitas Resmi (YYY)</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="toggleBphYyyPicker()" class="text-[11px] font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline">
+                ${bphGenState.showYyyPicker ? 'Tutup Daftar YYY' : 'Pilih dari Referensi'}
+              </button>
+              ${(!acc.kodeYYY && acc.idPola) ? `
+                <button type="button" onclick="closeBphGenerator(); openEditPatternModal('${safeIdJs}')" class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-[#FBBF24] border border-amber-500/30 text-[10px] font-semibold">
+                  Lengkapi di Master
+                </button>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5">
+            <span id="bphGenYyyBadge" class="px-3 py-1.5 rounded-lg font-mono text-sm font-bold border ${bphGenState.kodeYYY.length === 3 ? 'bg-blue-500/12 text-[#2563EB] dark:text-[#60A5FA] border-blue-500/30' : 'bg-amber-500/12 text-amber-600 dark:text-[#FBBF24] border-amber-500/30'}">
+              ${escSearchHtml(bphGenState.kodeYYY || '---')}
+            </span>
+            <span id="bphGenYyyMeaning" class="text-xs text-slate-600 dark:text-[#94A3B8] leading-snug min-w-0 flex-1">
+              ${escSearchHtml(actMeaning || (bphGenState.kodeYYY ? 'Kode aktivitas sesuai Master GL Reference' : 'Belum ada kode YYY resmi — pilih dari Referensi Kode Aktivitas'))}
+            </span>
+          </div>
+
+          <div id="bphGenYyyPickerWrap" class="${bphGenState.showYyyPicker ? '' : 'hidden'} pt-2 border-t border-slate-200 dark:border-[#28364C] space-y-2">
+            <input
+              id="bphGenYyySearch"
+              type="text"
+              placeholder="Filter kode YYY resmi (cth: CAF, CUC, MET, SHP)..."
+              value="${escSearchHtml(bphGenState.yyyFilter)}"
+              oninput="filterBphYyyList(this.value)"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#080E1C] border border-slate-300 dark:border-[#28364C] text-xs text-slate-900 dark:text-[#F1F5F9] focus:outline-none focus:border-[#2563EB]"
+            >
+            <div id="bphGenYyyList" class="max-h-36 overflow-y-auto custom-scrollbar space-y-1">
+              ${renderBphYyyPickerOptionsHtml(bphGenState.yyyFilter)}
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="bphGenDescInput" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-[#94A3B8]">3. Deskripsi Aktivitas</label>
+          <input
+            id="bphGenDescInput"
+            type="text"
+            value="${escSearchHtml(bphGenState.description)}"
+            oninput="handleBphGenDescInput(this.value)"
+            placeholder="Cth: Konsumsi meeting evaluasi cabang Mar"
+            class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-[#080E1C] border border-slate-300 dark:border-[#28364C] focus:border-[#2563EB] text-sm text-slate-900 dark:text-[#F1F5F9] focus:outline-none"
+          >
+        </div>
+      </div>
+
+      <!-- 4. Live Preview + Visual 9-Char Breakdown + Separated Validations -->
+      <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#080E1C] border border-slate-200 dark:border-[#28364C] space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-[#94A3B8]">Pratinjau Standar Text BPH</span>
+          <span class="text-[10px] font-mono text-slate-400 dark:text-[#94A3B8]">XXXXX-YYY Deskripsi</span>
+        </div>
+
+        <!-- Slot Breakdown -->
+        <div id="bphGenSlotVisual">${buildBphSlotVisualHtml(evalRes)}</div>
+
+        <!-- Live Formatted Preview Box -->
+        <div id="bphGenPreviewBox" class="px-3 py-2.5 rounded-xl bg-white dark:bg-[#111A2B] border font-mono text-xs md:text-sm font-bold break-words select-all ${evalRes.canCopyOperational ? 'border-emerald-500/40 text-emerald-700 dark:text-[#34D399]' : 'border-amber-500/40 text-slate-800 dark:text-[#F1F5F9]'}">
+          ${escSearchHtml(evalRes.formattedText)}
+        </div>
+
+        <!-- Two Explicitly Separated Validation Rows -->
+        <div id="bphGenValidationPanel" class="space-y-1.5 text-[11px]">
+          ${buildBphValidationRowsHtml(evalRes)}
+        </div>
+      </div>
+
+      <!-- 5. Konteks Akun & Contoh Standar Resmi (Collapsible Ringkas) -->
+      ${acc.detail ? `
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-[#151F30] border border-slate-200 dark:border-[#28364C] text-xs space-y-1">
+          <span class="font-semibold text-[11px] text-slate-700 dark:text-[#F1F5F9]">Konteks & Cakupan Akun</span>
+          <p class="text-slate-600 dark:text-[#94A3B8] leading-relaxed">${escSearchHtml(acc.detail)}</p>
+        </div>
+      ` : ''}
+
+      ${relatedHtml}
+
+      <details class="rounded-xl bg-slate-50 dark:bg-[#151F30] border border-slate-200 dark:border-[#28364C] px-3 py-2 text-xs">
+        <summary class="cursor-pointer font-semibold text-[11px] text-slate-600 dark:text-[#94A3B8] select-none">
+          Contoh Referensi Resmi (TAB - Budget / ADH Meeting 2024)
+        </summary>
+        <ul class="mt-2 space-y-1 font-mono text-[11px] text-slate-700 dark:text-[#F1F5F9]">
+          ${OFFICIAL_BPH_EXAMPLES.map(ex => `
+            <li class="flex items-center justify-between gap-2 py-0.5 border-b border-slate-200/50 dark:border-[#28364C]/60 last:border-0">
+              <span class="break-all">${escSearchHtml(ex.text)}</span>
+              <span class="text-[10px] font-sans text-slate-400 dark:text-[#94A3B8] flex-shrink-0">${escSearchHtml(ex.note)}</span>
+            </li>
+          `).join('')}
+        </ul>
+      </details>
+    </div>
+
+    <!-- Sticky Operational Copy Footer -->
+    <div class="flex-shrink-0 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-5 md:py-3.5 border-t border-slate-200 dark:border-[#28364C] bg-white dark:bg-[#111A2B] space-y-2">
+      <p id="bphGenCopyGuardNote" class="${evalRes.canCopyOperational ? 'hidden' : ''} text-[11px] text-amber-600 dark:text-[#FBBF24] leading-snug">
+        ${escSearchHtml(evalRes.operational.message)}
+      </p>
+      <div class="flex items-center gap-2">
+        <button
+          id="bphGenCopyBtn"
+          type="button"
+          ${evalRes.canCopyOperational ? '' : 'disabled'}
+          onclick="copyGeneratedBphText(this)"
+          class="ef-copy-pulse ef-btn-press flex-1 min-h-[42px] px-4 py-2.5 rounded-xl font-semibold text-xs md:text-sm inline-flex items-center justify-center gap-2 transition-all ${evalRes.canCopyOperational ? 'bg-[#2563EB] hover:bg-blue-500 text-white shadow-md shadow-blue-600/20' : 'bg-slate-200 dark:bg-[#151F30] text-slate-400 dark:text-[#94A3B8] border border-slate-300 dark:border-[#28364C] cursor-not-allowed'}"
+        >
+          <i data-lucide="${evalRes.canCopyOperational ? 'copy' : 'lock'}" class="w-4 h-4"></i>
+          <span>${evalRes.canCopyOperational ? 'Salin Text BPH' : 'Lengkapi Kode Aktual untuk Menyalin'}</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="createNoteFromBphGenerator()"
+          class="ef-btn-press min-h-[42px] px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-[#151F30] border border-slate-200 dark:border-[#28364C] text-slate-700 dark:text-[#F1F5F9] hover:border-[#60A5FA] text-xs font-semibold inline-flex items-center gap-1.5 flex-shrink-0"
+          title="Simpan ke Notes"
+        >
+          <i data-lucide="notebook-pen" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Notes</span>
+        </button>
+      </div>
+    </div>
+  `;
+
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons(body, true);
+}
+
+function buildBphValidationRowsHtml(evalRes) {
+  const structIcon = evalRes.structure.valid ? 'check-circle-2' : 'alert-circle';
+  const structTone = evalRes.structure.valid
+    ? 'text-emerald-600 dark:text-[#34D399]'
+    : 'text-amber-600 dark:text-[#FBBF24]';
+
+  const opIcon = evalRes.operational.valid
+    ? 'shield-check'
+    : (evalRes.operational.status === 'zero_o_error' ? 'x-circle' : 'shield-alert');
+  const opTone = evalRes.operational.valid
+    ? 'text-emerald-600 dark:text-[#34D399]'
+    : (evalRes.operational.status === 'zero_o_error' ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-[#FBBF24]');
+
+  return `
+    <div class="flex items-start gap-2">
+      <i data-lucide="${structIcon}" class="w-3.5 h-3.5 ${structTone} flex-shrink-0 mt-0.5"></i>
+      <div class="min-w-0">
+        <span class="font-semibold ${structTone}">Struktur 9-Char:</span>
+        <span class="text-slate-600 dark:text-[#94A3B8]">${escSearchHtml(evalRes.structure.message)}</span>
+      </div>
+    </div>
+    <div class="flex items-start gap-2">
+      <i data-lucide="${opIcon}" class="w-3.5 h-3.5 ${opTone} flex-shrink-0 mt-0.5"></i>
+      <div class="min-w-0">
+        <span class="font-semibold ${opTone}">Validasi Operasional:</span>
+        <span class="text-slate-600 dark:text-[#94A3B8]">${escSearchHtml(evalRes.operational.message)}</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderBphYyyPickerOptionsHtml(filterText = '') {
+  const q = String(filterText || '').trim().toLowerCase();
+  const list = Array.isArray(window.appState?.activityCodes) ? window.appState.activityCodes : [];
+  const filtered = q
+    ? list.filter(item => String(item.kodeYYY || '').toLowerCase().includes(q) || String(item.keteranganAktivitas || '').toLowerCase().includes(q))
+    : list;
+
+  if (!filtered.length) {
+    return `<p class="text-[11px] text-slate-400 py-2 text-center">Tidak ada kode YYY resmi yang cocok.</p>`;
+  }
+
+  return filtered.slice(0, 40).map(item => {
+    const code = String(item.kodeYYY || '').toUpperCase();
+    const desc = String(item.keteranganAktivitas || '');
+    const selected = code === bphGenState.kodeYYY;
+    return `
+      <button type="button" onclick="pickOfficialBphYyy('${escSearchHtml(code)}')" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-2 transition-colors ${selected ? 'bg-[#2563EB] text-white font-semibold' : 'hover:bg-slate-200/70 dark:hover:bg-[#080E1C] text-slate-700 dark:text-[#F1F5F9]'}">
+        <span class="font-mono font-bold w-10 flex-shrink-0">${escSearchHtml(code)}</span>
+        <span class="truncate">${escSearchHtml(desc)}</span>
+      </button>
+    `;
+  }).join('');
+}
+
+function updateBphGeneratorLiveUi() {
+  const acc = bphGenState.account;
+  if (!acc) return;
+
+  const evalRes = evaluateBphDraft({
+    typeId: bphGenState.typeId,
+    rawSpc: bphGenState.rawSpc,
+    confirmed: bphGenState.confirmed,
+    kodeYYY: bphGenState.kodeYYY,
+    description: bphGenState.description,
+    patternYyy: acc.kodeYYY
+  });
+
+  const slotEl = document.getElementById('bphGenSlotVisual');
+  if (slotEl) slotEl.innerHTML = buildBphSlotVisualHtml(evalRes);
+
+  const previewEl = document.getElementById('bphGenPreviewBox');
+  if (previewEl) {
+    previewEl.textContent = evalRes.formattedText;
+    previewEl.className = `px-3 py-2.5 rounded-xl bg-white dark:bg-[#111A2B] border font-mono text-xs md:text-sm font-bold break-words select-all ${evalRes.canCopyOperational ? 'border-emerald-500/40 text-emerald-700 dark:text-[#34D399]' : 'border-amber-500/40 text-slate-800 dark:text-[#F1F5F9]'}`;
+  }
+
+  const valPanel = document.getElementById('bphGenValidationPanel');
+  if (valPanel) {
+    valPanel.innerHTML = buildBphValidationRowsHtml(evalRes);
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons(valPanel, true);
+  }
+
+  const warnEl = document.getElementById('bphGenPrefixWarn');
+  if (warnEl) {
+    warnEl.textContent = evalRes.prefixMismatchWarning;
+    warnEl.classList.toggle('hidden', !evalRes.prefixMismatchWarning);
+  }
+
+  const confirmRow = document.getElementById('bphGenSpcConfirmRow');
+  if (confirmRow) {
+    confirmRow.classList.toggle('hidden', evalRes.isConcreteOfficial);
+  }
+
+  const guardNote = document.getElementById('bphGenCopyGuardNote');
+  if (guardNote) {
+    guardNote.textContent = evalRes.operational.message;
+    guardNote.classList.toggle('hidden', evalRes.canCopyOperational);
+  }
+
+  const copyBtn = document.getElementById('bphGenCopyBtn');
+  if (copyBtn) {
+    copyBtn.disabled = !evalRes.canCopyOperational;
+    copyBtn.className = `ef-copy-pulse ef-btn-press flex-1 min-h-[42px] px-4 py-2.5 rounded-xl font-semibold text-xs md:text-sm inline-flex items-center justify-center gap-2 transition-all ${evalRes.canCopyOperational ? 'bg-[#2563EB] hover:bg-blue-500 text-white shadow-md shadow-blue-600/20' : 'bg-slate-200 dark:bg-[#151F30] text-slate-400 dark:text-[#94A3B8] border border-slate-300 dark:border-[#28364C] cursor-not-allowed'}`;
+    copyBtn.innerHTML = `<i data-lucide="${evalRes.canCopyOperational ? 'copy' : 'lock'}" class="w-4 h-4"></i><span>${evalRes.canCopyOperational ? 'Salin Text BPH' : 'Lengkapi Kode Aktual untuk Menyalin'}</span>`;
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons(copyBtn, true);
+  }
+}
+
+function selectBphSpcType(typeId) {
+  const typeDef = getSpcTypeDef(typeId);
+  const savedCfg = loadConfirmedSpcConfig();
+  bphGenState.typeId = typeDef.id;
+
+  if (!typeDef.isPattern) {
+    bphGenState.rawSpc = typeDef.pattern;
+    bphGenState.confirmed = true;
+  } else if (savedCfg.confirmed && savedCfg.typeId === typeDef.id) {
+    bphGenState.rawSpc = savedCfg.actualCode;
+    bphGenState.confirmed = true;
+  } else {
+    bphGenState.rawSpc = '';
+    bphGenState.confirmed = false;
+  }
+
+  renderBphGeneratorShell();
+  if (typeDef.isPattern && !bphGenState.rawSpc) {
+    document.getElementById('bphGenSpcInput')?.focus();
+  }
+}
+
+function handleBphGenSpcInput(val) {
+  const clean = String(val || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  const inp = document.getElementById('bphGenSpcInput');
+  if (inp && inp.value !== clean) inp.value = clean;
+
+  bphGenState.rawSpc = clean;
+  const savedCfg = loadConfirmedSpcConfig();
+  const typeDef = getSpcTypeDef(bphGenState.typeId);
+
+  if (!typeDef.isPattern && clean === typeDef.pattern) {
+    bphGenState.confirmed = true;
+  } else if (savedCfg.confirmed && clean === savedCfg.actualCode) {
+    bphGenState.confirmed = true;
+  } else {
+    bphGenState.confirmed = false;
+    const chk = document.getElementById('bphGenConfirmCheck');
+    if (chk) chk.checked = false;
+  }
+
+  updateBphGeneratorLiveUi();
+}
+
+function toggleBphSpcConfirmed(checked) {
+  bphGenState.confirmed = Boolean(checked);
+  updateBphGeneratorLiveUi();
+}
+
+function saveCurrentBphSpcAsUserUnit() {
+  const typeDef = getSpcTypeDef(bphGenState.typeId);
+  const code = bphGenState.rawSpc;
+
+  if (hasZeroLetterOAmbiguity(code, typeDef.id)) {
+    showToast('Terdeteksi huruf "O" — gunakan angka nol ("0") sebelum menyimpan.', 'error');
+    return;
+  }
+  if (code.length !== 5 || code.includes('X')) {
+    showToast('Masukkan kode aktual 5 karakter tanpa huruf placeholder "X" terlebih dahulu.', 'error');
+    document.getElementById('bphGenSpcInput')?.focus();
+    return;
+  }
+
+  saveConfirmedSpcConfig({ typeId: typeDef.id, actualCode: code, confirmed: true });
+  bphGenState.confirmed = true;
+  const chk = document.getElementById('bphGenConfirmCheck');
+  if (chk) chk.checked = true;
+  updateBphGeneratorLiveUi();
+  showToast(`Kode unit "${code}" disimpan & dikonfirmasi di perangkat ini.`, 'success');
+}
+
+function handleBphGenDescInput(val) {
+  bphGenState.description = String(val || '').replace(/_/g, ' ');
+  updateBphGeneratorLiveUi();
+}
+
+function toggleBphYyyPicker() {
+  bphGenState.showYyyPicker = !bphGenState.showYyyPicker;
+  const wrap = document.getElementById('bphGenYyyPickerWrap');
+  if (wrap) wrap.classList.toggle('hidden', !bphGenState.showYyyPicker);
+  renderBphGeneratorShell();
+  if (bphGenState.showYyyPicker) {
+    document.getElementById('bphGenYyySearch')?.focus();
+  }
+}
+
+function filterBphYyyList(val) {
+  bphGenState.yyyFilter = String(val || '');
+  const listEl = document.getElementById('bphGenYyyList');
+  if (listEl) listEl.innerHTML = renderBphYyyPickerOptionsHtml(bphGenState.yyyFilter);
+}
+
+function pickOfficialBphYyy(code) {
+  bphGenState.kodeYYY = String(code || '').toUpperCase().slice(0, 3);
+  bphGenState.showYyyPicker = false;
+  bphGenState.yyyFilter = '';
+  renderBphGeneratorShell();
+}
+
+function copyGeneratedBphText(btnEl) {
+  const acc = bphGenState.account;
+  if (!acc) return;
+
+  const evalRes = evaluateBphDraft({
+    typeId: bphGenState.typeId,
+    rawSpc: bphGenState.rawSpc,
+    confirmed: bphGenState.confirmed,
+    kodeYYY: bphGenState.kodeYYY,
+    description: bphGenState.description,
+    patternYyy: acc.kodeYYY
+  });
+
+  if (!evalRes.canCopyOperational) {
+    showToast(evalRes.operational.message, 'error');
+    return;
+  }
+
+  const text = evalRes.formattedText;
+  const onCopied = () => {
+    showToast(`Text BPH "${text}" berhasil disalin!`, 'success');
+    if (btnEl) {
+      const origHtml = btnEl.innerHTML;
+      btnEl.classList.remove('bg-[#2563EB]', 'hover:bg-blue-500');
+      btnEl.classList.add('bg-emerald-600');
+      btnEl.innerHTML = `<i data-lucide="check" class="w-4 h-4"></i><span>Text BPH Tersalin</span>`;
+      if (typeof refreshLucideIcons === 'function') refreshLucideIcons(btnEl, true);
+      setTimeout(() => {
+        btnEl.classList.remove('bg-emerald-600');
+        btnEl.classList.add('bg-[#2563EB]', 'hover:bg-blue-500');
+        btnEl.innerHTML = origHtml;
+        if (typeof refreshLucideIcons === 'function') refreshLucideIcons(btnEl, true);
+      }, 1300);
+    }
+  };
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(onCopied).catch(() => {
+      fallbackCopy(text);
+      onCopied();
+    });
+  } else {
+    fallbackCopy(text);
+    onCopied();
+  }
+}
+
+function createNoteFromBphGenerator() {
+  const acc = bphGenState.account;
+  if (!acc) return;
+  const evalRes = evaluateBphDraft({
+    typeId: bphGenState.typeId,
+    rawSpc: bphGenState.rawSpc,
+    confirmed: bphGenState.confirmed,
+    kodeYYY: bphGenState.kodeYYY,
+    description: bphGenState.description,
+    patternYyy: acc.kodeYYY
+  });
+
+  closeBphGenerator();
+  closeSearchModal();
+  if (typeof openNoteModal === 'function') {
+    const bphLabel = evalRes.canCopyOperational ? 'Format Teks BPH:' : 'Draft Pola BPH (lengkapi kode aktual):';
+    openNoteModal(null, {
+      title: `Referensi ${acc.code} — ${acc.aktivitasInti || acc.name}`,
+      content: `${bphLabel}\n${evalRes.formattedText}\n\nCatatan:`,
+      tag: 'BPH & COA',
+      coaCode: acc.code
+    });
+  }
+}
+
+function toggleBphGeneratorFavorite(code, name, groupCode, activityCode, idPola) {
+  if (typeof toggleFavoriteAccount !== 'function') return;
+  const nowFav = toggleFavoriteAccount(code, { idPola, name, groupCode, activityCode });
+  const btn = document.getElementById('bphGenFavBtn');
+  if (btn) {
+    btn.className = `ef-btn-press p-2 rounded-lg border ${nowFav ? 'bg-amber-500/12 border-amber-500/35 text-amber-500' : 'bg-slate-100 dark:bg-[#151F30] border-slate-200 dark:border-[#28364C] text-slate-500 dark:text-[#94A3B8]'}`;
+    btn.innerHTML = `<i data-lucide="star" class="w-4 h-4 ${nowFav ? 'fill-amber-400 text-amber-400' : ''}"></i>`;
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons(btn, true);
+  }
+}
+
+// =========================================================================
+// SETTING VIEW: COMPLIANT SPC PREFERENCE UI (ZERO ASSUMED BRANCHES)
+// =========================================================================
+let settingSpcDraft = loadConfirmedSpcConfig();
+
+function syncSettingSpcUi() {
+  settingSpcDraft = loadConfirmedSpcConfig();
+  renderSettingSpcUi();
+}
+
+function renderSettingSpcUi() {
+  const grid = document.getElementById('settingSpcTypeGrid');
+  const inp = document.getElementById('settingSpcCodeInput');
+  const pill = document.getElementById('settingSpcStatusPill');
+  const hint = document.getElementById('settingSpcHint');
+  if (!grid || !inp) return;
+
+  const saved = loadConfirmedSpcConfig();
+  const typeDef = getSpcTypeDef(settingSpcDraft.typeId);
+
+  grid.innerHTML = OFFICIAL_SPC_TYPES.map(t => {
+    const sel = t.id === settingSpcDraft.typeId;
+    return `
+      <button
+        type="button"
+        role="radio"
+        aria-checked="${sel ? 'true' : 'false'}"
+        onclick="selectSettingSpcType('${t.id}')"
+        class="ef-spc-card ${sel ? 'is-selected' : ''} rounded-xl px-2.5 py-2 text-left flex flex-col gap-0.5"
+      >
+        <span class="text-[11px] font-semibold leading-tight">${t.label}</span>
+        <span class="font-mono text-[10px] font-bold ${sel ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'text-slate-500 dark:text-[#94A3B8]'}">${t.pattern}</span>
+      </button>
+    `;
+  }).join('');
+
+  inp.value = settingSpcDraft.actualCode || '';
+  inp.placeholder = typeDef.pattern;
+
+  if (pill) {
+    if (saved.confirmed && saved.actualCode) {
+      pill.textContent = `Terkonfirmasi: ${saved.actualCode}`;
+      pill.className = 'px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold bg-emerald-500/12 text-emerald-600 dark:text-[#34D399] border border-emerald-500/25 self-start sm:self-auto whitespace-nowrap';
+    } else {
+      pill.textContent = 'Belum Dikonfirmasi';
+      pill.className = 'px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold bg-amber-500/12 text-amber-600 dark:text-[#FBBF24] border border-amber-500/25 self-start sm:self-auto whitespace-nowrap';
+    }
+  }
+
+  if (hint) {
+    hint.textContent = typeDef.note;
+  }
+}
+
+function selectSettingSpcType(typeId) {
+  const typeDef = getSpcTypeDef(typeId);
+  settingSpcDraft.typeId = typeDef.id;
+  if (!typeDef.isPattern) {
+    settingSpcDraft.actualCode = typeDef.pattern;
+  } else {
+    const saved = loadConfirmedSpcConfig();
+    settingSpcDraft.actualCode = (saved.confirmed && saved.typeId === typeDef.id) ? saved.actualCode : '';
+  }
+  renderSettingSpcUi();
+  if (typeDef.isPattern) document.getElementById('settingSpcCodeInput')?.focus();
+}
+
+function handleSettingSpcInput(val) {
+  const clean = String(val || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  const inp = document.getElementById('settingSpcCodeInput');
+  if (inp && inp.value !== clean) inp.value = clean;
+  settingSpcDraft.actualCode = clean;
+}
+
+function saveSettingConfirmedSpc() {
+  const code = String(settingSpcDraft.actualCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  if (hasZeroLetterOAmbiguity(code, settingSpcDraft.typeId)) {
+    showToast('Terdeteksi huruf "O" — gunakan angka nol ("0") untuk kode Sub Profit Center.', 'error');
+    return;
+  }
+  if (code.length !== 5 || code.includes('X')) {
+    showToast('Kode aktual Sub Profit Center wajib tepat 5 karakter tanpa huruf placeholder "X".', 'error');
+    document.getElementById('settingSpcCodeInput')?.focus();
+    return;
+  }
+  saveConfirmedSpcConfig({ typeId: settingSpcDraft.typeId, actualCode: code, confirmed: true });
+  showToast(`Kode unit "${code}" berhasil dikonfirmasi & disimpan.`, 'success');
+}
+
+function clearSettingConfirmedSpc() {
+  clearConfirmedSpcConfig();
+  showToast('Kode Sub Profit Center tersimpan telah direset.', 'info');
+}
+
+// =========================================================================
+// SHARED UTILITIES & COMPATIBILITY EXPORTS
+// =========================================================================
+function copyAccountCode(code) {
+  if (typeof recordRecentAccount === 'function' && typeof findCoaAccountByCode === 'function') {
+    const resolved = findCoaAccountByCode(code);
+    if (resolved) recordRecentAccount({ code: resolved.code, idPola: resolved.idPola, name: resolved.aktivitasInti || resolved.name, groupCode: resolved.groupCode });
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(code).then(() => {
+      showToast(`GL Account ${code} disalin ke clipboard!`, 'success');
+    }).catch(() => {
+      fallbackCopy(code);
+      showToast(`GL Account ${code} disalin!`, 'success');
+    });
+  } else {
+    fallbackCopy(code);
+    showToast(`GL Account ${code} disalin!`, 'success');
+  }
 }
 
 function jumpToCoaDictionary(code) {
+  closeBphGenerator();
   closeSearchModal();
   switchView('coa');
   const coaFilter = document.getElementById('coaFilterInput');
@@ -608,36 +1762,9 @@ function toggleSearchCardFavorite(code, name, groupCode, activityCode, idPola, b
   if (typeof toggleFavoriteAccount !== 'function') return;
   const nowFav = toggleFavoriteAccount(code, { idPola, name, groupCode, activityCode });
   if (btnEl) {
-    btnEl.className = nowFav
-      ? 'px-2.5 py-1.5 rounded-xl glass-panel hover:text-amber-500 font-semibold flex items-center gap-1 transition-all text-xs text-amber-500 border-amber-500/30 bg-amber-500/10'
-      : 'px-2.5 py-1.5 rounded-xl glass-panel hover:text-amber-500 font-semibold flex items-center gap-1 transition-all text-xs';
-    btnEl.innerHTML = `<i data-lucide="star" class="w-3.5 h-3.5 ${nowFav ? 'fill-amber-400 text-amber-400' : ''}"></i><span>Favorit</span>`;
-    if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
-  }
-}
-
-function selectAccountForTransaction(code, cardId, idPola = '') {
-  const previewInp = document.getElementById(`preview_${cardId}`);
-  const bphText = previewInp ? previewInp.value.trim() : '';
-  const resolved = (typeof findCoaAccountByCode === 'function') ? findCoaAccountByCode(idPola || code) : null;
-
-  if (typeof recordRecentAccount === 'function') {
-    recordRecentAccount({
-      code,
-      idPola,
-      name: resolved?.aktivitasInti || resolved?.name || code,
-      groupCode: resolved?.groupCode || code.slice(0, 3)
-    });
-  }
-
-  closeSearchModal();
-  if (typeof openNoteModal === 'function') {
-    openNoteModal(null, {
-      title: `Referensi ${code}${resolved?.aktivitasInti ? ' — ' + resolved.aktivitasInti : ''}`,
-      content: bphText ? `Format Teks BPH:\n${bphText}\n\nCatatan pekerjaan:` : '',
-      tag: 'BPH & COA',
-      coaCode: code
-    });
+    btnEl.className = `ef-btn-press min-h-[34px] min-w-[34px] px-2 py-1.5 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center transition-colors ${nowFav ? 'bg-amber-500/12 border-amber-500/35 text-amber-500' : 'bg-slate-100 dark:bg-[#080E1C] border-slate-200 dark:border-[#28364C] text-slate-500 dark:text-[#94A3B8] hover:text-amber-500'}`;
+    btnEl.innerHTML = `<i data-lucide="star" class="w-3.5 h-3.5 ${nowFav ? 'fill-amber-400 text-amber-400' : ''}"></i>`;
+    if (typeof refreshLucideIcons === 'function') refreshLucideIcons(btnEl, true);
   }
 }
 
@@ -653,17 +1780,51 @@ function fallbackCopy(text) {
   document.body.removeChild(textArea);
 }
 
+// Global exports
+window.OFFICIAL_SPC_TYPES = OFFICIAL_SPC_TYPES;
+window.OFFICIAL_BPH_EXAMPLES = OFFICIAL_BPH_EXAMPLES;
+window.evaluateBphDraft = evaluateBphDraft;
+window.loadConfirmedSpcConfig = loadConfirmedSpcConfig;
+window.saveConfirmedSpcConfig = saveConfirmedSpcConfig;
+window.clearConfirmedSpcConfig = clearConfirmedSpcConfig;
+window.getSavedSubProfitCenter = getSavedSubProfitCenter;
+
 window.openSearchModal = openSearchModal;
 window.closeSearchModal = closeSearchModal;
+window.updateSearchFooterStatus = updateSearchFooterStatus;
 window.handleSmartSearch = handleSmartSearch;
+window.handleSmartSearchKeydown = handleSmartSearchKeydown;
+window.clearSmartSearchInput = clearSmartSearchInput;
+window.setSmartSearchTab = setSmartSearchTab;
 window.selectQuickSearchTag = selectQuickSearchTag;
-window.copyAccountCode = copyAccountCode;
-window.jumpToCoaDictionary = jumpToCoaDictionary;
-window.selectAccountForTransaction = selectAccountForTransaction;
-window.setGlobalSubProfitCenter = setGlobalSubProfitCenter;
-window.setCustomGlobalSpc = setCustomGlobalSpc;
-window.getSavedSubProfitCenter = getSavedSubProfitCenter;
-window.updateCardBphPreview = updateCardBphPreview;
-window.copyBphText = copyBphText;
+window.clearRecentSearchQueries = clearRecentSearchQueries;
+window.loadMoreSearchResults = loadMoreSearchResults;
+window.setSearchHoverIndex = setSearchHoverIndex;
+window.openSearchResultBph = openSearchResultBph;
+window.openSearchResultDetail = openSearchResultDetail;
+window.copySearchResultGl = copySearchResultGl;
 window.toggleSearchCardFavorite = toggleSearchCardFavorite;
 window.getAllLeafAccounts = getAllLeafAccounts;
+window.copyAccountCode = copyAccountCode;
+window.jumpToCoaDictionary = jumpToCoaDictionary;
+window.fallbackCopy = fallbackCopy;
+
+window.openBphGenerator = openBphGenerator;
+window.closeBphGenerator = closeBphGenerator;
+window.selectBphSpcType = selectBphSpcType;
+window.handleBphGenSpcInput = handleBphGenSpcInput;
+window.toggleBphSpcConfirmed = toggleBphSpcConfirmed;
+window.saveCurrentBphSpcAsUserUnit = saveCurrentBphSpcAsUserUnit;
+window.handleBphGenDescInput = handleBphGenDescInput;
+window.toggleBphYyyPicker = toggleBphYyyPicker;
+window.filterBphYyyList = filterBphYyyList;
+window.pickOfficialBphYyy = pickOfficialBphYyy;
+window.copyGeneratedBphText = copyGeneratedBphText;
+window.createNoteFromBphGenerator = createNoteFromBphGenerator;
+window.toggleBphGeneratorFavorite = toggleBphGeneratorFavorite;
+
+window.syncSettingSpcUi = syncSettingSpcUi;
+window.selectSettingSpcType = selectSettingSpcType;
+window.handleSettingSpcInput = handleSettingSpcInput;
+window.saveSettingConfirmedSpc = saveSettingConfirmedSpc;
+window.clearSettingConfirmedSpc = clearSettingConfirmedSpc;

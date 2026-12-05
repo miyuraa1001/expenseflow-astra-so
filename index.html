@@ -1192,26 +1192,50 @@
               </div>
             </div>
 
-            <!-- Default Sub Profit Center Preference -->
-            <div class="pt-3 border-t border-slate-200/60 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-              <div>
-                <p class="font-semibold text-slate-800 dark:text-slate-100">Sub Profit Center Default (Teks BPH)</p>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400">Digunakan otomatis saat merakit awalan 5-karakter format BPH.</p>
+            <!-- Default Sub Profit Center Preference (Zero Assumed Branch Mapping) -->
+            <div class="pt-3.5 border-t border-slate-200/60 dark:border-white/10 space-y-3 text-xs">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <p class="font-semibold text-slate-800 dark:text-slate-100">Kode Sub Profit Center Unit Anda (Opsional)</p>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                    ExpenseFlow tidak mengasumsikan kode cabang secara otomatis. Simpan kode 5-karakter aktual unit Anda sesuai master resmi agar siap dipakai di BPH Generator.
+                  </p>
+                </div>
+                <span id="settingSpcStatusPill" class="px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold bg-amber-500/12 text-amber-600 dark:text-amber-400 border border-amber-500/25 self-start sm:self-auto whitespace-nowrap">
+                  Belum Dikonfirmasi
+                </span>
               </div>
-              <select
-                id="settingDefaultSpc"
-                onchange="setGlobalSubProfitCenter(this.value)"
-                class="glass-input text-xs font-mono font-bold px-3 py-2 rounded-xl focus:outline-none sm:w-64"
-              >
-                <option value="V0001">V0001 - Cabang Ahmad Yani</option>
-                <option value="V0002">V0002 - Cabang Soekarno Hatta</option>
-                <option value="V0003">V0003 - Cabang Bandar Jaya</option>
-                <option value="V0004">V0004 - Cabang Lampung Timur</option>
-                <option value="V0005">V0005 - Cabang Lampung Utara</option>
-                <option value="SP22X">SP22X - DSP (IMO NSFD)</option>
-                <option value="SSP01">SSP01 - SSP</option>
-                <option value="DMS01">DMS01 - DMS</option>
-              </select>
+
+              <div id="settingSpcTypeGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-1.5" role="radiogroup" aria-label="Jenis Sub Profit Center">
+                <!-- Rendered by syncSettingSpcUi() -->
+              </div>
+
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <div class="relative flex-1 sm:max-w-[220px]">
+                  <input
+                    id="settingSpcCodeInput"
+                    type="text"
+                    maxlength="5"
+                    autocomplete="off"
+                    spellcheck="false"
+                    oninput="handleSettingSpcInput(this.value)"
+                    placeholder="Kode aktual 5-char"
+                    class="w-full glass-input text-xs font-mono font-bold uppercase tracking-wider px-3 py-2 rounded-xl focus:outline-none"
+                  >
+                </div>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="saveSettingConfirmedSpc()" class="ef-btn-press px-3.5 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors">
+                    <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                    <span>Konfirmasi & Simpan</span>
+                  </button>
+                  <button type="button" onclick="clearSettingConfirmedSpc()" class="ef-btn-press px-3 py-2 rounded-xl glass-panel text-slate-600 dark:text-slate-300 hover:text-rose-500 font-semibold text-xs transition-colors">
+                    Reset
+                  </button>
+                </div>
+              </div>
+              <p id="settingSpcHint" class="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                Pola resmi: V Outlet (V000X) · V Outlet non BA (V001X) · DSP (SP22X) · SSP (SSP01) · DMS (DMS01).
+              </p>
             </div>
           </div>
 
@@ -1469,73 +1493,94 @@
   </div>
 
   <!-- =================================================================
-       MODAL 1: SMART SPOTLIGHT SEARCH & GENERATOR TEXT BPH (PRESERVED)
+       MODAL 1 (STAGE 1): PREMIUM SMART SEARCH (DESKTOP PALETTE / MOBILE FULLSCREEN)
        ================================================================= -->
-  <div id="searchModal" class="fixed inset-0 z-50 hidden flex items-start sm:items-center justify-center p-2.5 sm:p-6 bg-black/75 backdrop-blur-md transition-all overflow-hidden" onclick="if(event.target === this) closeSearchModal()">
-    <div class="w-full max-w-3xl rounded-3xl glass-panel p-4 sm:p-6 space-y-3.5 max-h-[92vh] sm:max-h-[88vh] flex flex-col shadow-2xl border border-white/20 mt-1 sm:mt-0 overflow-hidden" onclick="event.stopPropagation()">
+  <div id="searchModal" class="fixed inset-0 z-50 hidden flex items-stretch md:items-start justify-center p-0 md:pt-[7vh] md:px-6 md:pb-6 bg-slate-950/75 overflow-hidden" role="dialog" aria-modal="true" aria-label="Pencarian Cerdas Akun & BPH" onclick="if(event.target === this) closeSearchModal()">
+    <div class="search-palette-panel ef-search-shell w-full h-[100dvh] md:h-auto md:max-h-[82vh] md:max-w-[820px] lg:max-w-[920px] rounded-none md:rounded-2xl border-0 md:border shadow-2xl flex flex-col overflow-hidden" onclick="event.stopPropagation()">
 
-      <!-- Header & Search Input -->
-      <div class="flex items-center justify-between border-b border-slate-200/60 dark:border-white/10 pb-3 gap-3">
-        <div class="flex items-center gap-2.5 flex-1 min-w-0">
-          <i data-lucide="search" class="w-5 h-5 text-blue-500 flex-shrink-0"></i>
-          <input
-            id="smartSearchInput"
-            type="text"
-            placeholder="Cari akun atau keperluan (cth: pembelian galon, cuci wearpack, servis ac, solar genset)..."
-            oninput="handleSmartSearch(this.value)"
-            class="w-full bg-transparent text-sm sm:text-base font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none"
-            autocomplete="off"
-          >
-        </div>
-        <button onclick="closeSearchModal()" class="p-1.5 rounded-xl hover:bg-slate-500/10 text-slate-400 flex-shrink-0 transition-colors" title="Tutup Modal (ESC)">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
+      <!-- Sticky Top Search Header (Mobile: Native Back + Input | Desktop: Spotlight Input + ESC) -->
+      <div class="flex-shrink-0 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 md:px-5 md:pt-4 md:pb-3 border-b border-slate-200 dark:border-[#28364C] space-y-2.5">
+        <div class="flex items-center gap-2 md:gap-3">
+          <!-- Mobile Back Button -->
+          <button type="button" onclick="closeSearchModal()" class="md:hidden min-h-[44px] min-w-[44px] -ml-1.5 rounded-xl flex items-center justify-center text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-[#F1F5F9] active:scale-95 transition-colors flex-shrink-0" aria-label="Kembali">
+            <i data-lucide="arrow-left" class="w-5 h-5"></i>
+          </button>
 
-      <!-- Sub Profit Center Bar (Global Toolbar for 9-char Text BPH) -->
-      <div class="flex items-center justify-between text-xs py-2 px-3 sm:px-3.5 rounded-2xl bg-black/5 dark:bg-white/5 border border-slate-200/50 dark:border-white/5 gap-2 flex-wrap">
-        <div class="flex items-center gap-2 flex-wrap">
-          <span class="text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">SUB PROFIT CENTER (5-CHAR):</span>
-          <select id="globalSpcSelect" onchange="setGlobalSubProfitCenter(this.value)" class="glass-input text-xs font-mono font-bold px-2.5 py-1 rounded-xl focus:outline-none">
-            <option value="V0001">V0001 - Cabang Ahmad Yani (Default)</option>
-            <option value="V0002">V0002 - Cabang Soekarno Hatta</option>
-            <option value="V0003">V0003 - Cabang Bandar Jaya</option>
-            <option value="V0004">V0004 - Cabang Lampung Timur</option>
-            <option value="V0005">V0005 - Cabang Lampung Utara</option>
-            <option value="SP22X">SP22X - DSP (IMO NSFD)</option>
-            <option value="SSP01">SSP01 - SSP</option>
-            <option value="DMS01">DMS01 - DMS</option>
-            <option value="CUSTOM">Custom (Ketik Manual)...</option>
-          </select>
-          <input
-            id="globalSpcCustom"
-            type="text"
-            maxlength="5"
-            placeholder="KODE"
-            oninput="setCustomGlobalSpc(this.value)"
-            class="hidden w-20 glass-input text-xs font-mono font-bold uppercase text-center px-2 py-1 rounded-xl focus:outline-none"
-          >
+          <!-- Search Input Shell -->
+          <div class="flex items-center gap-2.5 flex-1 min-w-0 px-3 py-2 md:px-0 md:py-0 rounded-xl md:rounded-none bg-slate-100 dark:bg-[#151F30] md:bg-transparent md:dark:bg-transparent border border-slate-200/80 dark:border-[#28364C] md:border-0">
+            <i data-lucide="search" class="w-4 h-4 md:w-5 md:h-5 text-[#2563EB] dark:text-[#60A5FA] flex-shrink-0"></i>
+            <input
+              id="smartSearchInput"
+              type="search"
+              enterkeyhint="search"
+              placeholder="Cari aktivitas, GL Account, atau kode YYY..."
+              oninput="handleSmartSearch(this.value)"
+              onkeydown="handleSmartSearchKeydown(event)"
+              class="w-full min-w-0 bg-transparent text-base md:text-[16px] font-medium text-slate-900 dark:text-[#F1F5F9] placeholder-slate-400 dark:placeholder-[#94A3B8] focus:outline-none"
+              autocomplete="off"
+              autocorrect="off"
+              spellcheck="false"
+            >
+            <button id="smartSearchClearBtn" type="button" onclick="clearSmartSearchInput()" class="hidden p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:text-[#94A3B8] dark:hover:text-[#F1F5F9] transition-colors flex-shrink-0" aria-label="Hapus pencarian">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Desktop ESC Button -->
+          <button type="button" onclick="closeSearchModal()" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#28364C] bg-slate-100 dark:bg-[#151F30] text-[11px] font-mono font-semibold text-slate-500 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-[#F1F5F9] transition-colors flex-shrink-0" title="Tutup (ESC)">
+            <span>ESC</span>
+          </button>
         </div>
 
-        <div class="flex items-center gap-1.5 text-[10px] font-mono">
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            STANDAR 9-CHAR BPH AKTIF
-          </span>
+        <!-- Compact Filter Tabs + Result Counter -->
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div id="searchFilterTabs" class="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5" role="tablist" aria-label="Filter pencarian">
+            <button type="button" data-search-tab="all" onclick="setSmartSearchTab('all')" class="ef-search-tab is-active px-2.5 py-1.5 md:py-1 rounded-lg text-xs font-semibold whitespace-nowrap">Semua</button>
+            <button type="button" data-search-tab="gl" onclick="setSmartSearchTab('gl')" class="ef-search-tab px-2.5 py-1.5 md:py-1 rounded-lg text-xs font-semibold whitespace-nowrap">GL Account</button>
+            <button type="button" data-search-tab="yyy" onclick="setSmartSearchTab('yyy')" class="ef-search-tab px-2.5 py-1.5 md:py-1 rounded-lg text-xs font-semibold whitespace-nowrap">Kode YYY</button>
+            <button type="button" data-search-tab="bph" onclick="setSmartSearchTab('bph')" class="ef-search-tab px-2.5 py-1.5 md:py-1 rounded-lg text-xs font-semibold whitespace-nowrap">BPH</button>
+          </div>
+          <span id="searchResultStats" class="text-[11px] font-mono text-slate-500 dark:text-[#94A3B8] whitespace-nowrap"></span>
         </div>
       </div>
 
-      <!-- Result Counter / Category Hint -->
-      <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-1">
-        <span id="searchResultStats">Ketik kata kunci atau pilih topik populer di bawah:</span>
-        <span class="font-mono hidden sm:inline text-[10px] text-slate-400">Tekan ESC untuk menutup</span>
-      </div>
-
-      <!-- Results Scroll Area with Custom Scrollbar -->
-      <div id="smartSearchResultsContainer" class="flex-1 overflow-y-auto custom-scrollbar space-y-3.5 pr-1 pb-6 overscroll-contain">
+      <!-- Single Scrollable Results / Discovery Area (Keyboard-Safe) -->
+      <div id="smartSearchResultsContainer" class="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-3 py-3 md:px-5 md:py-4 space-y-3 overscroll-contain pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4">
         <!-- Rendered dynamically by search.js -->
       </div>
 
+      <!-- Compact Database Status & Keyboard Shortcut Footer -->
+      <div class="flex-shrink-0 px-3.5 py-2.5 md:px-5 md:py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] md:pb-2.5 border-t border-slate-200 dark:border-[#28364C] bg-slate-50 dark:bg-[#080E1C] flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-[#94A3B8]">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#34D399] flex-shrink-0"></span>
+          <span id="searchFooterDbStatus" class="font-mono truncate">Master GL Reference</span>
+        </div>
+        <div class="flex items-center gap-3 flex-shrink-0">
+          <span class="hidden md:inline-flex items-center gap-1.5 font-mono text-[10px]">
+            <kbd class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-[#151F30] border border-slate-300 dark:border-[#28364C]">↑↓</kbd>
+            <span>Pilih</span>
+            <kbd class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-[#151F30] border border-slate-300 dark:border-[#28364C]">↵</kbd>
+            <span>Buat BPH</span>
+          </span>
+          <button type="button" onclick="closeSearchModal(); openContributeModal('ADD_PATTERN');" class="font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1 whitespace-nowrap">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Tambah Pola</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================
+       MODAL 1B (STAGE 2): COMPLIANT BPH GENERATOR (DESKTOP DRAWER / MOBILE SHEET)
+       ================================================================= -->
+  <div id="bphGeneratorModal" class="fixed inset-0 z-[60] hidden flex items-end md:items-stretch justify-center md:justify-end bg-slate-950/75 overflow-hidden" role="dialog" aria-modal="true" aria-label="Generator Standar Text BPH" onclick="if(event.target === this) closeBphGenerator()">
+    <div id="bphGeneratorPanel" class="bph-stage2-panel ef-search-shell w-full md:w-[510px] lg:w-[550px] max-h-[94dvh] md:max-h-none md:h-full rounded-t-3xl md:rounded-none md:border-l border-t md:border-t-0 border-slate-200 dark:border-[#28364C] shadow-2xl flex flex-col overflow-hidden" onclick="event.stopPropagation()">
+      <!-- Mobile Bottom Sheet Drag Indicator -->
+      <div class="w-10 h-1 rounded-full bg-slate-400/40 mx-auto mt-2.5 mb-0.5 block md:hidden flex-shrink-0"></div>
+      <div id="bphGeneratorBody" class="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <!-- Rendered dynamically by search.js -->
+      </div>
     </div>
   </div>
 
@@ -1834,7 +1879,7 @@ function doGet(e) {
           <!-- Live 9-Char BPH Preview -->
           <div class="p-3 rounded-xl bg-blue-500/8 border border-blue-500/20 space-y-1">
             <span class="text-[10px] font-mono font-bold uppercase text-blue-600 dark:text-blue-400">Pratinjau Template Teks BPH:</span>
-            <p id="contribBphLivePreview" class="font-mono text-xs font-bold text-blue-700 dark:text-blue-300 break-all">V0001-??? URAIAN AKTIVITAS</p>
+            <p id="contribBphLivePreview" class="font-mono text-xs font-bold text-blue-700 dark:text-blue-300 break-all">V000X-??? URAIAN AKTIVITAS</p>
           </div>
         </div>
 
@@ -1872,8 +1917,8 @@ function doGet(e) {
               <input id="cContributorNpk" type="text" required placeholder="Cth: 123456" class="w-full glass-input font-mono uppercase px-3 py-2 rounded-xl focus:outline-none">
             </div>
             <div class="sm:col-span-3">
-              <label for="cContributorSpc" class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Cabang SPC</label>
-              <input id="cContributorSpc" type="text" maxlength="5" oninput="updateContribBphPreview()" placeholder="V0001" class="w-full glass-input font-mono font-bold uppercase text-center px-2 py-2 rounded-xl focus:outline-none">
+              <label for="cContributorSpc" class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Unit SPC (5-Char)</label>
+              <input id="cContributorSpc" type="text" maxlength="5" oninput="updateContribBphPreview()" placeholder="V000X" class="w-full glass-input font-mono font-bold uppercase text-center px-2 py-2 rounded-xl focus:outline-none">
             </div>
           </div>
 

@@ -199,6 +199,7 @@ function updateCoaFromData(glList) {
   coaViewState.codesLimit = 36;
 
   updateBookHeaderStats();
+  if (typeof updateSearchFooterStatus === 'function') updateSearchFooterStatus();
   const coaViewEl = document.getElementById('view-coa');
   const isCoaVisible = coaViewEl && !coaViewEl.classList.contains('hidden');
   if (isCoaVisible) {
@@ -217,6 +218,7 @@ function renderCoaView() {
   if (!container) return;
 
   updateBookHeaderStats();
+  if (typeof updateSearchFooterStatus === 'function') updateSearchFooterStatus();
 
   const isListOrTree = coaViewState.mode === 'table' || coaViewState.mode === 'tree';
   const babPillsBar = document.getElementById('coaBabPillsBar');

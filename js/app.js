@@ -114,12 +114,7 @@ function applyViewDomUpdate(viewKey) {
 }
 
 function syncSettingSpcDropdown() {
-  const spcSelect = document.getElementById('settingDefaultSpc');
-  if (spcSelect && typeof getSavedSubProfitCenter === 'function') {
-    const saved = getSavedSubProfitCenter();
-    const hasOption = Array.from(spcSelect.options).some(opt => opt.value === saved);
-    if (hasOption) spcSelect.value = saved;
-  }
+  if (typeof syncSettingSpcUi === 'function') syncSettingSpcUi();
 }
 
 /**
@@ -244,10 +239,19 @@ window.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // Escape selalu menutup modal yang sedang terbuka
+    // Escape menutup modal lapis paling atas terlebih dahulu (Stage 2 -> Detail -> Stage 1)
     if (e.key === 'Escape') {
+      const bphModal = document.getElementById('bphGeneratorModal');
+      if (bphModal && !bphModal.classList.contains('hidden')) {
+        if (typeof closeBphGenerator === 'function') closeBphGenerator();
+        return;
+      }
+      const bookPanel = document.getElementById('bookDetailPanel');
+      if (bookPanel && !bookPanel.classList.contains('hidden')) {
+        if (typeof closeBookDetailPanel === 'function') closeBookDetailPanel();
+        return;
+      }
       if (typeof closeSearchModal === 'function') closeSearchModal();
-      if (typeof closeBookDetailPanel === 'function') closeBookDetailPanel();
       if (typeof closeAccountReferenceModal === 'function') closeAccountReferenceModal();
       if (typeof closeQuickRefEditorModal === 'function') closeQuickRefEditorModal();
       if (typeof closeJournalBottomSheet === 'function') closeJournalBottomSheet();
