@@ -1,5 +1,5 @@
 {
-  "id": "./",
+  "id": "./?app=expenseflow-v2",
   "name": "ExpenseFlow",
   "short_name": "ExpenseFlow",
   "description": "Internal Knowledge Workspace: Referensi Master COA SO 2021, Standar Teks BPH 9-Karakter, dan Catatan Pekerjaan Astra Daihatsu Lampung.",
@@ -14,25 +14,37 @@
   "categories": ["business", "productivity", "utilities"],
   "icons": [
     {
-      "src": "./assets/icons/pwa-icon-192.png?v=3",
+      "src": "./assets/icons/pwa-icon-48.png?v=4",
+      "sizes": "48x48",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/pwa-icon-128.png?v=4",
+      "sizes": "128x128",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/pwa-icon-192.png?v=4",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./assets/icons/pwa-icon-256.png?v=3",
+      "src": "./assets/icons/pwa-icon-256.png?v=4",
       "sizes": "256x256",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./assets/icons/pwa-icon-512.png?v=3",
+      "src": "./assets/icons/pwa-icon-512.png?v=4",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./assets/icons/pwa-icon-maskable-512.png?v=3",
+      "src": "./assets/icons/pwa-icon-maskable-512.png?v=4",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

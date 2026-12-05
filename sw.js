@@ -3,11 +3,11 @@
  * Memungkinkan instalasi aplikasi (Desktop & Mobile) serta akses cepat offline untuk App Shell.
  */
 
-const CACHE_NAME = 'expenseflow-pwa-v2.6';
+const CACHE_NAME = 'expenseflow-pwa-v2.7';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
-  './manifest.json',
+  './manifest.json?v=4',
   './css/tailwind.min.css',
   './css/style.css',
   './js/data/coa-data.js',
@@ -31,17 +31,20 @@ const APP_SHELL_ASSETS = [
   './assets/hero-3d/hero-3d-bookmark.webp',
   './assets/hero-3d/hero-3d-calendar.webp',
   './assets/hero-3d/hero-3d-folder.webp',
-  './assets/icons/pwa-icon-192.png?v=3',
-  './assets/icons/pwa-icon-256.png?v=3',
-  './assets/icons/pwa-icon-512.png?v=3',
-  './assets/icons/pwa-icon-maskable-512.png?v=3',
-  './assets/icons/apple-touch-icon.png?v=3',
+  './assets/icons/pwa-icon-48.png?v=4',
+  './assets/icons/pwa-icon-128.png?v=4',
+  './assets/icons/pwa-icon-192.png?v=4',
+  './assets/icons/pwa-icon-256.png?v=4',
+  './assets/icons/pwa-icon-512.png?v=4',
+  './assets/icons/pwa-icon-maskable-512.png?v=4',
+  './assets/icons/apple-touch-icon.png?v=4',
   './assets/icons/app-logo.png',
-  './assets/icons/favicon-64.png?v=3',
-  './assets/icons/favicon-32.png?v=3'
+  './assets/icons/favicon-64.png?v=4',
+  './assets/icons/favicon-32.png?v=4'
 ];
 
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then((cache) => cache.addAll(APP_SHELL_ASSETS))
