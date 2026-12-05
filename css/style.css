@@ -1126,8 +1126,10 @@ html.dark {
 
 .ef-search-tab {
   color: var(--ef-search-muted);
-  border: 1px solid transparent;
-  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  border: 1px solid var(--ef-search-border);
+  background-color: var(--ef-search-surface);
+  min-height: 34px;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 120ms ease;
 }
 
 .ef-search-tab:hover {
@@ -1135,10 +1137,106 @@ html.dark {
   background-color: var(--ef-search-elevated);
 }
 
+.ef-search-tab:active {
+  transform: scale(0.96);
+}
+
 .ef-search-tab.is-active {
   background-color: #2563eb;
   color: #ffffff;
   border-color: #2563eb;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+}
+
+.light .ef-search-tab.is-active {
+  background-color: #7561ad;
+  border-color: #7561ad;
+  box-shadow: 0 4px 12px rgba(117, 97, 173, 0.24);
+}
+
+/* Hide ugly native WebKit search clear 'x' so only our custom clear button shows */
+#smartSearchInput::-webkit-search-cancel-button,
+#smartSearchInput::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.ef-search-header {
+  background-color: var(--ef-search-surface);
+  border-color: var(--ef-search-border);
+}
+
+.ef-search-input-shell {
+  min-height: 44px;
+  background-color: var(--ef-search-elevated);
+  border: 1px solid var(--ef-search-border);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.ef-search-input-shell:focus-within {
+  border-color: var(--ef-search-accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+.light .ef-search-input-shell:focus-within {
+  box-shadow: 0 0 0 3px rgba(117, 97, 173, 0.16);
+}
+
+.ef-search-pop-card {
+  min-height: 58px;
+}
+
+.ef-search-action-btn {
+  min-height: 40px;
+}
+
+.ef-search-chip-recent {
+  min-height: 34px;
+}
+
+.ef-search-footer-add {
+  min-height: 32px;
+}
+
+@media (min-width: 768px) {
+  .ef-search-input-shell {
+    min-height: 0;
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none !important;
+  }
+  .ef-search-tab {
+    min-height: 0;
+    border-color: transparent;
+    background-color: transparent;
+    box-shadow: none;
+  }
+  .ef-search-footer-add {
+    min-height: 0;
+  }
+}
+
+.ef-search-gl-chip {
+  background-color: rgba(37, 99, 235, 0.1);
+  border: 1px solid rgba(96, 165, 250, 0.24);
+  color: var(--ef-search-account);
+  transition: border-color 140ms ease, background-color 140ms ease, transform 120ms ease;
+}
+
+.ef-search-gl-chip:active {
+  transform: scale(0.97);
+}
+
+.light .ef-search-gl-chip {
+  background-color: rgba(117, 97, 173, 0.1);
+  border-color: rgba(117, 97, 173, 0.25);
+}
+
+@media (min-width: 768px) {
+  .ef-search-gl-chip {
+    background-color: transparent !important;
+    border-color: transparent !important;
+  }
 }
 
 /* Custom Accessible SPC Type Radio Cards (Zero Native Android Select) */

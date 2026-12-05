@@ -1399,22 +1399,22 @@
   <div id="searchModal" class="fixed inset-0 z-50 hidden flex items-stretch md:items-start justify-center p-0 md:pt-[7vh] md:px-6 md:pb-6 bg-slate-950/75 overflow-hidden" role="dialog" aria-modal="true" aria-label="Pencarian Cerdas Akun & BPH" onclick="if(event.target === this) closeSearchModal()">
     <div class="search-palette-panel ef-search-shell w-full h-[100dvh] md:h-auto md:max-h-[82vh] md:max-w-[820px] lg:max-w-[920px] rounded-none md:rounded-2xl border-0 md:border shadow-2xl flex flex-col overflow-hidden" onclick="event.stopPropagation()">
 
-      <!-- Sticky Top Search Header (Mobile: Native Back + Input | Desktop: Spotlight Input + ESC) -->
-      <div class="flex-shrink-0 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 md:px-5 md:pt-4 md:pb-3 border-b border-slate-200 dark:border-[#28364C] space-y-2.5">
-        <div class="flex items-center gap-2 md:gap-3">
+      <!-- Sticky Top Search Header (Mobile: Native Spotlight Bar + Pill Tabs | Desktop: Palette Input + ESC) -->
+      <div class="ef-search-header flex-shrink-0 px-4 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3 md:px-5 md:pt-4 md:pb-3 border-b space-y-3 md:space-y-2.5">
+        <div class="flex items-center gap-2.5 md:gap-3">
           <!-- Mobile Back Button -->
-          <button type="button" onclick="closeSearchModal()" class="md:hidden min-h-[44px] min-w-[44px] -ml-1.5 rounded-xl flex items-center justify-center text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-[#F1F5F9] active:scale-95 transition-colors flex-shrink-0" aria-label="Kembali">
-            <i data-lucide="arrow-left" class="w-5 h-5"></i>
+          <button type="button" onclick="closeSearchModal()" class="md:hidden w-10 h-10 rounded-full ef-search-elevated border flex items-center justify-center text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-[#F1F5F9] active:scale-95 transition-all flex-shrink-0" aria-label="Kembali">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
           </button>
 
           <!-- Search Input Shell -->
-          <div class="flex items-center gap-2.5 flex-1 min-w-0 px-3 py-2 md:px-0 md:py-0 rounded-xl md:rounded-none bg-slate-100 dark:bg-[#151F30] md:bg-transparent md:dark:bg-transparent border border-slate-200/80 dark:border-[#28364C] md:border-0">
+          <div class="ef-search-input-shell flex items-center gap-2.5 flex-1 min-w-0 px-3.5 py-2 md:px-0 md:py-0 rounded-2xl md:rounded-none">
             <i data-lucide="search" class="w-4 h-4 md:w-5 md:h-5 text-[#2563EB] dark:text-[#60A5FA] flex-shrink-0"></i>
             <input
               id="smartSearchInput"
               type="search"
               enterkeyhint="search"
-              placeholder="Cari aktivitas, GL Account, atau kode YYY..."
+              placeholder="Cari aktivitas, GL, atau kode YYY..."
               oninput="handleSmartSearch(this.value)"
               onkeydown="handleSmartSearchKeydown(event)"
               class="w-full min-w-0 bg-transparent text-base md:text-[16px] font-medium text-slate-900 dark:text-[#F1F5F9] placeholder-slate-400 dark:placeholder-[#94A3B8] focus:outline-none"
@@ -1422,8 +1422,8 @@
               autocorrect="off"
               spellcheck="false"
             >
-            <button id="smartSearchClearBtn" type="button" onclick="clearSmartSearchInput()" class="hidden p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:text-[#94A3B8] dark:hover:text-[#F1F5F9] transition-colors flex-shrink-0" aria-label="Hapus pencarian">
-              <i data-lucide="x" class="w-4 h-4"></i>
+            <button id="smartSearchClearBtn" type="button" onclick="clearSmartSearchInput()" class="hidden w-7 h-7 rounded-full bg-slate-200/80 dark:bg-[#28364C] flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-[#CBD5E1] dark:hover:text-white active:scale-90 transition-all flex-shrink-0" aria-label="Hapus pencarian">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
             </button>
           </div>
 
@@ -1433,25 +1433,25 @@
           </button>
         </div>
 
-        <!-- Compact Filter Tabs + Result Counter -->
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div id="searchFilterTabs" class="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5" role="tablist" aria-label="Filter pencarian">
-            <button type="button" data-search-tab="all" onclick="setSmartSearchTab('all')" class="ef-search-tab is-active px-2.5 py-1.5 md:py-1 rounded-lg text-xs font-semibold whitespace-nowrap">Semua</button>
-            <button type="button" data-search-tab="gl" onclick="setSmartSearchTab('gl')" class="ef-search-tab px-2.5 py-1.5 md:py-1 rounded-lg text-xs font-semibold whitespace-nowrap">GL Account</button>
-            <button type="button" data-search-tab="yyy" onclick="setSmartSearchTab('yyy')" class="ef-search-tab px-2.5 py-1.5 md:py-1 rounded-lg text-xs font-semibold whitespace-nowrap">Kode YYY</button>
-            <button type="button" data-search-tab="bph" onclick="setSmartSearchTab('bph')" class="ef-search-tab px-2.5 py-1.5 md:py-1 rounded-lg text-xs font-semibold whitespace-nowrap">BPH</button>
+        <!-- Compact Single-Row Filter Pills + Desktop Result Counter -->
+        <div class="flex items-center justify-between gap-2">
+          <div id="searchFilterTabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-1 md:flex-none" role="tablist" aria-label="Filter pencarian">
+            <button type="button" data-search-tab="all" onclick="setSmartSearchTab('all')" class="ef-search-tab is-active px-3.5 md:px-2.5 py-1.5 md:py-1 rounded-full md:rounded-lg text-xs font-semibold whitespace-nowrap">Semua</button>
+            <button type="button" data-search-tab="gl" onclick="setSmartSearchTab('gl')" class="ef-search-tab px-3.5 md:px-2.5 py-1.5 md:py-1 rounded-full md:rounded-lg text-xs font-semibold whitespace-nowrap">GL Account</button>
+            <button type="button" data-search-tab="yyy" onclick="setSmartSearchTab('yyy')" class="ef-search-tab px-3.5 md:px-2.5 py-1.5 md:py-1 rounded-full md:rounded-lg text-xs font-semibold whitespace-nowrap">Kode YYY</button>
+            <button type="button" data-search-tab="bph" onclick="setSmartSearchTab('bph')" class="ef-search-tab px-3.5 md:px-2.5 py-1.5 md:py-1 rounded-full md:rounded-lg text-xs font-semibold whitespace-nowrap">BPH</button>
           </div>
-          <span id="searchResultStats" class="text-[11px] font-mono text-slate-500 dark:text-[#94A3B8] whitespace-nowrap"></span>
+          <span id="searchResultStats" class="hidden md:inline text-[11px] font-mono text-slate-500 dark:text-[#94A3B8] whitespace-nowrap"></span>
         </div>
       </div>
 
-      <!-- Single Scrollable Results / Discovery Area (Keyboard-Safe) -->
-      <div id="smartSearchResultsContainer" class="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-3 py-3 md:px-5 md:py-4 space-y-3 overscroll-contain pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4">
+      <!-- Single Scrollable Results / Discovery Area (Keyboard-Safe, 16px Mobile Padding) -->
+      <div id="smartSearchResultsContainer" class="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-4 py-3.5 md:px-5 md:py-4 space-y-3.5 overscroll-contain pb-[max(1.25rem,env(safe-area-inset-bottom))] md:pb-4">
         <!-- Rendered dynamically by search.js -->
       </div>
 
       <!-- Compact Database Status & Keyboard Shortcut Footer -->
-      <div class="flex-shrink-0 px-3.5 py-2.5 md:px-5 md:py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] md:pb-2.5 border-t border-slate-200 dark:border-[#28364C] bg-slate-50 dark:bg-[#080E1C] flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-[#94A3B8]">
+      <div class="flex-shrink-0 px-4 py-2.5 md:px-5 md:py-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-2.5 border-t border-slate-200 dark:border-[#28364C] bg-slate-50 dark:bg-[#080E1C] flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-[#94A3B8]">
         <div class="flex items-center gap-2 min-w-0">
           <span class="w-1.5 h-1.5 rounded-full bg-[#34D399] flex-shrink-0"></span>
           <span id="searchFooterDbStatus" class="font-mono truncate">Master GL Reference</span>
@@ -1463,7 +1463,7 @@
             <kbd class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-[#151F30] border border-slate-300 dark:border-[#28364C]">↵</kbd>
             <span>Buat BPH</span>
           </span>
-          <button type="button" onclick="closeSearchModal(); openContributeModal('ADD_PATTERN');" class="font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1 whitespace-nowrap">
+          <button type="button" onclick="closeSearchModal(); openContributeModal('ADD_PATTERN');" class="ef-search-footer-add px-2.5 py-1 md:p-0 rounded-lg md:rounded-none bg-blue-500/10 md:bg-transparent font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1 whitespace-nowrap">
             <i data-lucide="plus" class="w-3.5 h-3.5"></i>
             <span>Tambah Pola</span>
           </button>

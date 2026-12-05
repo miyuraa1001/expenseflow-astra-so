@@ -719,12 +719,12 @@ function renderSearchDiscoveryState(container, statsEl) {
         <h4 class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">Pencarian Terakhir</h4>
         <button type="button" onclick="clearRecentSearchQueries()" class="text-[11px] font-medium text-slate-400 hover:text-rose-500 transition-colors">Hapus</button>
       </div>
-      <div class="flex flex-wrap gap-1.5">
+      <div class="flex flex-wrap gap-2">
         ${recentQueries.map(q => {
           const safeQ = escSearchHtml(q).replace(/'/g, "\\'");
           return `
-            <button type="button" onclick="selectQuickSearchTag('${safeQ}')" class="ef-btn-press inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-[#151F30] border border-slate-200 dark:border-[#28364C] text-slate-700 dark:text-[#F1F5F9] hover:border-[#2563EB] transition-colors">
-              <i data-lucide="clock" class="w-3 h-3 text-slate-400 dark:text-[#94A3B8]"></i>
+            <button type="button" onclick="selectQuickSearchTag('${safeQ}')" class="ef-btn-press ef-search-chip-recent inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-[#151F30] border border-slate-200 dark:border-[#28364C] text-slate-700 dark:text-[#F1F5F9] hover:border-[#2563EB] transition-colors">
+              <i data-lucide="clock" class="w-3.5 h-3.5 text-slate-400 dark:text-[#94A3B8]"></i>
               <span>${escSearchHtml(q)}</span>
             </button>
           `;
@@ -735,26 +735,31 @@ function renderSearchDiscoveryState(container, statsEl) {
 
   container.innerHTML = `
     <div class="space-y-4">
+      <div class="md:hidden ef-search-surface rounded-xl border px-3 py-2 flex items-center gap-2 text-[11px] text-slate-500 dark:text-[#94A3B8]">
+        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA] flex-shrink-0"></i>
+        <span>Cari berdasarkan <strong>nama biaya</strong>, <strong>11-digit GL</strong>, atau <strong>kode YYY</strong>.</span>
+      </div>
+
       ${recentSection}
 
       <section class="space-y-2.5">
         <div class="flex items-center justify-between">
           <h4 class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">Pencarian Populer</h4>
-          <span class="text-[10px] font-mono text-slate-400 dark:text-[#94A3B8]">1-Klik Cari</span>
+          <span class="text-[10px] font-mono text-slate-400 dark:text-[#94A3B8]">1-Tap Cari</span>
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
           ${POPULAR_SEARCH_ITEMS.map(item => `
             <button
               type="button"
               onclick="selectQuickSearchTag('${item.q}')"
-              class="ef-btn-press ef-search-card rounded-xl px-3 py-2.5 text-left flex items-center gap-2.5 min-h-[48px] group"
+              class="ef-btn-press ef-search-card ef-search-pop-card rounded-2xl p-3 text-left flex items-center gap-2.5 group"
             >
-              <span class="w-7 h-7 rounded-lg bg-blue-500/10 text-[#2563EB] dark:text-[#60A5FA] flex items-center justify-center flex-shrink-0">
-                <i data-lucide="${item.icon}" class="w-3.5 h-3.5"></i>
+              <span class="w-8 h-8 rounded-xl bg-blue-500/10 text-[#2563EB] dark:text-[#60A5FA] flex items-center justify-center flex-shrink-0">
+                <i data-lucide="${item.icon}" class="w-4 h-4"></i>
               </span>
               <span class="min-w-0 flex-1">
                 <span class="block text-xs font-semibold text-slate-800 dark:text-[#F1F5F9] leading-tight break-words">${item.label}</span>
-                <span class="block text-[10px] font-mono text-slate-400 dark:text-[#94A3B8] mt-0.5">${item.code}</span>
+                <span class="inline-block mt-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#080E1C] border border-slate-200/80 dark:border-[#28364C] text-[10px] font-mono font-semibold text-slate-500 dark:text-[#94A3B8] leading-none">${item.code}</span>
               </span>
             </button>
           `).join('')}
@@ -786,21 +791,42 @@ function buildSearchResultCardHtml(item, idx) {
     <article
       data-search-idx="${idx}"
       onmouseenter="setSearchHoverIndex(${idx})"
-      class="ef-search-card ${isActive ? 'is-active' : ''} rounded-xl p-3 md:px-4 md:py-3 space-y-2.5"
+      class="ef-search-card ${isActive ? 'is-active' : ''} rounded-2xl md:rounded-xl p-3.5 md:px-4 md:py-3 space-y-2.5"
     >
-      <div class="flex flex-col md:flex-row md:items-start justify-between gap-2">
-        <div class="min-w-0 space-y-1 flex-1">
-          <!-- Nama Aktivitas (TANPA TRUNCATION) -->
-          <h3 class="text-[13.5px] md:text-sm font-semibold text-slate-900 dark:text-[#F1F5F9] leading-snug break-words">
-            ${escSearchHtml(item.aktivitasInti)}
-          </h3>
-          <!-- Nama GL + Full 11-digit GL Account -->
-          <div class="flex items-center flex-wrap gap-x-2 gap-y-1 text-xs">
-            <span class="font-mono font-bold text-[#2563EB] dark:text-[#60A5FA] tracking-tight select-all">${escSearchHtml(item.code)}</span>
-            <span class="text-slate-300 dark:text-[#28364C]">&bull;</span>
-            <span class="text-slate-600 dark:text-[#94A3B8] break-words">${escSearchHtml(item.name)}</span>
+      <div class="flex flex-col md:flex-row md:items-start justify-between gap-2.5 md:gap-3">
+        <div class="min-w-0 space-y-1.5 flex-1">
+          <!-- Row 1: Nama Aktivitas (TANPA TRUNCATION) + Mobile Top-Right Favorite -->
+          <div class="flex items-start justify-between gap-2">
+            <h3 class="text-sm font-semibold text-slate-900 dark:text-[#F1F5F9] leading-snug break-words flex-1">
+              ${escSearchHtml(item.aktivitasInti)}
+            </h3>
+            <button
+              type="button"
+              onclick="toggleSearchCardFavorite('${safeCode}', '${safeName}', '${item.groupCode}', '${safeYyy}', '${safeId}', this)"
+              class="md:hidden ef-btn-press w-8 h-8 -mt-0.5 -mr-0.5 rounded-lg border flex items-center justify-center flex-shrink-0 transition-colors ${isFav ? 'bg-amber-500/12 border-amber-500/35 text-amber-500' : 'bg-slate-100/80 dark:bg-[#080E1C] border-slate-200 dark:border-[#28364C] text-slate-400 dark:text-[#94A3B8]'}"
+              title="${isFav ? 'Hapus dari Favorit' : 'Simpan ke Favorit'}"
+              aria-label="Favorit"
+            >
+              <i data-lucide="star" class="w-3.5 h-3.5 ${isFav ? 'fill-amber-400 text-amber-400' : ''}"></i>
+            </button>
           </div>
-          <!-- Badges: Kode YYY, Kategori BAB, Pajak/Audit -->
+
+          <!-- Row 2: 1-Tap Copy GL Account Chip + Nama GL -->
+          <div class="flex items-center flex-wrap gap-x-2 gap-y-1.5 text-xs">
+            <button
+              type="button"
+              onclick="copySearchResultGl('${safeCode}', this)"
+              class="ef-copy-pulse ef-search-gl-chip inline-flex items-center gap-1.5 px-2.5 py-1 md:px-0 md:py-0 rounded-lg font-mono text-xs font-bold tracking-tight"
+              title="Salin Nomor GL Account"
+            >
+              <span>${escSearchHtml(item.code)}</span>
+              <i data-lucide="copy" class="w-3 h-3 opacity-80 md:hidden"></i>
+            </button>
+            <span class="hidden md:inline text-slate-300 dark:text-[#28364C]">&bull;</span>
+            <span class="text-slate-600 dark:text-[#94A3B8] break-words leading-snug">${escSearchHtml(item.name)}</span>
+          </div>
+
+          <!-- Row 3: Badges (Kode YYY, Kategori BAB, Pajak/Audit) -->
           <div class="flex items-center flex-wrap gap-1.5 pt-0.5">
             ${hasValidYyy
               ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-blue-500/12 text-[#2563EB] dark:text-[#60A5FA] border border-blue-500/25" title="${escSearchHtml(item.yyyMeaning || 'Kode Aktivitas Resmi')}">${escSearchHtml(item.kodeYYY)}${item.yyyMeaning ? ` · ${escSearchHtml(item.yyyMeaning.slice(0, 26))}${item.yyyMeaning.length > 26 ? '…' : ''}` : ''}</span>`
@@ -810,39 +836,57 @@ function buildSearchResultCardHtml(item, idx) {
           </div>
         </div>
 
-        <!-- Primary & Utility Actions -->
-        <div class="flex items-center justify-between md:justify-end gap-1.5 pt-2 md:pt-0 border-t md:border-t-0 border-slate-200/70 dark:border-[#28364C] flex-shrink-0 flex-wrap">
-          <div class="flex items-center gap-1">
-            <button
-              type="button"
-              onclick="copySearchResultGl('${safeCode}', this)"
-              class="ef-copy-pulse ef-btn-press min-h-[34px] px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-[#080E1C] border border-slate-200 dark:border-[#28364C] text-slate-700 dark:text-[#F1F5F9] hover:border-[#60A5FA] text-[11px] font-semibold inline-flex items-center gap-1"
-              title="Salin Nomor GL Account"
-            >
-              <i data-lucide="copy" class="w-3.5 h-3.5 text-slate-400 dark:text-[#94A3B8]"></i>
-              <span>Copy GL</span>
-            </button>
+        <!-- Mobile Primary Action Bar (Clean 2-Column 40px Tap Targets) -->
+        <div class="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-200/70 dark:border-[#28364C] md:hidden">
+          <button
+            type="button"
+            onclick="openSearchResultDetail('${safeId}', '${safeCode}')"
+            class="ef-btn-press ef-search-action-btn px-3 py-2 rounded-xl bg-slate-100 dark:bg-[#080E1C] border border-slate-200 dark:border-[#28364C] text-slate-700 dark:text-[#F1F5F9] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+          >
+            <i data-lucide="info" class="w-3.5 h-3.5 text-slate-400 dark:text-[#94A3B8]"></i>
+            <span>Lihat Detail</span>
+          </button>
+          <button
+            type="button"
+            onclick="openSearchResultBph('${safeId}', '${safeCode}')"
+            class="ef-btn-press ef-search-action-btn px-3 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm"
+          >
+            <i data-lucide="file-badge-2" class="w-3.5 h-3.5"></i>
+            <span>Buat BPH</span>
+          </button>
+        </div>
 
-            <button
-              type="button"
-              onclick="toggleSearchCardFavorite('${safeCode}', '${safeName}', '${item.groupCode}', '${safeYyy}', '${safeId}', this)"
-              class="ef-btn-press min-h-[34px] min-w-[34px] px-2 py-1.5 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center transition-colors ${isFav ? 'bg-amber-500/12 border-amber-500/35 text-amber-500' : 'bg-slate-100 dark:bg-[#080E1C] border-slate-200 dark:border-[#28364C] text-slate-500 dark:text-[#94A3B8] hover:text-amber-500'}"
-              title="${isFav ? 'Hapus dari Favorit' : 'Simpan ke Favorit'}"
-              aria-label="Favorit"
-            >
-              <i data-lucide="star" class="w-3.5 h-3.5 ${isFav ? 'fill-amber-400 text-amber-400' : ''}"></i>
-            </button>
+        <!-- Desktop Compact Inline Actions -->
+        <div class="hidden md:flex items-center justify-end gap-1.5 flex-shrink-0">
+          <button
+            type="button"
+            onclick="copySearchResultGl('${safeCode}', this)"
+            class="ef-copy-pulse ef-btn-press min-h-[34px] px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-[#080E1C] border border-slate-200 dark:border-[#28364C] text-slate-700 dark:text-[#F1F5F9] hover:border-[#60A5FA] text-[11px] font-semibold inline-flex items-center gap-1"
+            title="Salin Nomor GL Account"
+          >
+            <i data-lucide="copy" class="w-3.5 h-3.5 text-slate-400 dark:text-[#94A3B8]"></i>
+            <span>Copy GL</span>
+          </button>
 
-            <button
-              type="button"
-              onclick="openSearchResultDetail('${safeId}', '${safeCode}')"
-              class="ef-btn-press min-h-[34px] px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-[#080E1C] border border-slate-200 dark:border-[#28364C] text-slate-700 dark:text-[#F1F5F9] hover:border-[#60A5FA] text-[11px] font-semibold inline-flex items-center gap-1"
-              title="Lihat Detail Referensi"
-            >
-              <i data-lucide="info" class="w-3.5 h-3.5 text-slate-400 dark:text-[#94A3B8]"></i>
-              <span>Detail</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onclick="toggleSearchCardFavorite('${safeCode}', '${safeName}', '${item.groupCode}', '${safeYyy}', '${safeId}', this)"
+            class="ef-btn-press min-h-[34px] min-w-[34px] px-2 py-1.5 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center transition-colors ${isFav ? 'bg-amber-500/12 border-amber-500/35 text-amber-500' : 'bg-slate-100 dark:bg-[#080E1C] border-slate-200 dark:border-[#28364C] text-slate-500 dark:text-[#94A3B8] hover:text-amber-500'}"
+            title="${isFav ? 'Hapus dari Favorit' : 'Simpan ke Favorit'}"
+            aria-label="Favorit"
+          >
+            <i data-lucide="star" class="w-3.5 h-3.5 ${isFav ? 'fill-amber-400 text-amber-400' : ''}"></i>
+          </button>
+
+          <button
+            type="button"
+            onclick="openSearchResultDetail('${safeId}', '${safeCode}')"
+            class="ef-btn-press min-h-[34px] px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-[#080E1C] border border-slate-200 dark:border-[#28364C] text-slate-700 dark:text-[#F1F5F9] hover:border-[#60A5FA] text-[11px] font-semibold inline-flex items-center gap-1"
+            title="Lihat Detail Referensi"
+          >
+            <i data-lucide="info" class="w-3.5 h-3.5 text-slate-400 dark:text-[#94A3B8]"></i>
+            <span>Detail</span>
+          </button>
 
           <button
             type="button"
@@ -907,7 +951,14 @@ function renderSearchResultsList(container, statsEl) {
     </div>
   ` : '';
 
-  container.innerHTML = `<div class="space-y-2">${visible.map((item, idx) => buildSearchResultCardHtml(item, idx)).join('')}</div>${loadMoreHtml}`;
+  const mobileCountBar = `
+    <div class="md:hidden flex items-center justify-between text-[11px] text-slate-500 dark:text-[#94A3B8] px-0.5">
+      <span class="font-medium">Hasil Pencarian</span>
+      <span class="font-mono">${total > visible.length ? `${visible.length} dari ${total}` : `${total} hasil`}</span>
+    </div>
+  `;
+
+  container.innerHTML = `${mobileCountBar}<div class="space-y-2.5 md:space-y-2">${visible.map((item, idx) => buildSearchResultCardHtml(item, idx)).join('')}</div>${loadMoreHtml}`;
   if (typeof refreshLucideIcons === 'function') refreshLucideIcons(container, true);
 }
 
