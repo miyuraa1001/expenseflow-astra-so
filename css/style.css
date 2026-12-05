@@ -1507,7 +1507,7 @@ html.dark {
 }
 
 /* ==========================================================================
-   Secure Workspace Login Screen (Desktop & Mobile, Dark & Lavender Cloud)
+   Secure Floating Workspace Login Screen (Desktop & Mobile, Dark & Lavender Cloud)
    ========================================================================== */
 .ef-login-screen {
   background-color: var(--ef-bg);
@@ -1516,22 +1516,92 @@ html.dark {
 
 .dark .ef-login-screen {
   background-image:
-    radial-gradient(ellipse 65% 42% at 50% 0%, rgba(37, 99, 235, 0.14) 0%, transparent 62%);
+    radial-gradient(ellipse 68% 46% at 50% 0%, rgba(37, 99, 235, 0.16) 0%, transparent 62%),
+    radial-gradient(ellipse 52% 40% at 80% 95%, rgba(79, 70, 229, 0.12) 0%, transparent 62%);
 }
 
 .light .ef-login-screen {
   background-image:
-    radial-gradient(ellipse 70% 44% at 50% 0%, rgba(237, 233, 254, 0.95) 0%, transparent 64%),
-    radial-gradient(ellipse 50% 35% at 85% 95%, rgba(221, 214, 254, 0.50) 0%, transparent 60%);
+    radial-gradient(ellipse 72% 46% at 50% 0%, rgba(237, 233, 254, 0.96) 0%, transparent 64%),
+    radial-gradient(ellipse 56% 42% at 84% 92%, rgba(221, 214, 254, 0.58) 0%, transparent 60%);
+}
+
+/* Pin smoothly toward top when mobile virtual keyboard shrinks viewport height */
+@media (max-height: 540px) {
+  .ef-login-stage {
+    justify-content: flex-start !important;
+    padding-top: max(0.625rem, env(safe-area-inset-top)) !important;
+  }
+  .ef-login-ground-shadow {
+    display: none;
+  }
+}
+
+.ef-login-float-wrap {
+  isolation: isolate;
+}
+
+.ef-login-halo {
+  position: absolute;
+  inset: -14px;
+  border-radius: 34px;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.75;
+}
+
+.dark .ef-login-halo {
+  background: radial-gradient(ellipse 70% 65% at 50% 42%, rgba(37, 99, 235, 0.18) 0%, rgba(79, 70, 229, 0.08) 52%, transparent 78%);
+}
+
+.light .ef-login-halo {
+  background: radial-gradient(ellipse 70% 65% at 50% 45%, rgba(139, 124, 200, 0.22) 0%, rgba(221, 214, 254, 0.16) 54%, transparent 78%);
 }
 
 .ef-login-card {
   background-color: var(--ef-surface);
   border: 1px solid var(--ef-border);
-  box-shadow: var(--ef-shadow-elevated);
+  will-change: transform;
+  transition: box-shadow 220ms ease, border-color 220ms ease;
 }
 
-/* Lightweight GPU Login Entrance & Subtle Error Feedback */
+.dark .ef-login-card {
+  background-color: #111A2B;
+  border-color: rgba(96, 165, 250, 0.24);
+  box-shadow:
+    0 28px 64px -18px rgba(2, 6, 23, 0.88),
+    0 12px 28px -14px rgba(37, 99, 235, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.light .ef-login-card {
+  background-color: #FDFCFF;
+  border-color: rgba(139, 124, 200, 0.30);
+  box-shadow:
+    0 26px 58px -18px rgba(91, 71, 153, 0.28),
+    0 10px 24px -12px rgba(48, 42, 67, 0.10),
+    inset 0 1px 0 #FFFFFF;
+}
+
+/* Soft Ground Shadow Underneath Floating Login Card */
+.ef-login-ground-shadow {
+  width: 78%;
+  height: 18px;
+  margin: 14px auto 0;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.dark .ef-login-ground-shadow {
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(2, 6, 23, 0.72) 0%, transparent 75%);
+}
+
+.light .ef-login-ground-shadow {
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(91, 71, 153, 0.24) 0%, transparent 75%);
+}
+
+/* Lightweight GPU Login Entrance, Subtle Floating Hover & Error Feedback */
 @keyframes efLoginLogoFade {
   from {
     opacity: 0;
@@ -1546,11 +1616,31 @@ html.dark {
 @keyframes efLoginCardUp {
   from {
     opacity: 0;
-    transform: translate3d(0, 12px, 0);
+    transform: translate3d(0, 14px, 0);
   }
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes efLoginFloat {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes efLoginShadowFloat {
+  0%, 100% {
+    transform: scaleX(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scaleX(0.90);
+    opacity: 0.62;
   }
 }
 
@@ -1573,12 +1663,32 @@ html.dark {
   .ef-login-logo-in {
     animation: efLoginLogoFade 200ms cubic-bezier(0.16, 1, 0.3, 1);
   }
-  .ef-login-card-in {
+  .ef-login-float-wrap {
     animation: efLoginCardUp 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .ef-login-card-in {
+    animation: efLoginFloat 5.2s ease-in-out 240ms infinite;
+  }
+  .ef-login-ground-shadow {
+    animation: efLoginShadowFloat 5.2s ease-in-out 240ms infinite;
+  }
+  /* Jeda efek melayang saat pengguna sedang mengetik NPK agar kursor tetap stabil (tanpa menyentuh opacity) */
+  .ef-login-float-wrap:focus-within .ef-login-card-in,
+  .ef-login-float-wrap:focus-within .ef-login-ground-shadow {
+    animation-play-state: paused;
   }
   .ef-login-error-in {
     animation: efLoginErrorSubtle 180ms ease-out;
   }
+}
+
+html[data-perf="lightweight"] .ef-login-halo,
+html[data-perf="lightweight"] .ef-login-ground-shadow {
+  display: none !important;
+}
+
+html[data-perf="lightweight"] .ef-login-card-in {
+  animation: none !important;
 }
 
 /* ==========================================================================
