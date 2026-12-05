@@ -17,6 +17,9 @@ const STORAGE_KEYS = {
   CONTRIBUTION_HISTORY: 'EF_CONTRIBUTION_HISTORY_V4',
   CONTRIBUTOR_ID: 'EF_CONTRIBUTOR_ID',
   THEME: 'EF_THEME',
+  SIDEBAR_COLLAPSED: 'EF_SIDEBAR_COLLAPSED',
+  QUICK_REFS: 'EF_QUICK_REFS_V2',
+  DAILY_JOURNAL: 'EF_DAILY_JOURNAL_V2',
   FAVORITES: 'EF_FAVORITE_ACCOUNTS',
   RECENT_ACCOUNTS: 'EF_RECENT_ACCOUNTS',
   NOTES: 'EF_PERSONAL_NOTES'
@@ -30,12 +33,20 @@ window.appState = {
   activityCodes: [],      // Referensi Kode Aktivitas (Kode_YYY, Keterangan_Aktivitas)
   contributionHistory: [],// Log_Kontribusi_BPH
   coaLoading: false,
+  syncMeta: {
+    state: 'idle',        // 'idle' | 'syncing' | 'live' | 'cache' | 'error'
+    source: '',           // 'gas' | 'gviz' | 'cache' | ''
+    lastSyncedAt: null
+  },
+  quickRefs: null,
+  dailyJournal: {},
   favorites: [],
   recentAccounts: [],
   notes: [],
   transactions: [],
   proposals: [],
   activeWorkspaceTab: 'favorites',
+  activeJournalDate: '',
   activeFilter: 'ALL',
   periodFilter: 'ALL',
   searchQuery: '',
@@ -209,6 +220,54 @@ const StorageManager = {
 
   setTheme(theme) {
     localStorage.setItem(STORAGE_KEYS.THEME, theme);
+  },
+
+  // 7. Preferensi UI Workspace V2 (Sidebar, Quick Reference, Daily Work Journal)
+  getSidebarCollapsed() {
+    return localStorage.getItem(STORAGE_KEYS.SIDEBAR_COLLAPSED) === '1';
+  },
+
+  setSidebarCollapsed(collapsed) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.SIDEBAR_COLLAPSED, collapsed ? '1' : '0');
+    } catch (e) {}
+  },
+
+  loadQuickRefs() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.QUICK_REFS);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  saveQuickRefs(items) {
+    try {
+      if (!items) {
+        localStorage.removeItem(STORAGE_KEYS.QUICK_REFS);
+      } else {
+        localStorage.setItem(STORAGE_KEYS.QUICK_REFS, JSON.stringify(items));
+      }
+    } catch (e) {}
+  },
+
+  loadDailyJournal() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.DAILY_JOURNAL);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  },
+
+  saveDailyJournal(journalMap) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.DAILY_JOURNAL, JSON.stringify(journalMap || {}));
+    } catch (e) {}
   }
 };
 

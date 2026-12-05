@@ -286,6 +286,10 @@ function applyDatabaseSnapshot(masterGL, activityCodes, historyLogs) {
 async function fetchFromGoogleSheets(showNotification = true) {
   const gasUrl = StorageManager.getGasUrl();
   window.appState.coaLoading = true;
+  window.appState.syncMeta = {
+    ...(window.appState.syncMeta || {}),
+    state: 'syncing'
+  };
   if (typeof renderDashboard === 'function') renderDashboard();
 
   const syncIcon = document.getElementById('syncIconSvg');
@@ -301,6 +305,7 @@ async function fetchFromGoogleSheets(showNotification = true) {
   if (btnAccountSync) btnAccountSync.classList.add('opacity-75', 'pointer-events-none');
 
   let synced = false;
+  let syncSource = '';
 
   try {
     // Prioritas 1: GAS Web App URL atau Vercel Proxy (?action=GET_ALL)
@@ -314,6 +319,7 @@ async function fetchFromGoogleSheets(showNotification = true) {
           if (json && json.status === 'success' && Array.isArray(json.masterGL) && json.masterGL.length > 0) {
             applyDatabaseSnapshot(json.masterGL, json.activityCodes, json.recentHistory);
             synced = true;
+            syncSource = 'gas';
           }
         }
       } catch (gasErr) {
@@ -327,12 +333,24 @@ async function fetchFromGoogleSheets(showNotification = true) {
       if (gviz.masterGL && gviz.masterGL.length > 0) {
         applyDatabaseSnapshot(gviz.masterGL, gviz.activityCodes, gviz.historyLogs);
         synced = true;
+        syncSource = 'gviz';
       }
     }
 
+    const hasCached = Array.isArray(window.appState.masterGL) && window.appState.masterGL.length > 0;
+    window.appState.syncMeta = {
+      state: synced ? 'live' : (hasCached ? 'cache' : 'error'),
+      source: synced ? syncSource : (hasCached ? 'cache' : ''),
+      lastSyncedAt: synced ? new Date().toISOString() : (window.appState.syncMeta?.lastSyncedAt || null)
+    };
+
     const dot = document.getElementById('sidebarSyncDot');
-    if (dot) dot.className = synced ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-amber-500';
-    if (statusLabel) statusLabel.textContent = synced ? 'Tersinkron' : 'Cache Lokal';
+    if (dot) {
+      dot.className = synced
+        ? 'w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0'
+        : (hasCached ? 'w-2 h-2 rounded-full bg-amber-500 flex-shrink-0' : 'w-2 h-2 rounded-full bg-rose-500 flex-shrink-0');
+    }
+    if (statusLabel) statusLabel.textContent = synced ? 'Tersinkron' : (hasCached ? 'Cache Lokal' : 'Offline');
 
     if (showNotification) {
       if (synced) {
@@ -346,12 +364,19 @@ async function fetchFromGoogleSheets(showNotification = true) {
     }
   } catch (err) {
     console.warn('Sync error:', err);
-    if (statusLabel) statusLabel.textContent = 'Cache Lokal';
+    const hasCached = Array.isArray(window.appState.masterGL) && window.appState.masterGL.length > 0;
+    window.appState.syncMeta = {
+      state: hasCached ? 'cache' : 'error',
+      source: hasCached ? 'cache' : '',
+      lastSyncedAt: window.appState.syncMeta?.lastSyncedAt || null
+    };
+    if (statusLabel) statusLabel.textContent = hasCached ? 'Cache Lokal' : 'Offline';
     if (showNotification) {
       showToast('Gagal sinkronisasi. Menampilkan data tersimpan lokal.', 'info');
     }
   } finally {
     window.appState.coaLoading = false;
+    if (typeof renderDashboard === 'function') renderDashboard();
     if (syncIcon) syncIcon.classList.remove('animate-spin');
     if (accSyncIcon) accSyncIcon.classList.remove('animate-spin');
     if (coaSyncIcon) coaSyncIcon.classList.remove('animate-spin');

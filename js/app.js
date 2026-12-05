@@ -14,7 +14,7 @@ function applyViewDomUpdate(viewKey) {
     const navEl = document.getElementById(`nav-${v}`);
     if (navEl) {
       navEl.classList.remove('bg-blue-600/10', 'text-blue-600', 'dark:text-blue-400', 'border-blue-500/20');
-      navEl.classList.add('text-slate-600', 'dark:text-slate-400', 'border-transparent');
+      navEl.classList.add('text-slate-600', 'dark:text-slate-300', 'border-transparent');
     }
 
     const mobEl = document.getElementById(`mobile-nav-${v}`);
@@ -30,7 +30,7 @@ function applyViewDomUpdate(viewKey) {
   const activeNav = document.getElementById(`nav-${viewKey}`);
   if (activeNav) {
     activeNav.classList.add('bg-blue-600/10', 'text-blue-600', 'dark:text-blue-400', 'border-blue-500/20');
-    activeNav.classList.remove('text-slate-600', 'dark:text-slate-400', 'border-transparent');
+    activeNav.classList.remove('text-slate-600', 'dark:text-slate-300', 'dark:text-slate-400', 'border-transparent');
   }
 
   const activeMob = document.getElementById(`mobile-nav-${viewKey}`);
@@ -102,8 +102,34 @@ function switchView(viewKey) {
   });
 }
 
+// Collapsible Desktop Sidebar Controller
+function applyDesktopSidebarState(collapsed) {
+  const sidebar = document.getElementById('desktopSidebar');
+  const icon = document.getElementById('sidebarCollapseIcon');
+  if (!sidebar) return;
+
+  sidebar.classList.toggle('sidebar-collapsed', Boolean(collapsed));
+  if (icon) {
+    icon.setAttribute('data-lucide', collapsed ? 'panel-left-open' : 'panel-left-close');
+  }
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+}
+
+function toggleDesktopSidebar() {
+  const sidebar = document.getElementById('desktopSidebar');
+  if (!sidebar) return;
+  const next = !sidebar.classList.contains('sidebar-collapsed');
+  StorageManager.setSidebarCollapsed(next);
+  applyDesktopSidebarState(next);
+}
+
+function initDesktopSidebar() {
+  applyDesktopSidebarState(StorageManager.getSidebarCollapsed());
+}
+
 // Global router exposure
 window.switchView = switchView;
+window.toggleDesktopSidebar = toggleDesktopSidebar;
 
 // Application Lifecycle Initialization
 window.addEventListener('DOMContentLoaded', () => {
@@ -119,16 +145,20 @@ window.addEventListener('DOMContentLoaded', () => {
   window.appState.favorites = StorageManager.loadFavorites();
   window.appState.recentAccounts = StorageManager.loadRecentAccounts();
   window.appState.notes = StorageManager.loadNotes();
+  window.appState.quickRefs = StorageManager.loadQuickRefs();
+  window.appState.dailyJournal = StorageManager.loadDailyJournal();
   window.appState.activityCodes = StorageManager.loadActivityCodes();
   window.appState.contributionHistory = StorageManager.loadContributionHistory();
 
   const cachedGL = StorageManager.loadMasterGL();
   if (cachedGL && typeof updateCoaFromData === 'function') {
+    window.appState.syncMeta = { state: 'cache', source: 'cache', lastSyncedAt: null };
     updateCoaFromData(cachedGL);
   }
 
-  // 3. Initialize Theme, PWA, Hero 3D Parallax, Icons & Views
+  // 3. Initialize Theme, Sidebar, PWA, Hero 3D Parallax, Icons & Views
   initTheme();
+  initDesktopSidebar();
   syncSettingSpcDropdown();
   if (typeof initPwa === 'function') initPwa();
   if (typeof initHero3dParallax === 'function') initHero3dParallax();
@@ -172,6 +202,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (e.key === 'Escape') {
       if (typeof closeSearchModal === 'function') closeSearchModal();
       if (typeof closeAccountReferenceModal === 'function') closeAccountReferenceModal();
+      if (typeof closeQuickRefEditorModal === 'function') closeQuickRefEditorModal();
       if (typeof closeNoteModal === 'function') closeNoteModal();
       if (typeof closeContributeModal === 'function') closeContributeModal();
       if (typeof closePwaInstallModal === 'function') closePwaInstallModal();
@@ -183,7 +214,9 @@ window.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    if (e.key === 'd' || e.key === 'D') {
+    if (e.key === '[') {
+      toggleDesktopSidebar();
+    } else if (e.key === 'd' || e.key === 'D') {
       switchView('dashboard');
     } else if (e.key === 'k' || e.key === 'K') {
       switchView('coa');

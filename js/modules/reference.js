@@ -75,6 +75,49 @@ const QUICK_REFERENCE_ITEMS = [
   }
 ];
 
+const QUICK_REF_ICON_OPTIONS = [
+  { value: 'droplets', label: 'Air / Galon' },
+  { value: 'zap', label: 'Listrik / PLN' },
+  { value: 'wind', label: 'AC / Servis' },
+  { value: 'fuel', label: 'BBM / Solar' },
+  { value: 'clock', label: 'Lembur' },
+  { value: 'file-text', label: 'ATK / Dokumen' },
+  { value: 'wifi', label: 'Internet / Telkom' },
+  { value: 'wrench', label: 'Maintenance' },
+  { value: 'car', label: 'Kendaraan / Tol' },
+  { value: 'sparkles', label: 'Cleaning / Umum' },
+  { value: 'megaphone', label: 'Promosi / Iklan' },
+  { value: 'coffee', label: 'Konsumsi / Tamu' },
+  { value: 'bookmark', label: 'Referensi Khusus' }
+];
+
+const QUICK_REF_ACCENT_OPTIONS = [
+  { value: 'sky', label: 'Sky Blue' },
+  { value: 'amber', label: 'Amber' },
+  { value: 'cyan', label: 'Cyan' },
+  { value: 'indigo', label: 'Indigo' },
+  { value: 'emerald', label: 'Emerald' },
+  { value: 'blue', label: 'Electric Blue' },
+  { value: 'violet', label: 'Violet' },
+  { value: 'rose', label: 'Rose' }
+];
+
+let quickRefEditorDraft = [];
+
+function getQuickReferenceItems() {
+  if (Array.isArray(window.appState.quickRefs) && window.appState.quickRefs.length > 0) {
+    return window.appState.quickRefs;
+  }
+  const saved = (typeof StorageManager !== 'undefined' && StorageManager.loadQuickRefs)
+    ? StorageManager.loadQuickRefs()
+    : null;
+  if (Array.isArray(saved) && saved.length > 0) {
+    window.appState.quickRefs = saved;
+    return saved;
+  }
+  return QUICK_REFERENCE_ITEMS.map(item => ({ ...item }));
+}
+
 function escapeRefHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -221,7 +264,8 @@ function syncReferenceFavButton(code) {
 }
 
 function openQuickReference(key) {
-  const item = QUICK_REFERENCE_ITEMS.find(q => q.key === key);
+  const items = getQuickReferenceItems();
+  const item = items.find(q => q.key === key) || QUICK_REFERENCE_ITEMS.find(q => q.key === key);
   if (!item) return;
   openAccountReferenceModal(item.coa, {
     activityCode: item.activityCode,
@@ -230,6 +274,205 @@ function openQuickReference(key) {
     alternateCode: item.alternateCode,
     alternateLabel: item.alternateLabel
   });
+}
+
+function copyQuickRefAccount(code, btnEl, event) {
+  if (event) event.stopPropagation();
+  const cleanCode = String(code || '').trim();
+  if (!cleanCode) return;
+
+  const showFeedback = () => {
+    showToast(`Nomor akun ${cleanCode} berhasil disalin!`, 'success');
+    if (btnEl) {
+      btnEl.dataset.copied = '1';
+      btnEl.innerHTML = '<i data-lucide="check" class="w-3.5 h-3.5 text-emerald-500"></i>';
+      if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+      setTimeout(() => {
+        if (btnEl && btnEl.dataset.copied === '1') {
+          btnEl.dataset.copied = '0';
+          btnEl.innerHTML = '<i data-lucide="copy" class="w-3.5 h-3.5"></i>';
+          if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+        }
+      }, 1500);
+    }
+  };
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(cleanCode).then(showFeedback).catch(() => {
+      if (typeof fallbackCopy === 'function') fallbackCopy(cleanCode);
+      showFeedback();
+    });
+  } else {
+    if (typeof fallbackCopy === 'function') fallbackCopy(cleanCode);
+    showFeedback();
+  }
+}
+
+function openQuickRefEditorModal() {
+  const modal = document.getElementById('quickRefEditorModal');
+  if (!modal) return;
+  quickRefEditorDraft = getQuickReferenceItems().map(item => ({ ...item }));
+  if (typeof populateContribDatalists === 'function') populateContribDatalists();
+  renderQuickRefEditorList();
+  modal.classList.remove('hidden');
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+}
+
+function closeQuickRefEditorModal() {
+  const modal = document.getElementById('quickRefEditorModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function updateQuickRefDraftField(idx, field, val) {
+  if (!quickRefEditorDraft[idx]) return;
+  if (field === 'coa') {
+    const clean = String(val || '').replace(/[^0-9]/g, '').slice(0, 15);
+    quickRefEditorDraft[idx].coa = clean;
+    // Auto-fill activityCode & defaultDesc from Master GL Reference if matched
+    if (clean.length >= 8) {
+      const matched = findCoaAccountByCode(clean);
+      if (matched && matched.fromLiveMaster) {
+        if (matched.kodeYYY) quickRefEditorDraft[idx].activityCode = matched.kodeYYY;
+        if (!quickRefEditorDraft[idx].defaultDesc) {
+          quickRefEditorDraft[idx].defaultDesc = matched.aktivitasInti || matched.name;
+        }
+        renderQuickRefEditorList();
+      }
+    }
+  } else if (field === 'activityCode') {
+    quickRefEditorDraft[idx].activityCode = String(val || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
+  } else {
+    quickRefEditorDraft[idx][field] = String(val || '');
+  }
+}
+
+function addQuickRefSlot() {
+  if (quickRefEditorDraft.length >= 8) {
+    showToast('Maksimal 8 kartu Akses Cepat agar dashboard tetap ringkas.', 'info');
+    return;
+  }
+  quickRefEditorDraft.push({
+    key: `custom-${Date.now()}`,
+    label: '',
+    icon: 'bookmark',
+    accent: 'blue',
+    coa: '',
+    activityCode: '',
+    defaultDesc: ''
+  });
+  renderQuickRefEditorList();
+}
+
+function removeQuickRefSlot(idx) {
+  if (quickRefEditorDraft.length <= 1) {
+    showToast('Minimal harus ada 1 kartu Akses Cepat.', 'info');
+    return;
+  }
+  quickRefEditorDraft.splice(idx, 1);
+  renderQuickRefEditorList();
+}
+
+function moveQuickRefSlot(idx, dir) {
+  const target = idx + dir;
+  if (target < 0 || target >= quickRefEditorDraft.length) return;
+  const temp = quickRefEditorDraft[idx];
+  quickRefEditorDraft[idx] = quickRefEditorDraft[target];
+  quickRefEditorDraft[target] = temp;
+  renderQuickRefEditorList();
+}
+
+function renderQuickRefEditorList() {
+  const listEl = document.getElementById('quickRefEditorList');
+  if (!listEl) return;
+
+  listEl.innerHTML = quickRefEditorDraft.map((item, idx) => `
+    <div class="p-3 rounded-xl bg-black/[0.025] dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/10 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Slot #${idx + 1}</span>
+        <div class="flex items-center gap-1">
+          <button type="button" onclick="moveQuickRefSlot(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1 rounded-lg glass-panel text-slate-500 hover:text-blue-500 disabled:opacity-30" title="Pindah ke atas">
+            <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+          </button>
+          <button type="button" onclick="moveQuickRefSlot(${idx}, 1)" ${idx === quickRefEditorDraft.length - 1 ? 'disabled' : ''} class="p-1 rounded-lg glass-panel text-slate-500 hover:text-blue-500 disabled:opacity-30" title="Pindah ke bawah">
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+          </button>
+          <button type="button" onclick="removeQuickRefSlot(${idx})" class="p-1 rounded-lg glass-panel text-slate-400 hover:text-rose-500" title="Hapus slot">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+        <div class="sm:col-span-4">
+          <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">Label Kartu</label>
+          <input type="text" value="${escapeRefHtml(item.label)}" oninput="updateQuickRefDraftField(${idx}, 'label', this.value)" placeholder="Cth: Air Galon" class="w-full glass-input text-xs px-2.5 py-1.5 rounded-lg focus:outline-none">
+        </div>
+        <div class="sm:col-span-4">
+          <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">GL Account (Master COA)</label>
+          <input type="text" value="${escapeRefHtml(item.coa)}" list="contribGlDatalist" onchange="updateQuickRefDraftField(${idx}, 'coa', this.value)" oninput="updateQuickRefDraftField(${idx}, 'coa', this.value)" placeholder="70102000000" class="w-full glass-input font-mono text-xs px-2.5 py-1.5 rounded-lg focus:outline-none">
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">Kode YYY</label>
+          <input type="text" maxlength="3" value="${escapeRefHtml(item.activityCode)}" list="contribYyyDatalist" oninput="updateQuickRefDraftField(${idx}, 'activityCode', this.value)" placeholder="CAF" class="w-full glass-input font-mono uppercase text-center text-xs px-2 py-1.5 rounded-lg focus:outline-none">
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">Ikon</label>
+          <select onchange="updateQuickRefDraftField(${idx}, 'icon', this.value)" class="w-full glass-input text-xs px-1.5 py-1.5 rounded-lg focus:outline-none">
+            ${QUICK_REF_ICON_OPTIONS.map(opt => `<option value="${opt.value}" ${item.icon === opt.value ? 'selected' : ''}>${opt.label}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+        <div class="sm:col-span-9">
+          <input type="text" value="${escapeRefHtml(item.defaultDesc || '')}" oninput="updateQuickRefDraftField(${idx}, 'defaultDesc', this.value)" placeholder="Uraian default teks BPH (opsional)" class="w-full glass-input text-[11px] px-2.5 py-1.5 rounded-lg focus:outline-none">
+        </div>
+        <div class="sm:col-span-3">
+          <select onchange="updateQuickRefDraftField(${idx}, 'accent', this.value)" class="w-full glass-input text-[11px] px-2 py-1.5 rounded-lg focus:outline-none">
+            ${QUICK_REF_ACCENT_OPTIONS.map(opt => `<option value="${opt.value}" ${item.accent === opt.value ? 'selected' : ''}>${opt.label}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+}
+
+function saveQuickRefEditor(e) {
+  if (e) e.preventDefault();
+  const cleaned = quickRefEditorDraft
+    .map((item, i) => ({
+      ...item,
+      key: item.key || `custom-${Date.now()}-${i}`,
+      label: String(item.label || '').trim(),
+      coa: String(item.coa || '').replace(/[^0-9]/g, '').trim(),
+      activityCode: String(item.activityCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3),
+      icon: item.icon || 'bookmark',
+      accent: item.accent || 'blue',
+      defaultDesc: String(item.defaultDesc || '').trim()
+    }))
+    .filter(item => item.label && item.coa);
+
+  if (cleaned.length === 0) {
+    showToast('Isi minimal 1 kartu dengan Label dan Nomor GL Account.', 'error');
+    return;
+  }
+
+  window.appState.quickRefs = cleaned;
+  StorageManager.saveQuickRefs(cleaned);
+  closeQuickRefEditorModal();
+  if (typeof renderQuickReferenceGrid === 'function') renderQuickReferenceGrid();
+  showToast(`Akses Cepat diperbarui (${cleaned.length} kartu tersimpan lokal).`, 'success');
+}
+
+function resetQuickRefsToDefault() {
+  window.appState.quickRefs = null;
+  StorageManager.saveQuickRefs(null);
+  quickRefEditorDraft = QUICK_REFERENCE_ITEMS.map(item => ({ ...item }));
+  renderQuickRefEditorList();
+  if (typeof renderQuickReferenceGrid === 'function') renderQuickReferenceGrid();
+  showToast('Akses Cepat dikembalikan ke 6 standar default.', 'info');
 }
 
 /**
@@ -538,6 +781,16 @@ function createNoteFromReference(code, name) {
 }
 
 window.QUICK_REFERENCE_ITEMS = QUICK_REFERENCE_ITEMS;
+window.getQuickReferenceItems = getQuickReferenceItems;
+window.copyQuickRefAccount = copyQuickRefAccount;
+window.openQuickRefEditorModal = openQuickRefEditorModal;
+window.closeQuickRefEditorModal = closeQuickRefEditorModal;
+window.updateQuickRefDraftField = updateQuickRefDraftField;
+window.addQuickRefSlot = addQuickRefSlot;
+window.removeQuickRefSlot = removeQuickRefSlot;
+window.moveQuickRefSlot = moveQuickRefSlot;
+window.saveQuickRefEditor = saveQuickRefEditor;
+window.resetQuickRefsToDefault = resetQuickRefsToDefault;
 window.findCoaAccountByCode = findCoaAccountByCode;
 window.isFavoriteAccount = isFavoriteAccount;
 window.toggleFavoriteAccount = toggleFavoriteAccount;

@@ -96,7 +96,9 @@ function openNoteModal(noteId = null, prefill = {}) {
     if (prefill.title && titleInput) titleInput.value = prefill.title;
     if (prefill.content && contentInput) contentInput.value = prefill.content;
     if (prefill.tag && tagSelect) tagSelect.value = prefill.tag;
+    if (prefill.reminderDate && reminderInput) reminderInput.value = prefill.reminderDate;
     if (prefill.coaCode && coaInput) coaInput.value = prefill.coaCode;
+    if (prefill.pinned && pinCheckbox) pinCheckbox.checked = true;
   }
 
   modal.classList.remove('hidden');
