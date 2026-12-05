@@ -87,9 +87,23 @@ function getSpcTypeDef(typeId) {
   return OFFICIAL_SPC_TYPES.find(t => t.id === typeId) || OFFICIAL_SPC_TYPES[0];
 }
 
+function getScopedSpcKey() {
+  return (typeof StorageManager !== 'undefined' && typeof StorageManager.scopedKey === 'function')
+    ? StorageManager.scopedKey(STORAGE_KEY_CONFIRMED_SPC)
+    : null;
+}
+
+function getScopedSearchHistoryKey() {
+  return (typeof StorageManager !== 'undefined' && typeof StorageManager.scopedKey === 'function')
+    ? StorageManager.scopedKey(STORAGE_KEY_SEARCH_HISTORY)
+    : null;
+}
+
 function loadConfirmedSpcConfig() {
+  const key = getScopedSpcKey();
+  if (!key) return { typeId: 'V_OUTLET', actualCode: '', confirmed: false };
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_CONFIRMED_SPC);
+    const raw = localStorage.getItem(key);
     if (!raw) return { typeId: 'V_OUTLET', actualCode: '', confirmed: false };
     const parsed = JSON.parse(raw);
     const typeDef = getSpcTypeDef(parsed?.typeId);
@@ -111,17 +125,23 @@ function saveConfirmedSpcConfig(cfg) {
   const cleanCode = String(cfg?.actualCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   const confirmed = Boolean(cfg?.confirmed && cleanCode.length === 5 && !cleanCode.includes('X'));
   const next = { typeId: typeDef.id, actualCode: cleanCode, confirmed };
-  try {
-    localStorage.setItem(STORAGE_KEY_CONFIRMED_SPC, JSON.stringify(next));
-  } catch (e) {}
+  const key = getScopedSpcKey();
+  if (key) {
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch (e) {}
+  }
   syncSettingSpcUi();
   return next;
 }
 
 function clearConfirmedSpcConfig() {
-  try {
-    localStorage.removeItem(STORAGE_KEY_CONFIRMED_SPC);
-  } catch (e) {}
+  const key = getScopedSpcKey();
+  if (key) {
+    try {
+      localStorage.removeItem(key);
+    } catch (e) {}
+  }
   syncSettingSpcUi();
 }
 
@@ -138,8 +158,10 @@ function getSavedSubProfitCenter() {
 }
 
 function loadRecentSearchQueries() {
+  const key = getScopedSearchHistoryKey();
+  if (!key) return [];
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_SEARCH_HISTORY);
+    const raw = localStorage.getItem(key);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed.slice(0, 6) : [];
   } catch (e) {
@@ -149,18 +171,22 @@ function loadRecentSearchQueries() {
 
 function saveRecentSearchQuery(query) {
   const q = String(query || '').trim();
-  if (q.length < 2) return;
+  const key = getScopedSearchHistoryKey();
+  if (q.length < 2 || !key) return;
   const list = loadRecentSearchQueries().filter(item => item.toLowerCase() !== q.toLowerCase());
   list.unshift(q);
   try {
-    localStorage.setItem(STORAGE_KEY_SEARCH_HISTORY, JSON.stringify(list.slice(0, 6)));
+    localStorage.setItem(key, JSON.stringify(list.slice(0, 6)));
   } catch (e) {}
 }
 
 function clearRecentSearchQueries() {
-  try {
-    localStorage.removeItem(STORAGE_KEY_SEARCH_HISTORY);
-  } catch (e) {}
+  const key = getScopedSearchHistoryKey();
+  if (key) {
+    try {
+      localStorage.removeItem(key);
+    } catch (e) {}
+  }
   if (!searchState.query) runSmartSearchNow('');
 }
 

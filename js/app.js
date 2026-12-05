@@ -175,12 +175,20 @@ window.switchView = switchView;
 window.toggleDesktopSidebar = toggleDesktopSidebar;
 
 let _workspaceBootedOnce = false;
+let _lastAuthenticatedScope = '';
 let _periodicSyncIntervalId = null;
 
-function onWorkspaceAuthenticated() {
-  if (!_workspaceBootedOnce) {
-    _workspaceBootedOnce = true;
+function onWorkspaceAuthenticated(session) {
+  const nextScope = session?.scopeId || '';
+  if (typeof StorageManager !== 'undefined' && typeof StorageManager.setActiveScope === 'function') {
+    StorageManager.setActiveScope(nextScope);
+  }
 
+  // Muat ulang data terisolasi setiap kali pertama boot ATAU saat NPK scope berubah
+  const scopeChanged = nextScope !== _lastAuthenticatedScope;
+  _lastAuthenticatedScope = nextScope;
+
+  if (!_workspaceBootedOnce || scopeChanged) {
     window.appState.favorites = StorageManager.loadFavorites();
     window.appState.recentAccounts = StorageManager.loadRecentAccounts();
     window.appState.notes = StorageManager.loadNotes();
@@ -199,19 +207,28 @@ function onWorkspaceAuthenticated() {
         errorMessage: ''
       };
       updateCoaFromData(cachedGL);
+    } else {
+      window.appState.masterGL = [];
+      window.appState.masterCoa = [];
     }
 
     window.appState.dirtyViews = { coa: true, notes: true };
+    applyViewDomUpdate('dashboard');
     if (typeof updateNotesBadges === 'function') updateNotesBadges();
     if (typeof renderDashboard === 'function') renderDashboard();
     if (typeof refreshLucideIcons === 'function') refreshLucideIcons(document, true);
-    if (typeof initHero3dParallax === 'function') initHero3dParallax();
-    if (typeof initSectionReveals === 'function') initSectionReveals();
-    requestAnimationFrame(() => updateMobileNavIndicator(activeViewKey || 'dashboard'));
+
+    if (!_workspaceBootedOnce) {
+      _workspaceBootedOnce = true;
+      if (typeof initHero3dParallax === 'function') initHero3dParallax();
+      if (typeof initSectionReveals === 'function') initSectionReveals();
+    }
+
+    requestAnimationFrame(() => updateMobileNavIndicator('dashboard'));
 
     if (typeof fetchFromGoogleSheets === 'function') {
       const delayMs = cachedGL ? 450 : 0;
-      setTimeout(() => fetchFromGoogleSheets(false), delayMs);
+      setTimeout(() => fetchFromGoogleSheets(false, scopeChanged), delayMs);
     }
 
     if (!_periodicSyncIntervalId) {
@@ -224,7 +241,6 @@ function onWorkspaceAuthenticated() {
   } else {
     if (typeof renderDashboard === 'function') renderDashboard();
     if (typeof renderSettingsView === 'function') renderSettingsView();
-    if (typeof fetchFromGoogleSheets === 'function') fetchFromGoogleSheets(false);
   }
 }
 

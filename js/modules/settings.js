@@ -20,7 +20,7 @@ const SETTINGS_CATEGORIES = [
   { id: 'appearance', label: 'Appearance', icon: 'palette', shortDesc: 'Tema, kepadatan, gerak & performa' },
   { id: 'database', label: 'Database & Sync', icon: 'database', shortDesc: 'Master COA, cache & sinkronisasi' },
   { id: 'bph', label: 'BPH Standard', icon: 'file-badge-2', shortDesc: 'Format 9-char & Sub Profit Center' },
-  { id: 'security', label: 'Security & Access', icon: 'shield-check', shortDesc: 'Sesi aktif & keluar workspace' },
+  { id: 'security', label: 'Workspace Access', icon: 'shield-check', shortDesc: 'Validasi NPK, sesi aktif & keluar' },
   { id: 'application', label: 'Application', icon: 'smartphone', shortDesc: 'PWA, mode aplikasi & pembaruan' },
   { id: 'advanced', label: 'Advanced Settings', icon: 'sliders-horizontal', shortDesc: 'Endpoint Apps Script & pemeliharaan' },
   { id: 'about', label: 'About ExpenseFlow', icon: 'info', shortDesc: 'Versi, standar COA & legal' }
@@ -487,42 +487,37 @@ function renderBphStandardSectionHtml() {
 function renderSecuritySectionHtml() {
   const auth = typeof getAuthStateSnapshot === 'function' ? getAuthStateSnapshot() : { authenticated: false, session: null };
   const s = auth.session || {};
-  const roleLabel = s.role === 'admin' ? 'Administrator Workspace' : 'Akses Internal';
-  const providerLabel = s.provider === 'apps-script-auth'
-    ? 'Google Apps Script Session'
-    : 'Server HttpOnly Session';
 
   return `
     <div class="space-y-4">
       <div class="flex items-start justify-between gap-2">
         <div>
-          <h3 class="text-sm font-bold tracking-tight" style="color:var(--ef-text)">Security & Access</h3>
-          <p class="text-xs mt-0.5" style="color:var(--ef-text-secondary)">Validasi akses ruang kerja internal tanpa profil karyawan.</p>
+          <h3 class="text-sm font-bold tracking-tight" style="color:var(--ef-text)">Workspace Access</h3>
+          <p class="text-xs mt-0.5" style="color:var(--ef-text-secondary)">Validasi akses internal berbasis NPK tanpa profil karyawan.</p>
         </div>
         <span class="${auth.authenticated ? 'ef-badge-success' : 'ef-badge-warning'} px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold whitespace-nowrap">
-          ${auth.authenticated ? 'Sesi Terverifikasi' : 'Tidak Terautentikasi'}
+          ${auth.authenticated ? 'NPK Terverifikasi' : 'Belum Terverifikasi'}
         </span>
       </div>
 
       <div class="ef-settings-group">
         <div class="ef-settings-row flex items-center justify-between gap-3 text-xs">
-          <span style="color:var(--ef-text-secondary)">Identitas Workspace</span>
-          <span class="font-semibold" style="color:var(--ef-text)">${escSetHtml(s.workspace || 'Astra Daihatsu Lampung')}</span>
+          <span style="color:var(--ef-text-secondary)">Status NPK</span>
+          <span class="font-semibold" style="color:var(--ef-success-text)">${auth.authenticated ? 'NPK Terverifikasi' : 'Tidak Aktif'}</span>
         </div>
 
         <div class="ef-settings-row flex items-center justify-between gap-3 text-xs">
-          <span style="color:var(--ef-text-secondary)">Tingkat Otorisasi</span>
-          <span class="font-medium" style="color:var(--ef-text)">${escSetHtml(roleLabel)}</span>
+          <span style="color:var(--ef-text-secondary)">Metode Validasi</span>
+          <span class="font-medium" style="color:var(--ef-text)">${escSetHtml(s.method || 'NPK Karyawan')}</span>
         </div>
 
         <div class="ef-settings-row flex items-center justify-between gap-3 text-xs">
-          <span style="color:var(--ef-text-secondary)">Mekanisme Sesi</span>
-          <span class="font-mono text-[11px]" style="color:var(--ef-text)">${escSetHtml(providerLabel)}${s.remember ? ' · Diingat' : ''}</span>
+          <span style="color:var(--ef-text-secondary)">Status Sesi</span>
+          <span class="font-mono text-[11px]" style="color:var(--ef-text)">${auth.authenticated ? 'Aktif' : 'Terkunci'}${s.expiresAt ? ` · s/d ${escSetHtml(formatWibDateTime(s.expiresAt))}` : ''}</span>
         </div>
 
-        <div class="ef-settings-row flex items-center justify-between gap-3 text-xs">
-          <span style="color:var(--ef-text-secondary)">Masa Berlaku Sesi</span>
-          <span class="font-mono text-[11px]" style="color:var(--ef-text)">${escSetHtml(formatWibDateTime(s.expiresAt))}</span>
+        <div class="ef-settings-row text-[11px] leading-relaxed" style="color:var(--ef-text-secondary)">
+          Sesi divalidasi ulang secara berkala ke <code class="font-mono">Master_Karyawan</code>. Catatan pribadi dan cache lokal terisolasi khusus untuk sesi NPK ini dan tidak dihapus saat Anda keluar.
         </div>
 
         <div class="ef-settings-row flex flex-wrap items-center justify-between gap-2">
@@ -533,7 +528,7 @@ function renderSecuritySectionHtml() {
 
           <button type="button" onclick="logoutWorkspace(true)" class="ef-btn-press min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 ef-badge-danger">
             <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-            <span>Keluar Workspace</span>
+            <span>Keluar dari Workspace</span>
           </button>
         </div>
       </div>

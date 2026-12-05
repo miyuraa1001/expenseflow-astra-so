@@ -1,15 +1,15 @@
-// api/auth.js - Vercel Serverless Workspace Authentication Endpoint
-// Validasi akses internal Astra Daihatsu Lampung (Tanpa profil karyawan / HRIS, tanpa plaintext password)
-// Mendukung:
-//   1. Kredensial ter-hash di Environment Variables Vercel (AUTH_USERS_JSON atau AUTH_USERNAME + AUTH_PASSWORD_HASH)
-//   2. Delegasi autentikasi aman ke Google Apps Script (kode.gs) via GAS_WEBAPP_URL
-// Sesi disimpan pada HttpOnly HMAC-SHA256 Signed Cookie (ef_session)
+// api/auth.js - Vercel Serverless NPK Workspace Access Endpoint
+// Validasi akses internal Astra Daihatsu Lampung berbasis NPK (Master_Karyawan di Google Sheets)
+// - TIDAK menyimpan atau mengunduh daftar Master_Karyawan ke frontend
+// - TIDAK menampilkan nama atau biodata karyawan
+// - Rate limiting anti-brute-force + pesan penolakan umum
+// - Sesi disimpan pada HttpOnly HMAC-SHA256 Signed Cookie (ef_session)
+// - Mendukung re-validasi berkala agar NPK yang dinonaktifkan langsung ditolak
 
 import crypto from 'crypto';
 
 const COOKIE_NAME = 'ef_session';
-const DEFAULT_TTL_SEC = 8 * 60 * 60;       // 8 jam sesi standar kerja
-const REMEMBER_TTL_SEC = 14 * 24 * 60 * 60; // 14 hari jika "Ingat perangkat ini"
+const SESSION_TTL_SEC = 7 * 24 * 60 * 60; // 7 hari sesi kerja persisten (divalidasi ulang berkala ke server)
 const MAX_FAILED_ATTEMPTS = 6;
 const LOCKOUT_MS = 5 * 60 * 1000;
 
@@ -17,6 +17,24 @@ const failedAttempts = new Map();
 
 function getSessionSecret() {
   return process.env.AUTH_SESSION_SECRET || process.env.GAS_SECRET_TOKEN || '';
+}
+
+function normalizeNpkString(raw) {
+  // Pertahankan string apa adanya (termasuk angka nol di awal, misal "001234")
+  return String(raw === null || raw === undefined ? '' : raw).trim().toUpperCase();
+}
+
+function isValidNpkFormat(npk) {
+  return Boolean(npk && npk.length >= 3 && npk.length <= 24 && /^[A-Z0-9._/-]+$/.test(npk));
+}
+
+function computeOpaqueScopeId(npk) {
+  const secret = getSessionSecret() || 'ef-scope-fallback';
+  return crypto
+    .createHmac('sha256', secret)
+    .update(`npk-scope:${npk}`)
+    .digest('hex')
+    .slice(0, 16);
 }
 
 function base64UrlEncode(input) {
@@ -131,62 +149,9 @@ function buildSessionCookie(value, maxAgeSec, req) {
   return parts.join('; ');
 }
 
-function verifyPasswordHash(password, storedHash) {
-  const raw = String(storedHash || '').trim();
-  if (!raw || !password) return false;
-
-  // Format 1: scrypt$<salt>$<hexDerivedKey> (Direkomendasikan)
-  if (raw.startsWith('scrypt$')) {
-    const [, salt, hexHash] = raw.split('$');
-    if (!salt || !hexHash) return false;
-    const derived = crypto.scryptSync(password, salt, 64).toString('hex');
-    return timingSafeCompare(derived, hexHash);
-  }
-
-  // Format 2: sha256$<salt>$<hexHash> (Kompatibel dengan Apps Script)
-  if (raw.startsWith('sha256$')) {
-    const [, salt, hexHash] = raw.split('$');
-    if (!salt || !hexHash) return false;
-    const derived = crypto.createHash('sha256').update(`${salt}:${password}`).digest('hex');
-    return timingSafeCompare(derived, hexHash);
-  }
-
-  return false;
-}
-
-function loadEnvAuthUsers() {
-  const users = [];
-  if (process.env.AUTH_USERS_JSON) {
-    try {
-      const parsed = JSON.parse(process.env.AUTH_USERS_JSON);
-      if (Array.isArray(parsed)) {
-        parsed.forEach((u) => {
-          if (u && u.username && u.passwordHash) {
-            users.push({
-              username: String(u.username).trim().toLowerCase(),
-              passwordHash: String(u.passwordHash).trim(),
-              role: u.role === 'admin' ? 'admin' : 'member'
-            });
-          }
-        });
-      }
-    } catch {
-      console.error('AUTH_USERS_JSON tidak valid.');
-    }
-  }
-  if (process.env.AUTH_USERNAME && process.env.AUTH_PASSWORD_HASH) {
-    users.push({
-      username: String(process.env.AUTH_USERNAME).trim().toLowerCase(),
-      passwordHash: String(process.env.AUTH_PASSWORD_HASH).trim(),
-      role: 'admin'
-    });
-  }
-  return users;
-}
-
-function getClientKey(req, identifier = '') {
+function getClientRateKey(req) {
   const ip = String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
-  return `${ip}::${String(identifier || '').toLowerCase()}`;
+  return `ip::${ip}`;
 }
 
 function checkRateLimit(key) {
@@ -211,7 +176,36 @@ function recordFailedAttempt(key) {
   failedAttempts.set(key, cur);
 }
 
-async function delegateLoginToGas(username, password, rememberDevice) {
+/**
+ * Opsional: Validasi NPK dari server-only env AUTH_NPK_ALLOWLIST_JSON
+ * Format JSON: [{"npk":"001234","status":"AKTIF","akses":"ADMIN"}]
+ * TIDAK pernah di-hardcode di source code.
+ */
+function lookupEnvNpkRecord(npk) {
+  if (!process.env.AUTH_NPK_ALLOWLIST_JSON) return null;
+  try {
+    const parsed = JSON.parse(process.env.AUTH_NPK_ALLOWLIST_JSON);
+    if (!Array.isArray(parsed)) return null;
+    for (const row of parsed) {
+      const rowNpk = normalizeNpkString(row?.npk ?? row?.NPK);
+      if (rowNpk && timingSafeCompare(rowNpk, npk)) {
+        const status = String(row?.status ?? row?.STATUS ?? '').trim().toUpperCase();
+        const active = status === 'AKTIF' || status === 'ACTIVE';
+        const akses = String(row?.akses ?? row?.AKSES ?? '').trim().toUpperCase();
+        return {
+          found: true,
+          active,
+          role: akses === 'ADMIN' ? 'admin' : 'member'
+        };
+      }
+    }
+    return { found: false, active: false, role: 'member' };
+  } catch {
+    return null;
+  }
+}
+
+async function callGasNpkAuth(action, payloadObj = {}, sessionToken = '') {
   const gasUrl = process.env.GAS_WEBAPP_URL;
   if (!gasUrl) return null;
 
@@ -219,9 +213,10 @@ async function delegateLoginToGas(username, password, rememberDevice) {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({
-      action: 'AUTH_LOGIN',
+      action,
       token: process.env.GAS_SECRET_TOKEN || '',
-      payload: { username, password, rememberDevice: Boolean(rememberDevice) }
+      sessionToken,
+      payload: payloadObj
     }),
     redirect: 'follow'
   });
@@ -230,7 +225,7 @@ async function delegateLoginToGas(username, password, rememberDevice) {
   try {
     return JSON.parse(text);
   } catch {
-    return { status: 'error', message: 'Respons layanan autentikasi tidak valid.' };
+    return { status: 'error', message: 'Respons layanan validasi tidak valid.' };
   }
 }
 
@@ -242,7 +237,7 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  // GET /api/auth -> Verifikasi sesi aktif server-side
+  // GET /api/auth -> Verifikasi sesi aktif + re-check status NPK aktif pada backend
   if (req.method === 'GET') {
     const check = verifyRequestSession(req);
     if (!check.valid) {
@@ -254,32 +249,74 @@ export default async function handler(req, res) {
         authenticated: false,
         code: check.code,
         message: check.code === 'SESSION_EXPIRED'
-          ? 'Sesi Anda telah kedaluwarsa. Silakan masuk kembali.'
-          : 'Autentikasi diperlukan untuk mengakses workspace.'
+          ? 'Sesi akses Anda telah berakhir. Masukkan NPK Anda kembali.'
+          : 'Validasi NPK diperlukan untuk mengakses workspace.'
       });
     }
 
     const p = check.payload;
+
+    // Re-verifikasi status NPK aktif pada Master_Karyawan (GAS) atau env allowlist
+    if (p.gasSessionToken && process.env.GAS_WEBAPP_URL) {
+      try {
+        const gasVerify = await callGasNpkAuth('AUTH_VERIFY', {}, p.gasSessionToken);
+        if (gasVerify && gasVerify.authenticated === false) {
+          res.setHeader('Set-Cookie', buildSessionCookie('', 0, req));
+          return res.status(401).json({
+            status: 'error',
+            authenticated: false,
+            code: gasVerify.code || 'NPK_INACTIVE',
+            message: 'Akses workspace dinonaktifkan atau sesi tidak lagi valid.'
+          });
+        }
+      } catch (err) {
+        console.warn('Re-verify GAS warning:', err?.message);
+      }
+    } else if (process.env.AUTH_NPK_ALLOWLIST_JSON && p.scopeId) {
+      // Pastikan NPK untuk scopeId ini masih berstatus AKTIF di env allowlist
+      try {
+        const list = JSON.parse(process.env.AUTH_NPK_ALLOWLIST_JSON);
+        if (Array.isArray(list)) {
+          const match = list.find((r) => computeOpaqueScopeId(normalizeNpkString(r?.npk ?? r?.NPK)) === p.scopeId);
+          const status = String(match?.status ?? match?.STATUS ?? '').trim().toUpperCase();
+          if (!match || (status !== 'AKTIF' && status !== 'ACTIVE')) {
+            res.setHeader('Set-Cookie', buildSessionCookie('', 0, req));
+            return res.status(401).json({
+              status: 'error',
+              authenticated: false,
+              code: 'NPK_INACTIVE',
+              message: 'Akses workspace telah dinonaktifkan. Hubungi administrator.'
+            });
+          }
+        }
+      } catch (_) {}
+    }
+
     return res.status(200).json({
       status: 'success',
       authenticated: true,
       session: {
         workspace: p.ws || 'Astra Daihatsu Lampung',
+        method: 'NPK Karyawan',
         role: p.role || 'member',
-        remember: Boolean(p.remember),
+        scopeId: p.scopeId || '',
         issuedAt: new Date(p.iat).toISOString(),
         expiresAt: new Date(p.exp).toISOString(),
-        provider: p.provider || 'server-session'
+        provider: p.provider || 'master-karyawan'
       }
     });
   }
 
-  // POST /api/auth -> LOGIN atau LOGOUT
+  // POST /api/auth -> LOGIN_NPK atau LOGOUT
   if (req.method === 'POST') {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-    const action = String(body.action || 'LOGIN').toUpperCase();
+    const action = String(body.action || 'LOGIN_NPK').toUpperCase();
 
     if (action === 'LOGOUT') {
+      const check = verifyRequestSession(req);
+      if (check.valid && check.payload?.gasSessionToken && process.env.GAS_WEBAPP_URL) {
+        await callGasNpkAuth('AUTH_LOGOUT', {}, check.payload.gasSessionToken).catch(() => {});
+      }
       res.setHeader('Set-Cookie', buildSessionCookie('', 0, req));
       return res.status(200).json({
         status: 'success',
@@ -288,89 +325,104 @@ export default async function handler(req, res) {
       });
     }
 
-    if (action !== 'LOGIN') {
-      return res.status(400).json({ status: 'error', message: 'Aksi autentikasi tidak dikenali.' });
+    if (action !== 'LOGIN_NPK' && action !== 'LOGIN') {
+      return res.status(400).json({ status: 'error', message: 'Aksi validasi tidak dikenali.' });
     }
 
-    const username = String(body.username || '').trim().toLowerCase();
-    const password = String(body.password || '');
-    const remember = Boolean(body.rememberDevice);
-
-    if (!username || !password) {
+    const npk = normalizeNpkString(body.npk);
+    if (!npk) {
       return res.status(400).json({
         status: 'error',
-        code: 'MISSING_CREDENTIALS',
-        message: 'Username/email dan kata sandi wajib diisi.'
+        code: 'EMPTY_NPK',
+        message: 'Masukkan NPK Anda terlebih dahulu.'
       });
     }
 
-    const rateKey = getClientKey(req, username);
+    const rateKey = getClientRateKey(req);
     const rate = checkRateLimit(rateKey);
     if (rate.blocked) {
       return res.status(429).json({
         status: 'error',
         code: 'RATE_LIMITED',
-        message: `Terlalu banyak percobaan gagal. Coba lagi dalam ${rate.waitSec} detik.`
+        message: `Terlalu banyak percobaan gagal. Silakan coba lagi dalam ${rate.waitSec} detik.`
       });
     }
 
-    const envUsers = loadEnvAuthUsers();
-    let authenticatedUser = null;
-    let provider = 'vercel-env';
-
-    // Jalur 1: Verifikasi terhadap kredensial ter-hash di Environment Variables Vercel
-    if (envUsers.length > 0) {
-      const matched = envUsers.find((u) => u.username === username);
-      if (matched && verifyPasswordHash(password, matched.passwordHash)) {
-        authenticatedUser = { sub: matched.username, role: matched.role };
-      }
-    }
-
-    // Jalur 2: Delegasi ke Apps Script (kode.gs) jika tidak cocok di env atau env belum diisi
-    if (!authenticatedUser && process.env.GAS_WEBAPP_URL) {
-      try {
-        const gasRes = await delegateLoginToGas(username, password, remember);
-        if (gasRes && gasRes.status === 'success' && gasRes.authenticated) {
-          authenticatedUser = {
-            sub: username,
-            role: gasRes.role === 'admin' ? 'admin' : 'member'
-          };
-          provider = 'apps-script-auth';
-        }
-      } catch (err) {
-        console.error('GAS auth delegation error:', err);
-      }
-    }
-
-    if (!authenticatedUser) {
-      if (envUsers.length === 0 && !process.env.GAS_WEBAPP_URL) {
-        return res.status(503).json({
-          status: 'error',
-          code: 'AUTH_NOT_CONFIGURED',
-          message: 'Layanan autentikasi server belum dikonfigurasi. Atur AUTH_USERS_JSON / AUTH_SESSION_SECRET atau GAS_WEBAPP_URL pada server.'
-        });
-      }
+    if (!isValidNpkFormat(npk)) {
       recordFailedAttempt(rateKey);
       return res.status(401).json({
         status: 'error',
-        code: 'INVALID_CREDENTIALS',
-        message: 'Username/email atau kata sandi tidak valid.'
+        code: 'ACCESS_DENIED',
+        message: 'Akses ditolak. Pastikan NPK Anda terdaftar dan berstatus aktif.'
+      });
+    }
+
+    let verified = null;
+    let provider = 'master-karyawan';
+    let gasSessionToken = '';
+
+    // Jalur 1: Validasi langsung ke tab Google Sheets "Master_Karyawan" via Apps Script
+    if (process.env.GAS_WEBAPP_URL) {
+      try {
+        const gasRes = await callGasNpkAuth('AUTH_NPK_LOGIN', { npk });
+        if (gasRes && gasRes.status === 'success' && gasRes.authenticated) {
+          verified = {
+            role: gasRes.role === 'admin' ? 'admin' : 'member',
+            scopeId: gasRes.scopeId || computeOpaqueScopeId(npk)
+          };
+          gasSessionToken = gasRes.sessionToken || '';
+          provider = 'master-karyawan-sheets';
+        }
+      } catch (err) {
+        return res.status(503).json({
+          status: 'error',
+          code: 'CONNECTION_ERROR',
+          message: 'Gagal terhubung ke server validasi Master Karyawan. Silakan coba lagi.'
+        });
+      }
+    }
+
+    // Jalur 2: Server-only env allowlist (opsional untuk staging/testing terisolasi)
+    if (!verified && process.env.AUTH_NPK_ALLOWLIST_JSON) {
+      const envCheck = lookupEnvNpkRecord(npk);
+      if (envCheck && envCheck.found && envCheck.active) {
+        verified = {
+          role: envCheck.role,
+          scopeId: computeOpaqueScopeId(npk)
+        };
+        provider = 'server-allowlist';
+      }
+    }
+
+    if (!verified) {
+      if (!process.env.GAS_WEBAPP_URL && !process.env.AUTH_NPK_ALLOWLIST_JSON) {
+        return res.status(503).json({
+          status: 'error',
+          code: 'AUTH_NOT_CONFIGURED',
+          message: 'Layanan validasi Master_Karyawan belum dikonfigurasi pada server.'
+        });
+      }
+      recordFailedAttempt(rateKey);
+      // Pesan penolakan umum agar tidak membocorkan daftar NPK terdaftar
+      return res.status(401).json({
+        status: 'error',
+        code: 'ACCESS_DENIED',
+        message: 'Akses ditolak. Pastikan NPK Anda terdaftar dan berstatus aktif.'
       });
     }
 
     failedAttempts.delete(rateKey);
-    const ttlSec = remember ? REMEMBER_TTL_SEC : DEFAULT_TTL_SEC;
     const now = Date.now();
-    const exp = now + ttlSec * 1000;
+    const exp = now + SESSION_TTL_SEC * 1000;
 
     let signedToken;
     try {
       signedToken = signSessionToken({
-        sub: authenticatedUser.sub,
-        role: authenticatedUser.role,
+        scopeId: verified.scopeId,
+        role: verified.role,
         ws: 'Astra Daihatsu Lampung',
-        remember,
         provider,
+        gasSessionToken,
         iat: now,
         exp
       });
@@ -382,14 +434,15 @@ export default async function handler(req, res) {
       });
     }
 
-    res.setHeader('Set-Cookie', buildSessionCookie(signedToken, ttlSec, req));
+    res.setHeader('Set-Cookie', buildSessionCookie(signedToken, SESSION_TTL_SEC, req));
     return res.status(200).json({
       status: 'success',
       authenticated: true,
       session: {
         workspace: 'Astra Daihatsu Lampung',
-        role: authenticatedUser.role,
-        remember,
+        method: 'NPK Karyawan',
+        role: verified.role,
+        scopeId: verified.scopeId,
         issuedAt: new Date(now).toISOString(),
         expiresAt: new Date(exp).toISOString(),
         provider

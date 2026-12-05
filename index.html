@@ -69,111 +69,117 @@
     <p class="text-xs font-medium" style="color:var(--ef-text-secondary)">Memverifikasi sesi workspace...</p>
   </div>
 
-  <!-- SECURE WORKSPACE LOGIN SCREEN (VALIDASI AKSES INTERNAL — TANPA PROFIL KARYAWAN / HRIS) -->
-  <section id="authLoginScreen" class="ef-login-screen fixed inset-0 z-[75] hidden overflow-y-auto custom-scrollbar" aria-label="Masuk ke ExpenseFlow">
-    <div class="min-h-[100dvh] w-full flex flex-col items-center justify-center px-4 py-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] relative">
-      <!-- Theme Switch Shortcut on Login -->
+  <!-- NPK WORKSPACE ACCESS SCREEN (MINIMALIS — TANPA USERNAME/EMAIL/PASSWORD/PROFIL KARYAWAN) -->
+  <section id="authLoginScreen" class="ef-login-screen fixed inset-0 z-[75] hidden overflow-y-auto custom-scrollbar" aria-label="Masuk ke ExpenseFlow dengan NPK">
+    <div class="min-h-[100dvh] w-full flex flex-col items-center justify-start sm:justify-center px-3.5 sm:px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:py-8 relative">
+      <!-- Desktop Floating Theme Switcher -->
       <button
         type="button"
         onclick="toggleTheme()"
-        class="ef-btn-press fixed top-[max(1rem,env(safe-area-inset-top))] right-4 min-h-[40px] min-w-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5"
+        class="hidden sm:inline-flex ef-btn-press fixed top-[max(0.875rem,env(safe-area-inset-top))] right-4 min-h-[40px] min-w-[40px] px-3 rounded-xl border text-xs font-semibold items-center gap-1.5 z-10"
         style="background-color:var(--ef-surface); border-color:var(--ef-border); color:var(--ef-text-secondary)"
         title="Ganti Tema (Midnight Dark / Lavender Cloud)"
         aria-label="Ganti tema tampilan"
       >
         <i data-lucide="moon" class="w-4 h-4 hidden dark:block"></i>
         <i data-lucide="sun" class="w-4 h-4 block dark:hidden"></i>
-        <span class="hidden sm:inline">Tema</span>
+        <span>Tema</span>
       </button>
 
-      <div class="ef-login-card w-full max-w-[400px] rounded-2xl p-6 sm:p-7 space-y-5">
-        <!-- Brand Identity -->
-        <div class="flex flex-col items-center text-center space-y-2.5">
-          <div class="w-13 h-13 w-[52px] h-[52px] rounded-2xl overflow-hidden bg-[#080E1C] border border-white/15 shadow-md">
-            <img src="assets/icons/app-logo.png" alt="Logo ExpenseFlow" class="w-full h-full object-cover">
-          </div>
-          <div class="space-y-0.5">
-            <div class="inline-flex items-center gap-1.5">
-              <h1 class="text-lg font-bold tracking-tight" style="color:var(--ef-text)">ExpenseFlow</h1>
-              <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold" style="background-color:var(--ef-lavender); color:var(--ef-accent-text)">SO</span>
+      <div class="ef-login-card ef-login-card-in w-full max-w-[440px] rounded-2xl p-4 sm:p-8 space-y-3 sm:space-y-5">
+        <!-- Brand Identity (Compact Horizontal on Mobile Keyboard Safety, Centered Vertical on Desktop) -->
+        <div class="flex sm:flex-col items-center justify-between sm:justify-center sm:text-center gap-2.5">
+          <div class="flex sm:flex-col items-center gap-2.5 min-w-0">
+            <div class="ef-login-logo-in w-10 h-10 sm:w-[54px] sm:h-[54px] rounded-xl sm:rounded-2xl overflow-hidden bg-[#080E1C] border border-white/15 shadow-md flex-shrink-0">
+              <img src="assets/icons/app-logo.png" alt="Logo ExpenseFlow" class="w-full h-full object-cover">
             </div>
-            <p class="text-xs font-medium" style="color:var(--ef-text-secondary)">Astra Daihatsu Lampung · Internal Knowledge Workspace</p>
+            <div class="space-y-0.5 min-w-0">
+              <div class="inline-flex items-center gap-1.5">
+                <h1 class="text-base sm:text-xl font-bold tracking-tight" style="color:var(--ef-text)">ExpenseFlow</h1>
+                <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold" style="background-color:var(--ef-lavender); color:var(--ef-accent-text)">SO</span>
+              </div>
+              <p class="text-[11px] sm:text-xs font-semibold truncate" style="color:var(--ef-text)">Astra Daihatsu Lampung</p>
+              <p class="hidden sm:block text-[11px]" style="color:var(--ef-text-secondary)">Internal Knowledge Workspace</p>
+            </div>
           </div>
+
+          <!-- Mobile Compact Theme Switcher -->
+          <button
+            type="button"
+            onclick="toggleTheme()"
+            class="sm:hidden ef-btn-press min-h-[40px] min-w-[40px] rounded-xl border inline-flex items-center justify-center flex-shrink-0"
+            style="background-color:var(--ef-elevated); border-color:var(--ef-border); color:var(--ef-text-secondary)"
+            aria-label="Ganti tema tampilan"
+          >
+            <i data-lucide="moon" class="w-4 h-4 hidden dark:block"></i>
+            <i data-lucide="sun" class="w-4 h-4 block dark:hidden"></i>
+          </button>
         </div>
 
-        <!-- Inline Error / Session Expired Alert -->
+        <!-- Greeting & Single-Purpose Instruction -->
+        <div class="sm:text-center space-y-0.5">
+          <p class="sm:hidden text-[10px] font-mono uppercase tracking-wider" style="color:var(--ef-text-muted)">Internal Knowledge Workspace</p>
+          <h2 class="text-sm sm:text-base font-bold tracking-tight" style="color:var(--ef-text)">Selamat datang.</h2>
+          <p class="text-xs sm:text-[13px] leading-snug" style="color:var(--ef-text-secondary)">
+            Masukkan NPK Anda untuk mengakses workspace.
+          </p>
+        </div>
+
+        <!-- Inline Error / Connection Failure Alert with Retry -->
         <div id="authLoginAlert" class="hidden" role="alert" aria-live="polite">
-          <i data-lucide="alert-circle" class="w-4 h-4 flex-shrink-0 mt-0.5"></i>
-          <span id="authLoginAlertText" class="leading-snug"></span>
+          <div class="flex items-start gap-2 min-w-0">
+            <i data-lucide="alert-circle" class="w-4 h-4 flex-shrink-0 mt-0.5"></i>
+            <span id="authLoginAlertText" class="leading-snug"></span>
+          </div>
+          <button
+            id="authRetryBtn"
+            type="button"
+            onclick="retryWorkspaceLogin()"
+            class="hidden px-2.5 py-1 rounded-lg border text-[11px] font-semibold whitespace-nowrap flex-shrink-0"
+            style="border-color:currentColor"
+          >
+            Coba Lagi
+          </button>
         </div>
 
-        <!-- Accessible Sign-In Form (Semantic labels, autocomplete, enterkeyhint, paste enabled) -->
-        <form id="authLoginForm" onsubmit="handleWorkspaceLoginSubmit(event)" class="space-y-3.5" novalidate>
+        <!-- Single NPK Input Form (String-Preserving Leading Zeros, Mobile Keyboard Optimized) -->
+        <form id="authLoginForm" onsubmit="handleWorkspaceLoginSubmit(event)" class="space-y-2.5 sm:space-y-3.5" novalidate>
           <div class="space-y-1">
-            <label for="authUsernameInput" class="block text-xs font-semibold" style="color:var(--ef-text)">Username atau Email</label>
+            <label for="authNpkInput" class="block text-xs font-semibold" style="color:var(--ef-text)">NPK (Nomor Pokok Karyawan)</label>
             <input
-              id="authUsernameInput"
-              name="username"
+              id="authNpkInput"
+              name="npk"
               type="text"
-              autocomplete="username"
-              autocapitalize="none"
+              inputmode="numeric"
+              autocomplete="off"
+              autocapitalize="characters"
               autocorrect="off"
               spellcheck="false"
-              enterkeyhint="next"
+              enterkeyhint="go"
+              maxlength="24"
               required
-              placeholder="nama.pengguna@astra.co.id"
-              class="glass-input w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm focus:outline-none"
+              placeholder="Masukkan NPK Anda"
+              class="glass-input w-full min-h-[46px] sm:min-h-[48px] px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl text-base font-mono tracking-wider focus:outline-none"
             >
-          </div>
-
-          <div class="space-y-1">
-            <label for="authPasswordInput" class="block text-xs font-semibold" style="color:var(--ef-text)">Kata Sandi</label>
-            <div class="relative">
-              <input
-                id="authPasswordInput"
-                name="password"
-                type="password"
-                autocomplete="current-password"
-                enterkeyhint="done"
-                required
-                placeholder="Masukkan kata sandi"
-                class="glass-input w-full min-h-[44px] pl-3.5 pr-11 py-2.5 rounded-xl text-sm focus:outline-none"
-              >
-              <button
-                id="authTogglePassBtn"
-                type="button"
-                onclick="toggleLoginPasswordVisibility()"
-                aria-pressed="false"
-                aria-label="Tampilkan kata sandi"
-                class="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] rounded-lg flex items-center justify-center transition-colors"
-                style="color:var(--ef-text-muted)"
-              >
-                <i id="authTogglePassIcon" data-lucide="eye" class="w-4 h-4"></i>
-              </button>
-            </div>
-          </div>
-
-          <div class="flex items-center justify-between gap-2 pt-0.5">
-            <label class="inline-flex items-center gap-2 cursor-pointer select-none min-h-[36px]">
-              <input id="authRememberCheckbox" type="checkbox" class="w-4 h-4 rounded border-slate-300 dark:border-[#28364C]">
-              <span class="text-xs" style="color:var(--ef-text-secondary)">Ingat perangkat ini (14 hari)</span>
-            </label>
           </div>
 
           <button
             id="authLoginSubmitBtn"
             type="submit"
-            class="ef-btn-primary ef-btn-press w-full min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm transition-colors"
+            class="ef-btn-primary ef-btn-press w-full min-h-[46px] sm:min-h-[48px] px-4 py-2.5 sm:py-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm transition-colors"
           >
             <i id="authLoginSpinner" data-lucide="loader-2" class="w-4 h-4 animate-spin hidden"></i>
             <span id="authLoginSubmitLabel">Masuk ke Workspace</span>
           </button>
         </form>
 
-        <!-- Collapsible Endpoint Server Config (Khusus Static Host / Direct GAS) -->
-        <div class="pt-3 border-t space-y-2.5" style="border-color:var(--ef-border)">
+        <!-- Minimal Notice & Optional Server Endpoint Disclosure for Non-Vercel Hosts -->
+        <div class="pt-2.5 sm:pt-3 border-t space-y-2" style="border-color:var(--ef-border)">
           <div class="flex items-center justify-between gap-2 text-[11px]" style="color:var(--ef-text-muted)">
-            <span>Akses internal terotorisasi</span>
+            <span class="inline-flex items-center gap-1.5">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5" style="color:var(--ef-accent-text)"></i>
+              <span>Khusus karyawan terdaftar</span>
+            </span>
             <button type="button" onclick="toggleLoginServerConfig()" class="font-semibold hover:underline" style="color:var(--ef-accent-text)">
               Endpoint Server
             </button>
@@ -190,9 +196,9 @@
         </div>
       </div>
 
-      <p class="mt-5 text-[11px] text-center font-mono" style="color:var(--ef-text-muted)">
+      <footer class="mt-3 sm:mt-5 text-[11px] text-center font-mono px-4" style="color:var(--ef-text-muted)">
         PT Astra International Tbk – Daihatsu Sales Operation Lampung
-      </p>
+      </footer>
     </div>
   </section>
 

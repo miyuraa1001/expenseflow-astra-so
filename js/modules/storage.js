@@ -1,10 +1,10 @@
 /**
  * js/modules/storage.js
- * State Management & LocalStorage Persistence (Schema v4 — 3-Sheet Knowledge Database)
- * - Master GL Reference (12 kolom)
- * - Referensi Kode Aktivitas (Kode YYY)
- * - Log_Kontribusi_BPH (Riwayat perubahan kolaboratif Nama & NPK)
- * - Workspace lokal: Favorit, Riwayat Dibuka, Catatan Pribadi, Identitas Kontributor
+ * State Management & Per-NPK Isolated LocalStorage Persistence (Schema v4)
+ * - Isolasi ketat per-sesi NPK melalui opaque scopeId dari backend (HMAC non-reversibel):
+ *   catatan pribadi, favorit, riwayat, jurnal, dan cache Master COA tidak dapat dibaca
+ *   oleh sesi NPK lain pada perangkat yang sama.
+ * - Logout hanya mengosongkan state in-memory & scope aktif (tidak menghapus catatan pengguna).
  */
 
 const STORAGE_KEYS = {
@@ -32,15 +32,17 @@ const STORAGE_KEYS = {
 // Global reactive application state
 window.appState = {
   masterGL: [],
-  masterCoa: [],          // Alias mirror untuk kompatibilitas modul
+  masterCoa: [],
   masterCoaTree: null,
-  activityCodes: [],      // Referensi Kode Aktivitas (Kode_YYY, Keterangan_Aktivitas)
-  contributionHistory: [],// Log_Kontribusi_BPH
+  activityCodes: [],
+  contributionHistory: [],
+  pendingLocalChanges: [],
   coaLoading: false,
   syncMeta: {
-    state: 'idle',        // 'idle' | 'syncing' | 'live' | 'cache' | 'error'
-    source: '',           // 'gas' | 'gviz' | 'cache' | ''
-    lastSyncedAt: null
+    state: 'idle',
+    source: '',
+    lastSyncedAt: null,
+    errorMessage: ''
   },
   quickRefs: null,
   dailyJournal: {},
@@ -57,11 +59,44 @@ window.appState = {
   pendingSuggestion: null
 };
 
+let _activeScopeId = '';
+
 const StorageManager = {
-  // 1. Master GL Reference (12 kolom)
+  setActiveScope(scopeId) {
+    _activeScopeId = String(scopeId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  },
+
+  getActiveScope() {
+    return _activeScopeId;
+  },
+
+  scopedKey(baseKey) {
+    if (!_activeScopeId) return null;
+    return `${baseKey}::${_activeScopeId}`;
+  },
+
+  clearInMemoryWorkspaceState() {
+    _activeScopeId = '';
+    window.appState.masterGL = [];
+    window.appState.masterCoa = [];
+    window.appState.masterCoaTree = null;
+    window.appState.activityCodes = [];
+    window.appState.contributionHistory = [];
+    window.appState.favorites = [];
+    window.appState.recentAccounts = [];
+    window.appState.notes = [];
+    window.appState.quickRefs = null;
+    window.appState.dailyJournal = {};
+    window.appState.syncMeta = { state: 'idle', source: '', lastSyncedAt: null, errorMessage: '' };
+    window.appState.dirtyViews = { coa: true, notes: true };
+  },
+
+  // 1. Master GL Reference (Scoped per NPK)
   loadMasterGL() {
+    const key = this.scopedKey(STORAGE_KEYS.MASTER_COA);
+    if (!key) return null;
     try {
-      const data = localStorage.getItem(STORAGE_KEYS.MASTER_COA);
+      const data = localStorage.getItem(key);
       if (!data) return null;
       const parsed = JSON.parse(data);
       if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].idPola !== undefined) {
@@ -69,20 +104,18 @@ const StorageManager = {
       }
       return null;
     } catch (e) {
-      console.warn('Storage: Error parsing Master GL:', e);
       return null;
     }
   },
 
   saveMasterGL(list) {
+    const key = this.scopedKey(STORAGE_KEYS.MASTER_COA);
+    if (!key) return;
     try {
-      localStorage.setItem(STORAGE_KEYS.MASTER_COA, JSON.stringify(list || []));
-    } catch (e) {
-      console.warn('Storage: Error saving Master GL:', e);
-    }
+      localStorage.setItem(key, JSON.stringify(list || []));
+    } catch (e) {}
   },
 
-  // Alias kompatibilitas
   loadMasterCoa() {
     return this.loadMasterGL();
   },
@@ -90,50 +123,54 @@ const StorageManager = {
     this.saveMasterGL(data);
   },
 
-  // 2. Referensi Kode Aktivitas (Kode YYY)
+  // 2. Referensi Kode Aktivitas (Scoped per NPK)
   loadActivityCodes() {
+    const key = this.scopedKey(STORAGE_KEYS.ACTIVITY_CODES);
+    if (!key) return [];
     try {
-      const data = localStorage.getItem(STORAGE_KEYS.ACTIVITY_CODES);
+      const data = localStorage.getItem(key);
       const parsed = data ? JSON.parse(data) : [];
       return Array.isArray(parsed) ? parsed : [];
     } catch (e) {
-      console.warn('Storage: Error parsing activity codes:', e);
       return [];
     }
   },
 
   saveActivityCodes(codes) {
+    const key = this.scopedKey(STORAGE_KEYS.ACTIVITY_CODES);
+    if (!key) return;
     try {
-      localStorage.setItem(STORAGE_KEYS.ACTIVITY_CODES, JSON.stringify(codes || []));
-    } catch (e) {
-      console.warn('Storage: Error saving activity codes:', e);
-    }
+      localStorage.setItem(key, JSON.stringify(codes || []));
+    } catch (e) {}
   },
 
-  // 3. Audit History (Log_Kontribusi_BPH)
+  // 3. Audit History (Scoped per NPK)
   loadContributionHistory() {
+    const key = this.scopedKey(STORAGE_KEYS.CONTRIBUTION_HISTORY);
+    if (!key) return [];
     try {
-      const data = localStorage.getItem(STORAGE_KEYS.CONTRIBUTION_HISTORY);
+      const data = localStorage.getItem(key);
       const parsed = data ? JSON.parse(data) : [];
       return Array.isArray(parsed) ? parsed : [];
     } catch (e) {
-      console.warn('Storage: Error parsing contribution history:', e);
       return [];
     }
   },
 
   saveContributionHistory(logs) {
+    const key = this.scopedKey(STORAGE_KEYS.CONTRIBUTION_HISTORY);
+    if (!key) return;
     try {
-      localStorage.setItem(STORAGE_KEYS.CONTRIBUTION_HISTORY, JSON.stringify(logs || []));
-    } catch (e) {
-      console.warn('Storage: Error saving contribution history:', e);
-    }
+      localStorage.setItem(key, JSON.stringify(logs || []));
+    } catch (e) {}
   },
 
-  // 4. Identitas Kontributor Terakhir (Nama & NPK — Tanpa Login)
+  // 4. Identitas Kontributor Terakhir (Scoped per NPK)
   loadContributor() {
+    const key = this.scopedKey(STORAGE_KEYS.CONTRIBUTOR_ID);
+    if (!key) return { nama: '', npk: '', cabangSpc: '' };
     try {
-      const data = localStorage.getItem(STORAGE_KEYS.CONTRIBUTOR_ID);
+      const data = localStorage.getItem(key);
       return data ? JSON.parse(data) : { nama: '', npk: '', cabangSpc: '' };
     } catch (e) {
       return { nama: '', npk: '', cabangSpc: '' };
@@ -141,21 +178,23 @@ const StorageManager = {
   },
 
   saveContributor(identity) {
+    const key = this.scopedKey(STORAGE_KEYS.CONTRIBUTOR_ID);
+    if (!key) return;
     try {
-      localStorage.setItem(STORAGE_KEYS.CONTRIBUTOR_ID, JSON.stringify({
+      localStorage.setItem(key, JSON.stringify({
         nama: String(identity?.nama || '').trim(),
         npk: String(identity?.npk || '').trim().toUpperCase(),
         cabangSpc: String(identity?.cabangSpc || '').trim().toUpperCase()
       }));
-    } catch (e) {
-      console.warn('Storage: Error saving contributor:', e);
-    }
+    } catch (e) {}
   },
 
-  // 5. Workspace Pribadi: Favorit, Riwayat Dibuka, Catatan
+  // 5. Workspace Pribadi: Favorit, Riwayat Dibuka, Catatan (Strictly Scoped per NPK)
   loadFavorites() {
+    const key = this.scopedKey(STORAGE_KEYS.FAVORITES);
+    if (!key) return [];
     try {
-      const data = localStorage.getItem(STORAGE_KEYS.FAVORITES);
+      const data = localStorage.getItem(key);
       const parsed = data ? JSON.parse(data) : [];
       return Array.isArray(parsed) ? parsed : [];
     } catch (e) {
@@ -164,14 +203,18 @@ const StorageManager = {
   },
 
   saveFavorites(favs) {
+    const key = this.scopedKey(STORAGE_KEYS.FAVORITES);
+    if (!key) return;
     try {
-      localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(favs || []));
+      localStorage.setItem(key, JSON.stringify(favs || []));
     } catch (e) {}
   },
 
   loadRecentAccounts() {
+    const key = this.scopedKey(STORAGE_KEYS.RECENT_ACCOUNTS);
+    if (!key) return [];
     try {
-      const data = localStorage.getItem(STORAGE_KEYS.RECENT_ACCOUNTS);
+      const data = localStorage.getItem(key);
       const parsed = data ? JSON.parse(data) : [];
       return Array.isArray(parsed) ? parsed : [];
     } catch (e) {
@@ -180,14 +223,18 @@ const StorageManager = {
   },
 
   saveRecentAccounts(recents) {
+    const key = this.scopedKey(STORAGE_KEYS.RECENT_ACCOUNTS);
+    if (!key) return;
     try {
-      localStorage.setItem(STORAGE_KEYS.RECENT_ACCOUNTS, JSON.stringify(recents || []));
+      localStorage.setItem(key, JSON.stringify(recents || []));
     } catch (e) {}
   },
 
   loadNotes() {
+    const key = this.scopedKey(STORAGE_KEYS.NOTES);
+    if (!key) return [];
     try {
-      const data = localStorage.getItem(STORAGE_KEYS.NOTES);
+      const data = localStorage.getItem(key);
       const parsed = data ? JSON.parse(data) : [];
       return Array.isArray(parsed) ? parsed : [];
     } catch (e) {
@@ -196,18 +243,20 @@ const StorageManager = {
   },
 
   saveNotes(notes) {
+    const key = this.scopedKey(STORAGE_KEYS.NOTES);
+    if (!key) return;
     try {
-      localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(notes || []));
+      localStorage.setItem(key, JSON.stringify(notes || []));
     } catch (e) {}
   },
 
-  // 6. Config API & Theme
+  // 6. Device-level Config & Appearance Preferences
   getGasUrl() {
     return localStorage.getItem(STORAGE_KEYS.GAS_URL) || '';
   },
 
   setGasUrl(url) {
-    localStorage.setItem(STORAGE_KEYS.GAS_URL, url);
+    try { localStorage.setItem(STORAGE_KEYS.GAS_URL, url); } catch (e) {}
   },
 
   getApiToken() {
@@ -215,7 +264,7 @@ const StorageManager = {
   },
 
   setApiToken(token) {
-    localStorage.setItem(STORAGE_KEYS.API_TOKEN, token);
+    try { localStorage.setItem(STORAGE_KEYS.API_TOKEN, token); } catch (e) {}
   },
 
   getTheme() {
@@ -225,9 +274,7 @@ const StorageManager = {
   },
 
   setTheme(theme) {
-    try {
-      localStorage.setItem(STORAGE_KEYS.THEME, theme);
-    } catch (e) {}
+    try { localStorage.setItem(STORAGE_KEYS.THEME, theme); } catch (e) {}
   },
 
   getDensity() {
@@ -236,9 +283,7 @@ const StorageManager = {
   },
 
   setDensity(val) {
-    try {
-      localStorage.setItem(STORAGE_KEYS.DENSITY, val);
-    } catch (e) {}
+    try { localStorage.setItem(STORAGE_KEYS.DENSITY, val); } catch (e) {}
   },
 
   getMotionPref() {
@@ -247,9 +292,7 @@ const StorageManager = {
   },
 
   setMotionPref(val) {
-    try {
-      localStorage.setItem(STORAGE_KEYS.MOTION, val);
-    } catch (e) {}
+    try { localStorage.setItem(STORAGE_KEYS.MOTION, val); } catch (e) {}
   },
 
   getPerfMode() {
@@ -258,36 +301,37 @@ const StorageManager = {
   },
 
   setPerfMode(val) {
-    try {
-      localStorage.setItem(STORAGE_KEYS.PERF_MODE, val);
-    } catch (e) {}
+    try { localStorage.setItem(STORAGE_KEYS.PERF_MODE, val); } catch (e) {}
   },
 
   getLastSyncAt() {
-    return localStorage.getItem(STORAGE_KEYS.LAST_SYNC_AT) || null;
+    const key = this.scopedKey(STORAGE_KEYS.LAST_SYNC_AT);
+    if (!key) return null;
+    return localStorage.getItem(key) || null;
   },
 
   setLastSyncAt(isoStr) {
+    const key = this.scopedKey(STORAGE_KEYS.LAST_SYNC_AT);
+    if (!key) return;
     try {
-      if (isoStr) localStorage.setItem(STORAGE_KEYS.LAST_SYNC_AT, isoStr);
-      else localStorage.removeItem(STORAGE_KEYS.LAST_SYNC_AT);
+      if (isoStr) localStorage.setItem(key, isoStr);
+      else localStorage.removeItem(key);
     } catch (e) {}
   },
 
-  // 7. Preferensi UI Workspace V2 (Sidebar, Quick Reference, Daily Work Journal)
   getSidebarCollapsed() {
     return localStorage.getItem(STORAGE_KEYS.SIDEBAR_COLLAPSED) === '1';
   },
 
   setSidebarCollapsed(collapsed) {
-    try {
-      localStorage.setItem(STORAGE_KEYS.SIDEBAR_COLLAPSED, collapsed ? '1' : '0');
-    } catch (e) {}
+    try { localStorage.setItem(STORAGE_KEYS.SIDEBAR_COLLAPSED, collapsed ? '1' : '0'); } catch (e) {}
   },
 
   loadQuickRefs() {
+    const key = this.scopedKey(STORAGE_KEYS.QUICK_REFS);
+    if (!key) return null;
     try {
-      const raw = localStorage.getItem(STORAGE_KEYS.QUICK_REFS);
+      const raw = localStorage.getItem(key);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
@@ -297,18 +341,19 @@ const StorageManager = {
   },
 
   saveQuickRefs(items) {
+    const key = this.scopedKey(STORAGE_KEYS.QUICK_REFS);
+    if (!key) return;
     try {
-      if (!items) {
-        localStorage.removeItem(STORAGE_KEYS.QUICK_REFS);
-      } else {
-        localStorage.setItem(STORAGE_KEYS.QUICK_REFS, JSON.stringify(items));
-      }
+      if (!items) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify(items));
     } catch (e) {}
   },
 
   loadDailyJournal() {
+    const key = this.scopedKey(STORAGE_KEYS.DAILY_JOURNAL);
+    if (!key) return {};
     try {
-      const raw = localStorage.getItem(STORAGE_KEYS.DAILY_JOURNAL);
+      const raw = localStorage.getItem(key);
       const parsed = raw ? JSON.parse(raw) : {};
       return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
     } catch (e) {
@@ -317,8 +362,10 @@ const StorageManager = {
   },
 
   saveDailyJournal(journalMap) {
+    const key = this.scopedKey(STORAGE_KEYS.DAILY_JOURNAL);
+    if (!key) return;
     try {
-      localStorage.setItem(STORAGE_KEYS.DAILY_JOURNAL, JSON.stringify(journalMap || {}));
+      localStorage.setItem(key, JSON.stringify(journalMap || {}));
     } catch (e) {}
   }
 };

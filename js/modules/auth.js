@@ -1,36 +1,31 @@
 /**
  * js/modules/auth.js
- * ExpenseFlow — Secure Workspace Access Controller (Astra Daihatsu Lampung)
+ * ExpenseFlow — NPK Workspace Access Controller (Astra Daihatsu Lampung)
  *
- * Prinsip Keamanan:
- * - Autentikasi memvalidasi akses aplikasi internal (bukan HRIS / profil karyawan).
- * - Password TIDAK PERNAH disimpan dalam plaintext, source code frontend, atau localStorage.
- * - localStorage TIDAK pernah menjadi satu-satunya mekanisme validasi akses:
- *   setiap startup, re-focus tab, dan panggilan API divalidasi oleh server (/api/auth atau GAS).
- * - Mendukung:
- *   1. Vercel Serverless HttpOnly Cookie Session (/api/auth + protected /api/proxy)
- *   2. Direct Google Apps Script Server-Issued Expiring Session Token (AUTH_LOGIN / AUTH_VERIFY / AUTH_LOGOUT)
- * - Penanganan sesi kedaluwarsa (401 / SESSION_EXPIRED), protected routes, dan offline read-only grace
- *   khusus untuk sesi server yang valid dan belum kedaluwarsa.
+ * Arsitektur Validasi Akses Berbasis NPK (Master_Karyawan di Google Sheets):
+ * - Satu input NPK (string, mempertahankan angka nol di awal).
+ * - TIDAK pernah mengunduh Master_Karyawan atau menampilkan nama/biodata karyawan.
+ * - Validasi sesi dikelola backend (HttpOnly cookie /api/auth atau server token Apps Script).
+ * - Re-validasi sesi secara berkala ke backend: NPK yang dinonaktifkan langsung ditolak.
+ * - Isolasi ketat catatan pribadi & cache lokal per-NPK via opaque scopeId.
+ * - Logout menghapus sesi akses & in-memory state tanpa menghapus catatan milik NPK tsb.
  */
 
-const AUTH_SESSION_META_KEY = 'EF_WORKSPACE_SESSION_META_V1';
-const AUTH_DIRECT_TOKEN_KEY = 'EF_WORKSPACE_DIRECT_TOKEN_V1';
-const AUTH_REMEMBER_PREF_KEY = 'EF_WORKSPACE_REMEMBER_PREF_V1';
-const AUTH_SESSION_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+const AUTH_SESSION_META_KEY = 'EF_NPK_SESSION_META_V2';
+const AUTH_DIRECT_TOKEN_KEY = 'EF_NPK_DIRECT_TOKEN_V2';
+const AUTH_REVERIFY_INTERVAL_MS = 3 * 60 * 1000; // Re-validasi berkala tiap 3 menit
 
 const authState = {
   initialized: false,
   authenticated: false,
   checking: false,
   submitting: false,
-  session: null,      // { workspace, role, remember, issuedAt, expiresAt, provider }
-  lastError: '',
-  expiredReason: '',
-  _directToken: ''    // Hanya digunakan jika memakai mode direct Apps Script (non-cookie)
+  session: null,      // { workspace, method, role, scopeId, issuedAt, expiresAt, provider }
+  lastNpkAttempt: '',
+  _directToken: ''
 };
 
-let _authCheckTimer = null;
+let _authReverifyTimer = null;
 
 function isVercelAuthOrigin() {
   const host = window.location.hostname || '';
@@ -41,62 +36,52 @@ function isVercelAuthOrigin() {
   );
 }
 
-function getAuthSessionStore(remember) {
-  return remember ? localStorage : sessionStorage;
-}
-
 function readStoredSessionMeta() {
   try {
-    const rawSession = sessionStorage.getItem(AUTH_SESSION_META_KEY);
-    if (rawSession) return JSON.parse(rawSession);
-    const rawLocal = localStorage.getItem(AUTH_SESSION_META_KEY);
-    if (rawLocal) return JSON.parse(rawLocal);
-  } catch (_) {}
-  return null;
+    const raw = localStorage.getItem(AUTH_SESSION_META_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
 }
 
 function readStoredDirectToken() {
   try {
-    return (
-      authState._directToken ||
-      sessionStorage.getItem(AUTH_DIRECT_TOKEN_KEY) ||
-      localStorage.getItem(AUTH_DIRECT_TOKEN_KEY) ||
-      ''
-    );
+    return authState._directToken || localStorage.getItem(AUTH_DIRECT_TOKEN_KEY) || '';
   } catch (_) {
     return authState._directToken || '';
   }
 }
 
-function persistClientSessionMeta(session, directToken = '') {
-  clearClientSessionMeta();
+function persistSessionHint(session, directToken = '') {
+  clearSessionHint();
   if (!session) return;
-  const remember = Boolean(session.remember);
-  const store = getAuthSessionStore(remember);
   try {
-    store.setItem(AUTH_SESSION_META_KEY, JSON.stringify({
+    localStorage.setItem(AUTH_SESSION_META_KEY, JSON.stringify({
       workspace: session.workspace || 'Astra Daihatsu Lampung',
+      method: 'NPK Karyawan',
       role: session.role || 'member',
-      remember,
+      scopeId: session.scopeId || '',
       issuedAt: session.issuedAt || new Date().toISOString(),
       expiresAt: session.expiresAt || '',
-      provider: session.provider || 'server-session'
+      provider: session.provider || 'master-karyawan'
     }));
     if (directToken) {
       authState._directToken = directToken;
-      store.setItem(AUTH_DIRECT_TOKEN_KEY, directToken);
+      localStorage.setItem(AUTH_DIRECT_TOKEN_KEY, directToken);
     }
-    localStorage.setItem(AUTH_REMEMBER_PREF_KEY, remember ? '1' : '0');
   } catch (_) {}
 }
 
-function clearClientSessionMeta() {
+function clearSessionHint() {
   authState._directToken = '';
   try {
-    sessionStorage.removeItem(AUTH_SESSION_META_KEY);
-    sessionStorage.removeItem(AUTH_DIRECT_TOKEN_KEY);
     localStorage.removeItem(AUTH_SESSION_META_KEY);
     localStorage.removeItem(AUTH_DIRECT_TOKEN_KEY);
+    sessionStorage.removeItem('EF_WORKSPACE_SESSION_META_V1');
+    sessionStorage.removeItem('EF_WORKSPACE_DIRECT_TOKEN_V1');
+    localStorage.removeItem('EF_WORKSPACE_SESSION_META_V1');
+    localStorage.removeItem('EF_WORKSPACE_DIRECT_TOKEN_V1');
   } catch (_) {}
 }
 
@@ -105,35 +90,43 @@ function getActiveDirectSessionToken() {
 }
 
 function isUserAuthenticated() {
-  return Boolean(authState.authenticated && authState.session);
+  return Boolean(authState.authenticated && authState.session && authState.session.scopeId);
 }
 
 function isUserAdmin() {
-  return Boolean(authState.authenticated && authState.session?.role === 'admin');
+  return Boolean(isUserAuthenticated() && authState.session?.role === 'admin');
 }
 
 function getAuthStateSnapshot() {
   return {
-    authenticated: authState.authenticated,
-    session: authState.session ? { ...authState.session } : null,
-    expiredReason: authState.expiredReason || ''
+    authenticated: isUserAuthenticated(),
+    session: authState.session ? { ...authState.session } : null
   };
 }
 
-function setLoginErrorMessage(msg = '', tone = 'error') {
+function setLoginFeedback(msg = '', opts = {}) {
+  const { tone = 'error', allowRetry = false } = opts;
   const box = document.getElementById('authLoginAlert');
   const txt = document.getElementById('authLoginAlertText');
+  const retryBtn = document.getElementById('authRetryBtn');
   if (!box || !txt) return;
+
   if (!msg) {
     box.classList.add('hidden');
     txt.textContent = '';
+    if (retryBtn) retryBtn.classList.add('hidden');
     return;
   }
+
   txt.textContent = msg;
   box.className = tone === 'warning'
-    ? 'ef-alert-warning rounded-xl px-3.5 py-2.5 text-xs font-medium flex items-start gap-2'
-    : 'ef-alert-danger rounded-xl px-3.5 py-2.5 text-xs font-medium flex items-start gap-2';
+    ? 'ef-alert-warning ef-login-error-in rounded-xl px-3.5 py-2.5 text-xs font-medium flex items-start justify-between gap-2'
+    : 'ef-alert-danger ef-login-error-in rounded-xl px-3.5 py-2.5 text-xs font-medium flex items-start justify-between gap-2';
   box.classList.remove('hidden');
+
+  if (retryBtn) {
+    retryBtn.classList.toggle('hidden', !allowRetry);
+  }
 }
 
 function setLoginLoading(loading) {
@@ -141,17 +134,15 @@ function setLoginLoading(loading) {
   const btn = document.getElementById('authLoginSubmitBtn');
   const label = document.getElementById('authLoginSubmitLabel');
   const spinner = document.getElementById('authLoginSpinner');
-  const userInp = document.getElementById('authUsernameInput');
-  const passInp = document.getElementById('authPasswordInput');
+  const npkInp = document.getElementById('authNpkInput');
 
   if (btn) btn.disabled = authState.submitting;
-  if (userInp) userInp.disabled = authState.submitting;
-  if (passInp) passInp.disabled = authState.submitting;
+  if (npkInp) npkInp.disabled = authState.submitting;
   if (spinner) spinner.classList.toggle('hidden', !authState.submitting);
-  if (label) label.textContent = authState.submitting ? 'Memverifikasi Akses...' : 'Masuk ke Workspace';
+  if (label) label.textContent = authState.submitting ? 'Memvalidasi NPK...' : 'Masuk ke Workspace';
 }
 
-function showAuthLoginScreen(message = '', tone = 'warning') {
+function showAuthLoginScreen(message = '', opts = {}) {
   const loginScreen = document.getElementById('authLoginScreen');
   const appShell = document.getElementById('appWorkspaceShell');
   const bootLoader = document.getElementById('authBootOverlay');
@@ -165,32 +156,29 @@ function showAuthLoginScreen(message = '', tone = 'warning') {
     loginScreen.classList.remove('hidden');
   }
 
-  // Isi preferensi "Ingat perangkat" terakhir & prefill GAS endpoint bila dibuka di static host
-  const rememberEl = document.getElementById('authRememberCheckbox');
-  if (rememberEl) {
-    try {
-      rememberEl.checked = localStorage.getItem(AUTH_REMEMBER_PREF_KEY) === '1';
-    } catch (_) {}
-  }
   const gasInp = document.getElementById('authGasEndpointInput');
   if (gasInp && typeof StorageManager !== 'undefined') {
     gasInp.value = StorageManager.getGasUrl() || '';
   }
 
-  setLoginErrorMessage(message, tone);
+  setLoginFeedback(message, opts);
   if (typeof refreshLucideIcons === 'function' && loginScreen) {
     refreshLucideIcons(loginScreen, true);
   }
   requestAnimationFrame(() => {
-    document.getElementById('authUsernameInput')?.focus();
+    document.getElementById('authNpkInput')?.focus();
   });
 }
 
 function unlockWorkspaceShell(session, directToken = '') {
   authState.authenticated = true;
   authState.session = session;
-  authState.expiredReason = '';
-  persistClientSessionMeta(session, directToken);
+  persistSessionHint(session, directToken);
+
+  // Aktifkan scope terisolasi khusus untuk sesi NPK ini SEBELUM membaca notes/cache
+  if (typeof StorageManager !== 'undefined' && typeof StorageManager.setActiveScope === 'function') {
+    StorageManager.setActiveScope(session.scopeId || '');
+  }
 
   const loginScreen = document.getElementById('authLoginScreen');
   const appShell = document.getElementById('appWorkspaceShell');
@@ -201,12 +189,15 @@ function unlockWorkspaceShell(session, directToken = '') {
   if (appShell) {
     appShell.classList.remove('hidden');
     appShell.removeAttribute('aria-hidden');
+    appShell.classList.remove('view-enter');
+    void appShell.offsetWidth;
+    appShell.classList.add('view-enter');
   }
 
-  // Kosongkan field password di DOM setelah login berhasil
-  const passInp = document.getElementById('authPasswordInput');
-  if (passInp) passInp.value = '';
-  setLoginErrorMessage('');
+  // Kosongkan input NPK di DOM setelah verifikasi berhasil
+  const npkInp = document.getElementById('authNpkInput');
+  if (npkInp) npkInp.value = '';
+  setLoginFeedback('');
 
   if (typeof window.onWorkspaceAuthenticated === 'function') {
     window.onWorkspaceAuthenticated(session);
@@ -216,40 +207,34 @@ function unlockWorkspaceShell(session, directToken = '') {
   }
 }
 
-function handleSessionExpired(reason = 'Sesi Anda telah kedaluwarsa. Silakan masuk kembali.') {
+function lockAndClearActiveSession(reason = '', tone = 'warning') {
   const wasAuthenticated = authState.authenticated;
   authState.authenticated = false;
   authState.session = null;
-  authState.expiredReason = reason;
-  clearClientSessionMeta();
+  clearSessionHint();
 
-  // Tutup seluruh modal yang mungkin sedang terbuka tanpa menghapus data catatan pribadi
+  // Bersihkan in-memory state & scope aktif (catatan pribadi milik NPK tsb tetap tersimpan aman & terisolasi)
+  if (typeof StorageManager !== 'undefined' && typeof StorageManager.clearInMemoryWorkspaceState === 'function') {
+    StorageManager.clearInMemoryWorkspaceState();
+  }
+
+  // Tutup semua panel/modal terbuka
   if (typeof closeBphGenerator === 'function') closeBphGenerator();
   if (typeof closeSearchModal === 'function') closeSearchModal();
   if (typeof closeBookDetailPanel === 'function') closeBookDetailPanel();
   if (typeof closeNoteModal === 'function') closeNoteModal();
   if (typeof closeContributeModal === 'function') closeContributeModal();
   if (typeof closeResetCacheModal === 'function') closeResetCacheModal();
+  if (typeof closeMobileSettingsSheet === 'function') closeMobileSettingsSheet();
 
-  showAuthLoginScreen(reason, 'warning');
-  if (wasAuthenticated && typeof showToast === 'function') {
-    showToast('Sesi berakhir. Silakan login kembali.', 'info');
+  showAuthLoginScreen(reason, { tone });
+  if (wasAuthenticated && reason && typeof showToast === 'function') {
+    showToast(reason, 'info');
   }
 }
 
-function toggleLoginPasswordVisibility() {
-  const inp = document.getElementById('authPasswordInput');
-  const btn = document.getElementById('authTogglePassBtn');
-  const icon = document.getElementById('authTogglePassIcon');
-  if (!inp || !btn) return;
-  const showing = inp.type === 'text';
-  inp.type = showing ? 'password' : 'text';
-  btn.setAttribute('aria-pressed', showing ? 'false' : 'true');
-  btn.setAttribute('aria-label', showing ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi');
-  if (icon) {
-    icon.setAttribute('data-lucide', showing ? 'eye' : 'eye-off');
-    if (typeof refreshLucideIcons === 'function') refreshLucideIcons(btn, true);
-  }
+function handleSessionExpired(reason = 'Sesi akses telah berakhir atau NPK dinonaktifkan. Masukkan NPK Anda kembali.') {
+  lockAndClearActiveSession(reason, 'warning');
 }
 
 function toggleLoginServerConfig() {
@@ -258,14 +243,14 @@ function toggleLoginServerConfig() {
 }
 
 // =========================================================================
-// SERVER SESSION VERIFICATION (VERCEL /api/auth -> DIRECT GAS AUTH_VERIFY)
+// PERIODIC & STARTUP SERVER SESSION VERIFICATION
 // =========================================================================
 async function verifySessionWithServer(silent = false) {
   if (authState.checking) return authState.authenticated;
   authState.checking = true;
 
   try {
-    // 1. Cek jalur Vercel Serverless (/api/auth) dengan HttpOnly cookie
+    // 1. Jalur Vercel Serverless (/api/auth HttpOnly cookie)
     if (isVercelAuthOrigin()) {
       try {
         const res = await fetch('/api/auth', {
@@ -273,34 +258,33 @@ async function verifySessionWithServer(silent = false) {
           credentials: 'include',
           cache: 'no-store'
         });
-        const contentType = res.headers.get('content-type') || '';
-        if (contentType.includes('application/json')) {
+        const ct = res.headers.get('content-type') || '';
+        if (ct.includes('application/json')) {
           const data = await res.json();
           if (res.ok && data.authenticated && data.session) {
             unlockWorkspaceShell(data.session);
             return true;
           }
           if (res.status === 401) {
-            if (data.code === 'SESSION_EXPIRED') {
-              handleSessionExpired(data.message || 'Sesi Anda telah kedaluwarsa. Silakan masuk kembali.');
-            } else {
-              authState.authenticated = false;
-              authState.session = null;
-              clearClientSessionMeta();
-              if (!silent) showAuthLoginScreen('');
+            const msg = (data.code === 'NPK_INACTIVE' || data.code === 'SESSION_EXPIRED')
+              ? (data.message || 'Akses Anda telah dinonaktifkan atau sesi berakhir.')
+              : '';
+            if (msg || authState.authenticated) {
+              lockAndClearActiveSession(msg, 'warning');
+            } else if (!silent) {
+              showAuthLoginScreen('');
             }
             return false;
           }
         }
-      } catch (networkErr) {
-        // Fallback offline check atau GAS direct mode di bawah
+      } catch (_) {
         if (!navigator.onLine) {
           return tryOfflineGraceSession(silent);
         }
       }
     }
 
-    // 2. Jalur Direct Google Apps Script (untuk static hosting / custom GAS endpoint)
+    // 2. Jalur Direct Google Apps Script (AUTH_VERIFY + re-check Master_Karyawan)
     const gasUrl = (typeof StorageManager !== 'undefined') ? StorageManager.getGasUrl() : '';
     const directToken = readStoredDirectToken();
     if (gasUrl && directToken) {
@@ -314,26 +298,26 @@ async function verifySessionWithServer(silent = false) {
           cache: 'no-store'
         });
         const data = await res.json();
-        if (data && data.status === 'success' && data.authenticated) {
+        if (data && data.status === 'success' && data.authenticated && data.scopeId) {
           const sess = {
             workspace: data.workspace || 'Astra Daihatsu Lampung',
+            method: 'NPK Karyawan',
             role: data.role === 'admin' ? 'admin' : 'member',
-            remember: Boolean(readStoredSessionMeta()?.remember),
+            scopeId: data.scopeId,
             issuedAt: data.issuedAt || new Date().toISOString(),
             expiresAt: data.expiresAt || '',
-            provider: 'apps-script-auth'
+            provider: 'master-karyawan-sheets'
           };
           unlockWorkspaceShell(sess, directToken);
           return true;
         }
-        handleSessionExpired(data?.message || 'Sesi login tidak valid atau telah kedaluwarsa.');
+        lockAndClearActiveSession(data?.message || 'Akses tidak valid atau NPK sudah dinonaktifkan.', 'warning');
         return false;
       } catch (_) {
         return tryOfflineGraceSession(silent);
       }
     }
 
-    // Tidak ada sesi server valid -> kunci ke halaman login
     authState.authenticated = false;
     authState.session = null;
     if (!silent) showAuthLoginScreen('');
@@ -343,19 +327,14 @@ async function verifySessionWithServer(silent = false) {
   }
 }
 
-/**
- * Mode Offline Grace: HANYA izinkan akses baca cache bila perangkat benar-benar offline
- * DAN sesi server sebelumnya belum kedaluwarsa (expiresAt > Date.now()).
- * Segera re-verifikasi ke server begitu koneksi online kembali.
- */
 function tryOfflineGraceSession(silent = false) {
   const meta = readStoredSessionMeta();
-  if (meta && meta.expiresAt && new Date(meta.expiresAt).getTime() > Date.now()) {
+  if (meta && meta.scopeId && meta.expiresAt && new Date(meta.expiresAt).getTime() > Date.now()) {
     unlockWorkspaceShell({ ...meta, offlineGrace: true }, readStoredDirectToken());
     return true;
   }
   if (meta && meta.expiresAt && new Date(meta.expiresAt).getTime() <= Date.now()) {
-    handleSessionExpired('Sesi offline telah kedaluwarsa. Sambungkan internet dan masuk kembali.');
+    lockAndClearActiveSession('Sesi offline telah kedaluwarsa. Sambungkan internet untuk verifikasi NPK.', 'warning');
     return false;
   }
   authState.authenticated = false;
@@ -365,40 +344,48 @@ function tryOfflineGraceSession(silent = false) {
 }
 
 // =========================================================================
-// LOGIN SUBMISSION HANDLER
+// NPK LOGIN SUBMISSION & CONNECTION RETRY
 // =========================================================================
 async function handleWorkspaceLoginSubmit(event) {
-  event.preventDefault();
+  if (event && typeof event.preventDefault === 'function') event.preventDefault();
   if (authState.submitting) return;
 
-  const username = (document.getElementById('authUsernameInput')?.value || '').trim();
-  const password = document.getElementById('authPasswordInput')?.value || '';
-  const rememberDevice = Boolean(document.getElementById('authRememberCheckbox')?.checked);
+  const npkInp = document.getElementById('authNpkInput');
+  // Pertahankan angka nol di awal sebagai string (TIDAK pernah konversi ke Number)
+  const npk = String(npkInp?.value || '').trim().toUpperCase();
   const customGasUrl = (document.getElementById('authGasEndpointInput')?.value || '').trim();
 
-  if (!username || !password) {
-    setLoginErrorMessage('Masukkan username/email dan kata sandi akses workspace.', 'error');
+  if (!npk) {
+    setLoginFeedback('Masukkan NPK Anda terlebih dahulu.', { tone: 'error', allowRetry: false });
+    npkInp?.focus();
     return;
   }
+
+  authState.lastNpkAttempt = npk;
 
   if (customGasUrl && typeof StorageManager !== 'undefined') {
     StorageManager.setGasUrl(customGasUrl);
   }
 
-  setLoginErrorMessage('');
+  if (navigator.onLine === false) {
+    setLoginFeedback('Koneksi internet terputus. Periksa jaringan Anda lalu coba lagi.', { tone: 'error', allowRetry: true });
+    return;
+  }
+
+  setLoginFeedback('');
   setLoginLoading(true);
 
   try {
     let handledByVercel = false;
 
-    // Prioritas 1: Vercel Serverless /api/auth (HttpOnly signed cookie)
+    // Prioritas 1: Vercel Serverless /api/auth (HTTPS + HttpOnly Cookie)
     if (isVercelAuthOrigin() && !customGasUrl) {
       try {
         const res = await fetch('/api/auth', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'LOGIN', username, password, rememberDevice })
+          body: JSON.stringify({ action: 'LOGIN_NPK', npk })
         });
         const ct = res.headers.get('content-type') || '';
         if (ct.includes('application/json')) {
@@ -407,30 +394,32 @@ async function handleWorkspaceLoginSubmit(event) {
           if (res.ok && data.status === 'success' && data.authenticated && data.session) {
             unlockWorkspaceShell(data.session);
             if (typeof showToast === 'function') {
-              showToast('Akses workspace terverifikasi.', 'success');
+              showToast('NPK terverifikasi. Selamat datang di ExpenseFlow.', 'success');
             }
             return;
           }
-          setLoginErrorMessage(data.message || 'Username/email atau kata sandi tidak valid.', 'error');
+          const isConnErr = res.status >= 500 || data.code === 'CONNECTION_ERROR';
+          setLoginFeedback(
+            data.message || 'Akses ditolak. Pastikan NPK Anda terdaftar dan berstatus aktif.',
+            { tone: 'error', allowRetry: isConnErr }
+          );
           return;
         }
-      } catch (err) {
-        if (!navigator.onLine) {
-          setLoginErrorMessage('Perangkat sedang offline. Sambungkan internet untuk masuk.', 'error');
-          return;
-        }
+      } catch (_) {
+        setLoginFeedback('Gangguan koneksi ke server validasi. Silakan coba lagi.', { tone: 'error', allowRetry: true });
+        return;
       }
     }
 
-    // Prioritas 2: Direct Google Apps Script Auth (kode.gs -> AUTH_LOGIN)
+    // Prioritas 2: Direct Google Apps Script Web App (kode.gs -> AUTH_NPK_LOGIN -> Master_Karyawan)
     const gasUrl = customGasUrl || (typeof StorageManager !== 'undefined' ? StorageManager.getGasUrl() : '');
     if (!handledByVercel && gasUrl) {
       const res = await fetch(gasUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
-          action: 'AUTH_LOGIN',
-          payload: { username, password, rememberDevice }
+          action: 'AUTH_NPK_LOGIN',
+          payload: { npk }
         })
       });
       const text = await res.text();
@@ -438,39 +427,51 @@ async function handleWorkspaceLoginSubmit(event) {
       try {
         data = JSON.parse(text);
       } catch {
-        data = { status: 'error', message: 'Respons server autentikasi tidak valid.' };
+        data = { status: 'error', code: 'CONNECTION_ERROR', message: 'Respons server validasi tidak valid.' };
       }
 
-      if (data && data.status === 'success' && data.authenticated && data.sessionToken) {
+      if (data && data.status === 'success' && data.authenticated && data.sessionToken && data.scopeId) {
         const sess = {
           workspace: data.workspace || 'Astra Daihatsu Lampung',
+          method: 'NPK Karyawan',
           role: data.role === 'admin' ? 'admin' : 'member',
-          remember: rememberDevice,
+          scopeId: data.scopeId,
           issuedAt: data.issuedAt || new Date().toISOString(),
           expiresAt: data.expiresAt || '',
-          provider: 'apps-script-auth'
+          provider: 'master-karyawan-sheets'
         };
         unlockWorkspaceShell(sess, data.sessionToken);
         if (typeof showToast === 'function') {
-          showToast('Akses workspace terverifikasi.', 'success');
+          showToast('NPK terverifikasi. Selamat datang di ExpenseFlow.', 'success');
         }
         return;
       }
 
-      setLoginErrorMessage(data?.message || 'Username/email atau kata sandi tidak valid.', 'error');
+      setLoginFeedback(
+        data?.message || 'Akses ditolak. Pastikan NPK Anda terdaftar dan berstatus aktif.',
+        { tone: 'error', allowRetry: data?.code === 'CONNECTION_ERROR' }
+      );
       return;
     }
 
-    setLoginErrorMessage(
-      'Layanan autentikasi server belum terhubung. Pastikan deploy melalui Vercel (/api/auth) atau atur URL Web App Apps Script di "Konfigurasi Endpoint Server".',
-      'error'
+    setLoginFeedback(
+      'Endpoint validasi Master_Karyawan belum terhubung. Atur URL Web App Apps Script pada "Endpoint Server" atau jalankan melalui Vercel.',
+      { tone: 'error', allowRetry: true }
     );
     document.getElementById('authServerConfigBox')?.classList.remove('hidden');
-  } catch (err) {
-    setLoginErrorMessage('Gagal menghubungi server autentikasi: ' + (err.message || 'Koneksi terputus.'), 'error');
+  } catch (_) {
+    setLoginFeedback('Gangguan koneksi ke server validasi. Periksa jaringan lalu coba lagi.', { tone: 'error', allowRetry: true });
   } finally {
     setLoginLoading(false);
   }
+}
+
+function retryWorkspaceLogin() {
+  const npkInp = document.getElementById('authNpkInput');
+  if (npkInp && !npkInp.value && authState.lastNpkAttempt) {
+    npkInp.value = authState.lastNpkAttempt;
+  }
+  handleWorkspaceLoginSubmit();
 }
 
 // =========================================================================
@@ -497,31 +498,20 @@ async function logoutWorkspace(showNotice = true) {
       }).catch(() => {});
     }
   } finally {
-    authState.authenticated = false;
-    authState.session = null;
-    clearClientSessionMeta();
-
-    // Tutup semua panel aktif (catatan pribadi dan preferensi tampilan tetap aman)
-    if (typeof closeBphGenerator === 'function') closeBphGenerator();
-    if (typeof closeSearchModal === 'function') closeSearchModal();
-    if (typeof closeBookDetailPanel === 'function') closeBookDetailPanel();
-    if (typeof closeResetCacheModal === 'function') closeResetCacheModal();
-
-    showAuthLoginScreen(showNotice ? 'Anda telah keluar dari ExpenseFlow.' : '', 'warning');
+    lockAndClearActiveSession(showNotice ? 'Anda telah keluar dari ExpenseFlow.' : '', 'warning');
   }
 }
 
 function requireAuthenticatedRoute() {
   if (isUserAuthenticated()) {
-    // Cek kedaluwarsa sisi klien sebelum navigasi; jika habis, langsung kunci & verifikasi
     const exp = authState.session?.expiresAt ? new Date(authState.session.expiresAt).getTime() : 0;
     if (exp && Date.now() >= exp) {
-      handleSessionExpired('Sesi akses Anda telah kedaluwarsa. Silakan masuk kembali.');
+      handleSessionExpired('Sesi akses Anda telah berakhir. Masukkan NPK Anda kembali.');
       return false;
     }
     return true;
   }
-  showAuthLoginScreen('Silakan masuk terlebih dahulu untuk mengakses workspace.', 'warning');
+  showAuthLoginScreen('Masukkan NPK Anda terlebih dahulu untuk mengakses workspace.', { tone: 'warning' });
   return false;
 }
 
@@ -531,25 +521,20 @@ async function initAuthGate() {
 
   const ok = await verifySessionWithServer(false);
 
-  // Re-validasi otomatis saat koneksi kembali online atau tab kembali aktif
   window.addEventListener('online', () => {
-    if (authState.authenticated) {
-      verifySessionWithServer(true);
-    }
+    if (authState.authenticated) verifySessionWithServer(true);
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && authState.authenticated) {
-      verifySessionWithServer(true);
-    }
+    if (!document.hidden && authState.authenticated) verifySessionWithServer(true);
   });
 
-  if (!_authCheckTimer) {
-    _authCheckTimer = setInterval(() => {
+  if (!_authReverifyTimer) {
+    _authReverifyTimer = setInterval(() => {
       if (!document.hidden && authState.authenticated && navigator.onLine) {
         verifySessionWithServer(true);
       }
-    }, AUTH_SESSION_CHECK_INTERVAL_MS);
+    }, AUTH_REVERIFY_INTERVAL_MS);
   }
 
   return ok;
@@ -558,10 +543,10 @@ async function initAuthGate() {
 window.initAuthGate = initAuthGate;
 window.verifySessionWithServer = verifySessionWithServer;
 window.handleWorkspaceLoginSubmit = handleWorkspaceLoginSubmit;
+window.retryWorkspaceLogin = retryWorkspaceLogin;
 window.logoutWorkspace = logoutWorkspace;
 window.handleSessionExpired = handleSessionExpired;
 window.requireAuthenticatedRoute = requireAuthenticatedRoute;
-window.toggleLoginPasswordVisibility = toggleLoginPasswordVisibility;
 window.toggleLoginServerConfig = toggleLoginServerConfig;
 window.isUserAuthenticated = isUserAuthenticated;
 window.isUserAdmin = isUserAdmin;

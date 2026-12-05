@@ -270,11 +270,14 @@ function resetLocalCache() {
  * Dilanjutkan pemulihan cache otomatis dari server.
  */
 async function executeSafeCoaCacheReset() {
-  if (window.STORAGE_KEYS) {
-    localStorage.removeItem(window.STORAGE_KEYS.MASTER_COA);
-    localStorage.removeItem(window.STORAGE_KEYS.ACTIVITY_CODES);
-    localStorage.removeItem(window.STORAGE_KEYS.CONTRIBUTION_HISTORY);
-    localStorage.removeItem(window.STORAGE_KEYS.LAST_SYNC_AT);
+  if (window.STORAGE_KEYS && typeof StorageManager !== 'undefined') {
+    const scopedKeys = [
+      StorageManager.scopedKey(window.STORAGE_KEYS.MASTER_COA),
+      StorageManager.scopedKey(window.STORAGE_KEYS.ACTIVITY_CODES),
+      StorageManager.scopedKey(window.STORAGE_KEYS.CONTRIBUTION_HISTORY),
+      StorageManager.scopedKey(window.STORAGE_KEYS.LAST_SYNC_AT)
+    ];
+    scopedKeys.forEach(k => { if (k) localStorage.removeItem(k); });
   }
   localStorage.removeItem('EF_MASTER_COA');
   localStorage.removeItem('astra_master_coa_cache');
