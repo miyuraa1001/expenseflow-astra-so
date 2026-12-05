@@ -224,17 +224,7 @@ function handleNotesSearch(val) {
  */
 function updateNotesBadges() {
   const notes = window.appState.notes || [];
-  const activeCount = notes.filter(n => !n.done).length;
-
-  const deskBadge = document.getElementById('badgeDesktopNotes');
   const mobDot = document.getElementById('mobileNotesBadgeDot');
-
-  if (deskBadge) {
-    deskBadge.textContent = activeCount;
-    deskBadge.className = activeCount > 0
-      ? 'px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-400'
-      : 'px-1.5 py-0.5 text-[10px] font-mono font-semibold rounded-full bg-slate-500/10 text-slate-400';
-  }
 
   if (mobDot) {
     const hasDueOrPinned = notes.some(n => !n.done && (isReminderToday(n.reminderDate, n.done) || isReminderOverdue(n.reminderDate, n.done)));
