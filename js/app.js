@@ -127,10 +127,11 @@ window.addEventListener('DOMContentLoaded', () => {
     updateCoaFromData(cachedGL);
   }
 
-  // 3. Initialize Theme, PWA, Icons & Views
+  // 3. Initialize Theme, PWA, Hero 3D Parallax, Icons & Views
   initTheme();
   syncSettingSpcDropdown();
   if (typeof initPwa === 'function') initPwa();
+  if (typeof initHero3dParallax === 'function') initHero3dParallax();
   if (typeof renderNotesView === 'function') renderNotesView();
   if (typeof renderDashboard === 'function') renderDashboard();
   if (typeof renderCoaView === 'function') renderCoaView();

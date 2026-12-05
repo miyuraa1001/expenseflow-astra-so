@@ -217,16 +217,16 @@
              ================================================================= -->
         <section id="view-dashboard" class="max-w-7xl mx-auto space-y-4 sm:space-y-5 lg:space-y-6 view-enter">
 
-          <!-- 1. FLAGSHIP SAAS HERO SECTION (Midnight Blue, Electric Blue & Indigo + 3D COA Book & BPH) -->
-          <div class="hero-workspace p-4 sm:p-6 lg:px-9 lg:py-8 text-white">
+          <!-- 1. FLAGSHIP SAAS HERO SECTION (Midnight Blue, Electric Blue & Indigo + Modular 3D COA & BPH Scene) -->
+          <div id="heroWorkspaceCard" class="hero-workspace p-4 sm:p-6 lg:px-9 lg:py-7 text-white">
             <!-- Subtle Grid & Volumetric Ambient Orbs -->
             <div class="hero-grid-pattern absolute inset-0 pointer-events-none" aria-hidden="true"></div>
             <div class="hero-orb-primary absolute -top-20 right-4 w-56 h-56 lg:w-80 lg:h-80 rounded-full pointer-events-none" aria-hidden="true"></div>
             <div class="hero-orb-secondary absolute -bottom-24 right-1/4 w-52 h-52 lg:w-72 lg:h-72 rounded-full pointer-events-none" aria-hidden="true"></div>
 
-            <div class="relative z-10 flex items-center justify-between gap-3 sm:gap-6 lg:gap-10">
+            <div class="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-5 lg:gap-8">
               <!-- Left Copy & CTA -->
-              <div class="flex-1 min-w-0 space-y-2.5 sm:space-y-4">
+              <div class="w-full sm:flex-1 min-w-0 space-y-2.5 sm:space-y-4">
                 <!-- Eyebrow Pill -->
                 <div class="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-white/[0.08] border border-white/15 backdrop-blur-md text-[10px] sm:text-[11px] font-medium text-blue-100 max-w-full">
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0"></span>
@@ -264,31 +264,83 @@
                 </div>
               </div>
 
-              <!-- Right Visual: Studio-Grade Floating 3D Digital COA Book & BPH Glass Document -->
-              <div class="relative flex-shrink-0 w-[124px] h-[124px] sm:w-[196px] sm:h-[196px] lg:w-[260px] lg:h-[230px] flex items-center justify-center select-none">
-                <!-- Volumetric Electric-Blue Rim Aura Behind Floating 3D Render -->
-                <div class="absolute inset-2 rounded-full bg-gradient-to-tr from-blue-600/35 via-sky-400/25 to-indigo-500/30 blur-2xl pointer-events-none" aria-hidden="true"></div>
+              <!-- Right Visual: Modular Multi-Layer 3D Workspace Scene (Transparent Separate Components + Alternating Float + Cursor Parallax) -->
+              <div
+                id="hero3dScene"
+                class="hero-3d-scene relative flex-shrink-0 w-full max-w-[276px] sm:max-w-none sm:w-[275px] md:w-[325px] lg:w-[395px] xl:w-[445px] mx-auto sm:mx-0 select-none"
+                role="img"
+                aria-label="Ilustrasi 3D Laptop COA, Buku Master COA SO 2021, Dokumen BPH, dan Kategori Akun 700, 710, 720"
+              >
+                <!-- Volumetric Electric Blue, Cyan & Indigo Backlight (Inverse Parallax Plane) -->
+                <div class="hero-3d-aura" aria-hidden="true"></div>
 
-                <!-- Transparent Studio 3D Render Asset -->
-                <img
-                  src="assets/hero-3d-book.png"
-                  alt="Ilustrasi 3D Buku Digital COA dan Dokumen Teks BPH ExpenseFlow"
-                  width="540"
-                  height="538"
-                  fetchpriority="high"
-                  decoding="async"
-                  class="animate-hero-main relative z-10 w-full h-full object-contain drop-shadow-[0_22px_28px_rgba(2,6,23,0.75)]"
-                >
+                <!-- 3D Perspective Stage -->
+                <div class="hero-3d-stage-tilt">
+                  <!-- Component 1: Core 3D Laptop COA, Master COA & SO 2021 Books, BPH Document & Orbit Rings -->
+                  <div class="hero-3d-layer hero-3d-layer-core">
+                    <div class="hero-3d-float-core w-full h-full">
+                      <img
+                        src="assets/hero-3d/hero-3d-stage.png"
+                        alt=""
+                        width="840"
+                        height="560"
+                        fetchpriority="high"
+                        decoding="async"
+                      >
+                    </div>
+                  </div>
 
-                <!-- Desktop-only Subtle Floating Accent Chips (Multi-Plane Depth) -->
-                <div class="animate-hero-chip-a hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-sky-300/25 shadow-xl absolute top-1 -left-4 z-20">
-                  <span class="w-2 h-2 rounded-full bg-sky-400"></span>
-                  <span class="font-mono text-[10px] font-bold text-sky-100">700 · 710 · 720</span>
-                </div>
+                  <!-- Component 2: Floating 3D Glass Card — 700 Employee -->
+                  <div class="hero-3d-layer hero-3d-layer-card700">
+                    <div class="hero-3d-float-a">
+                      <img
+                        src="assets/hero-3d/hero-3d-card-700.png"
+                        alt=""
+                        width="205"
+                        height="137"
+                        decoding="async"
+                      >
+                    </div>
+                  </div>
 
-                <div class="animate-hero-chip-b hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-emerald-400/25 shadow-xl absolute bottom-1 -left-2 z-20">
-                  <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-400"></i>
-                  <span class="font-mono text-[10px] font-semibold text-emerald-200">9-Char BPH Valid</span>
+                  <!-- Component 3: Floating 3D Glass Tile — Bookmark -->
+                  <div class="hero-3d-layer hero-3d-layer-bookmark">
+                    <div class="hero-3d-float-b">
+                      <img
+                        src="assets/hero-3d/hero-3d-bookmark.png"
+                        alt=""
+                        width="110"
+                        height="113"
+                        decoding="async"
+                      >
+                    </div>
+                  </div>
+
+                  <!-- Component 4: Floating 3D Glass Tile — Calendar Checkmark -->
+                  <div class="hero-3d-layer hero-3d-layer-calendar">
+                    <div class="hero-3d-float-c">
+                      <img
+                        src="assets/hero-3d/hero-3d-calendar.png"
+                        alt=""
+                        width="136"
+                        height="138"
+                        decoding="async"
+                      >
+                    </div>
+                  </div>
+
+                  <!-- Component 5: Floating 3D Tile — Folder Arsip -->
+                  <div class="hero-3d-layer hero-3d-layer-folder">
+                    <div class="hero-3d-float-d">
+                      <img
+                        src="assets/hero-3d/hero-3d-folder.png"
+                        alt=""
+                        width="109"
+                        height="104"
+                        decoding="async"
+                      >
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1506,6 +1558,7 @@ function doGet(e) {
   <script src="js/modules/notes.js"></script>
   <script src="js/modules/dashboard.js"></script>
   <script src="js/modules/search.js"></script>
+  <script src="js/modules/hero-scene.js"></script>
   <script src="js/modules/pwa.js"></script>
   <script src="js/app.js"></script>
 </body>
