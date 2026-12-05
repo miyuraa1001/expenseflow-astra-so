@@ -21,7 +21,6 @@ const SETTINGS_CATEGORIES = [
   { id: 'database', label: 'Database & Sync', icon: 'database', shortDesc: 'Master COA, cache & sinkronisasi' },
   { id: 'bph', label: 'BPH Standard', icon: 'file-badge-2', shortDesc: 'Format 9-char & Sub Profit Center' },
   { id: 'application', label: 'Application', icon: 'smartphone', shortDesc: 'PWA, mode aplikasi & pembaruan' },
-  { id: 'advanced', label: 'Advanced Settings', icon: 'sliders-horizontal', shortDesc: 'Endpoint Apps Script & pemeliharaan' },
   { id: 'about', label: 'About ExpenseFlow', icon: 'info', shortDesc: 'Versi, standar COA & legal' }
 ];
 
@@ -140,7 +139,6 @@ function renderCategoryContentHtml(catId) {
   if (catId === 'database') return renderDatabaseSectionHtml();
   if (catId === 'bph') return renderBphStandardSectionHtml();
   if (catId === 'application') return renderApplicationSectionHtml();
-  if (catId === 'advanced') return renderAdvancedSectionHtml();
   if (catId === 'about') return renderAboutSectionHtml();
   return renderGeneralSectionHtml();
 }
@@ -534,86 +532,6 @@ function renderApplicationSectionHtml() {
           <button type="button" onclick="openPwaInstallModal()" class="ef-btn-press min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5" style="border-color:var(--ef-border); color:var(--ef-text)">
             <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
             <span>Panduan Instalasi</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function renderAdvancedSectionHtml() {
-  const isAdmin = typeof isUserAdmin === 'function' ? isUserAdmin() : false;
-  const savedGas = typeof StorageManager !== 'undefined' ? StorageManager.getGasUrl() : '';
-  const savedToken = typeof StorageManager !== 'undefined' ? StorageManager.getApiToken() : '';
-
-  return `
-    <div class="space-y-4">
-      <div>
-        <h3 class="text-sm font-bold tracking-tight" style="color:var(--ef-text)">Advanced Settings</h3>
-        <p class="text-xs mt-0.5" style="color:var(--ef-text-secondary)">Konfigurasi endpoint backend berotorisasi dan pemeliharaan cache lokal.</p>
-      </div>
-
-      <!-- Endpoint Apps Script (Authorization-Guarded) -->
-      <div class="ef-settings-group">
-        <div class="ef-settings-row flex items-center justify-between gap-2">
-          <div>
-            <p class="text-xs font-semibold" style="color:var(--ef-text)">Endpoint Google Apps Script</p>
-            <p class="text-[11px]" style="color:var(--ef-text-secondary)">Perubahan endpoint dibatasi untuk akun administrator terotorisasi.</p>
-          </div>
-          <span class="${isAdmin ? 'ef-badge-success' : 'ef-badge-warning'} px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold whitespace-nowrap">
-            ${isAdmin ? 'Admin' : 'Read-only'}
-          </span>
-        </div>
-
-        <div class="ef-settings-row space-y-2.5 text-xs">
-          <div>
-            <label for="cfgGasUrl" class="block text-[11px] font-semibold mb-1" style="color:var(--ef-text-secondary)">URL Web App Apps Script</label>
-            <input
-              id="cfgGasUrl"
-              type="url"
-              value="${escSetHtml(savedGas)}"
-              ${isAdmin ? '' : 'readonly'}
-              placeholder="https://script.google.com/macros/s/.../exec"
-              class="glass-input w-full px-3 py-2 rounded-xl font-mono text-xs focus:outline-none ${isAdmin ? '' : 'opacity-70 cursor-not-allowed'}"
-            >
-          </div>
-
-          <div>
-            <label for="cfgApiToken" class="block text-[11px] font-semibold mb-1" style="color:var(--ef-text-secondary)">Token Integrasi Opsional (Direct GAS)</label>
-            <input
-              id="cfgApiToken"
-              type="password"
-              value="${escSetHtml(savedToken)}"
-              ${isAdmin ? '' : 'readonly'}
-              autocomplete="off"
-              placeholder="Dikelola otomatis via server proxy"
-              class="glass-input w-full px-3 py-2 rounded-xl font-mono text-xs focus:outline-none ${isAdmin ? '' : 'opacity-70 cursor-not-allowed'}"
-            >
-          </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <button type="button" onclick="testGasConnection()" class="ef-btn-press min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-semibold" style="border-color:var(--ef-border); color:var(--ef-text)">
-              Uji Koneksi
-            </button>
-            ${isAdmin ? `
-              <button type="button" onclick="saveGasConfig()" class="ef-btn-primary ef-btn-press min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold">
-                Simpan Endpoint
-              </button>
-            ` : `<span class="text-[11px]" style="color:var(--ef-text-muted)">Masuk sebagai admin untuk mengubah endpoint.</span>`}
-          </div>
-        </div>
-      </div>
-
-      <!-- Maintenance: Safe Reset Cache COA -->
-      <div class="ef-settings-group">
-        <div class="ef-settings-row flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <p class="text-xs font-semibold" style="color:var(--ef-text)">Reset Cache Master COA</p>
-            <p class="text-[11px]" style="color:var(--ef-text-secondary)">Hapus salinan lokal Master GL & Kode YYY lalu pulihkan otomatis dari server. Catatan pribadi, tema, dan sesi login tetap aman.</p>
-          </div>
-          <button type="button" onclick="openResetCacheModal()" class="ef-btn-press ef-badge-danger min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 flex-shrink-0 self-start sm:self-auto">
-            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-            <span>Reset Cache COA</span>
           </button>
         </div>
       </div>
