@@ -566,6 +566,47 @@ html.dark {
   background-color: var(--book-surface-muted);
 }
 
+/* Mobile Table Mode (< 768px): ONLY GL Account stays sticky left (compact width), Actions scroll normally */
+@media (max-width: 767px) {
+  .book-sticky-right {
+    position: static;
+    right: auto;
+    z-index: auto;
+    box-shadow: none;
+  }
+
+  .book-sticky-head .book-sticky-right {
+    position: sticky;
+    top: 0;
+    right: auto;
+    z-index: 20;
+    box-shadow: none;
+  }
+
+  .book-sticky-left {
+    padding-left: 10px !important;
+    padding-right: 8px !important;
+    max-width: 118px;
+  }
+
+  .book-sticky-left > div {
+    gap: 3px !important;
+  }
+
+  .book-sticky-left .font-mono.font-bold {
+    font-size: 10.5px;
+    letter-spacing: -0.025em;
+  }
+
+  .book-sticky-left .book-copy-feedback {
+    padding: 2px !important;
+  }
+
+  .book-sticky-left > span {
+    font-size: 9.5px;
+  }
+}
+
 .book-table-row:hover td,
 .book-table-row:hover .book-sticky-left,
 .book-table-row:hover .book-sticky-right {
