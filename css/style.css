@@ -646,7 +646,7 @@ html.dark {
 
 @media (max-width: 639px) {
   .hero-workspace {
-    min-height: 196px;
+    min-height: 204px;
     padding: 16px;
   }
 
@@ -655,19 +655,24 @@ html.dark {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 6px;
   }
 
   .hero-mobile-copy {
-    flex: 1 1 60%;
+    flex: 1 1 54%;
     min-width: 0;
+    position: relative;
+    z-index: 2;
   }
 
   .hero-mobile-visual {
-    flex: 0 0 38%;
-    width: 38%;
-    max-width: 162px;
-    min-width: 112px;
+    flex: 0 0 46%;
+    width: 46%;
+    max-width: 210px;
+    min-width: 142px;
+    margin-right: -8px;
+    transform: scale(1.12);
+    transform-origin: center right;
   }
 
   .hero-mobile-headline {
@@ -684,18 +689,21 @@ html.dark {
   }
 
   .hero-mobile-split {
-    gap: 6px;
+    gap: 4px;
   }
 
   .hero-mobile-copy {
-    flex: 1 1 62%;
+    flex: 1 1 56%;
   }
 
   .hero-mobile-visual {
-    flex: 0 0 36%;
-    width: 36%;
-    min-width: 96px;
-    max-width: 108px;
+    flex: 0 0 42%;
+    width: 42%;
+    min-width: 116px;
+    max-width: 134px;
+    margin-right: -4px;
+    transform: scale(1.08);
+    transform-origin: center right;
   }
 
   .hero-mobile-headline {

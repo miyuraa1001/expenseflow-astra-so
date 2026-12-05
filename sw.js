@@ -3,7 +3,7 @@
  * Memungkinkan instalasi aplikasi (Desktop & Mobile) serta akses cepat offline untuk App Shell.
  */
 
-const CACHE_NAME = 'expenseflow-pwa-v2.8';
+const CACHE_NAME = 'expenseflow-pwa-v2.9';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
