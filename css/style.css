@@ -6,40 +6,40 @@
 /* ==========================================================================
    Color Scheme & Centralized Design Tokens
    - Midnight Dark (#080E1C / #111A2B / #151F30 / #28364C / #2563EB)
-   - Lavender Cloud (#F7F5FC / #FDFCFF / #F1EDF9 / #EDE9FE / #7561AD / #302A43)
+   - Arctic Slate (#F1F5F9 / #FFFFFF / #F8FAFC / #EFF6FF / #2563EB / #0F172A)
    All text & status color pairs verified >= 4.5:1 WCAG AA.
    ========================================================================== */
 :root {
   color-scheme: light dark;
   --ef-radius-card: 16px;
   --ef-radius-hero: 22px;
-  --ef-accent-light: #7561AD;
+  --ef-accent-light: #2563EB;
   --ef-accent-dark: #2563EB;
-  --ef-scrollbar-thumb-light: rgba(117, 97, 173, 0.28);
+  --ef-scrollbar-thumb-light: rgba(37, 99, 235, 0.28);
   --ef-scrollbar-thumb-dark: rgba(148, 163, 184, 0.24);
 
-  /* Lavender Cloud (Default Light Tokens — Soft Pastel Lavender & Cloud White) */
-  --ef-bg: #F7F5FC;
-  --ef-surface: #FDFCFF;
-  --ef-elevated: #F1EDF9;
-  --ef-lavender: #EDE9FE;
-  --ef-accent-surface: #DDD6FE;
-  --ef-primary: #8B7CC8;
-  --ef-primary-btn: #7561AD;
-  --ef-primary-hover: #6D5AA5;
-  --ef-accent-text: #5B4799;
-  --ef-border: #E6E0F0;
-  --ef-text: #302A43;
-  --ef-text-secondary: #615A75;
-  --ef-text-muted: #6B637E;
+  /* Arctic Slate (Default Light Tokens — Soft Pastel Lavender & Cloud White) */
+  --ef-bg: #F1F5F9;
+  --ef-surface: #FFFFFF;
+  --ef-elevated: #F8FAFC;
+  --ef-lavender: #EFF6FF;
+  --ef-accent-surface: #BFDBFE;
+  --ef-primary: #3B82F6;
+  --ef-primary-btn: #2563EB;
+  --ef-primary-hover: #1D4ED8;
+  --ef-accent-text: #1D4ED8;
+  --ef-border: #E2E8F0;
+  --ef-text: #0F172A;
+  --ef-text-secondary: #475569;
+  --ef-text-muted: #64748B;
   --ef-success-bg: #E1F1E9;
   --ef-success-text: #2B664E;
   --ef-warning-bg: #FFF2DA;
   --ef-warning-text: #85580D;
   --ef-danger-bg: #FBE7ED;
   --ef-danger-text: #9E3854;
-  --ef-shadow-soft: 0 2px 10px -4px rgba(48, 42, 67, 0.08), 0 1px 2px rgba(48, 42, 67, 0.04);
-  --ef-shadow-elevated: 0 14px 32px -16px rgba(91, 71, 153, 0.18), 0 2px 6px -2px rgba(48, 42, 67, 0.06);
+  --ef-shadow-soft: 0 2px 10px -4px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --ef-shadow-elevated: 0 14px 32px -16px rgba(37, 99, 235, 0.18), 0 2px 6px -2px rgba(15, 23, 42, 0.06);
 }
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]),
@@ -103,7 +103,7 @@ html.theme-transitioning .ef-card {
 }
 
 /* ==========================================================================
-   Ambient Backdrop Canvas (Midnight Dark & Lavender Cloud)
+   Ambient Backdrop Canvas (Midnight Dark & Arctic Slate)
    ========================================================================== */
 .bg-canvas {
   position: fixed;
@@ -121,7 +121,7 @@ html.theme-transitioning .ef-card {
 }
 
 .light .bg-canvas {
-  background-color: #F7F5FC;
+  background-color: #F1F5F9;
   background-image:
     radial-gradient(ellipse 68% 40% at 14% 0%, rgba(237, 233, 254, 0.85) 0%, transparent 60%),
     radial-gradient(ellipse 54% 36% at 88% 6%, rgba(221, 214, 254, 0.55) 0%, transparent 56%);
@@ -172,7 +172,7 @@ html.theme-transitioning .ef-card {
 }
 
 /* ==========================================================================
-   Clean Enterprise Surfaces (Reduced Heavy Glow — Midnight Dark & Lavender Cloud)
+   Clean Enterprise Surfaces (Reduced Heavy Glow — Midnight Dark & Arctic Slate)
    ========================================================================== */
 .glass-panel {
   background-color: var(--ef-surface);
@@ -188,8 +188,8 @@ html.theme-transitioning .ef-card {
 }
 
 .light .glass-panel {
-  background-color: #FDFCFF;
-  border: 1px solid #E6E0F0;
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
   box-shadow: var(--ef-shadow-soft);
 }
 
@@ -205,7 +205,7 @@ html.theme-transitioning .ef-card {
 
 .light .glass-header {
   background-color: rgba(253, 252, 255, 0.94);
-  border-bottom: 1px solid #E6E0F0;
+  border-bottom: 1px solid #E2E8F0;
 }
 
 /* Tactile Interactive Card */
@@ -224,13 +224,13 @@ html.theme-transitioning .ef-card {
 }
 
 .light .saas-card:hover {
-  background-color: #FDFCFF;
-  border-color: #8B7CC8;
+  background-color: #FFFFFF;
+  border-color: #3B82F6;
   box-shadow: var(--ef-shadow-elevated);
 }
 
 /* ==========================================================================
-   Inputs & Controls (Midnight Dark & Lavender Cloud)
+   Inputs & Controls (Midnight Dark & Arctic Slate)
    ========================================================================== */
 .glass-input {
   transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
@@ -249,19 +249,19 @@ html.theme-transitioning .ef-card {
 }
 
 .light .glass-input {
-  background-color: #FDFCFF;
-  border: 1px solid #E6E0F0;
-  color: #302A43;
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  color: #0F172A;
 }
 
 .light .glass-input::placeholder {
-  color: #6B637E;
+  color: #64748B;
 }
 
 .light .glass-input:focus {
-  background-color: #FDFCFF;
-  border-color: #7561AD;
-  box-shadow: 0 0 0 3px rgba(139, 124, 200, 0.22);
+  background-color: #FFFFFF;
+  border-color: #2563EB;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.22);
 }
 
 /* ==========================================================================
@@ -317,8 +317,8 @@ html.theme-transitioning .ef-card {
   }
 
   .light .glass-panel {
-    background-color: #FDFCFF;
-    border: 1px solid #E6E0F0;
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
     box-shadow: var(--ef-shadow-soft);
   }
 
@@ -328,8 +328,8 @@ html.theme-transitioning .ef-card {
   }
 
   .light .glass-header {
-    background-color: #FDFCFF;
-    border-bottom: 1px solid #E6E0F0;
+    background-color: #FFFFFF;
+    border-bottom: 1px solid #E2E8F0;
   }
 
   .hero-orb-primary,
@@ -374,9 +374,9 @@ html.theme-transitioning .ef-card {
   }
 
   .light .mobile-bottom-nav {
-    background-color: #FDFCFF;
-    border-color: #E6E0F0;
-    box-shadow: 0 10px 26px -10px rgba(91, 71, 153, 0.22);
+    background-color: #FFFFFF;
+    border-color: #E2E8F0;
+    box-shadow: 0 10px 26px -10px rgba(37, 99, 235, 0.22);
   }
 }
 
@@ -465,14 +465,14 @@ html.theme-transitioning .ef-card {
    Book Master COA — Adaptive Smart Reference Book Tokens & Surfaces
    ========================================================================== */
 :root {
-  --book-bg: #F7F5FC;
-  --book-surface: #FDFCFF;
-  --book-surface-muted: #F1EDF9;
-  --book-border: #E6E0F0;
-  --book-primary: #7561AD;
-  --book-account-blue: #5B4799;
+  --book-bg: #F1F5F9;
+  --book-surface: #FFFFFF;
+  --book-surface-muted: #F8FAFC;
+  --book-border: #E2E8F0;
+  --book-primary: #2563EB;
+  --book-account-blue: #1D4ED8;
   --book-emerald: #2B664E;
-  --book-violet: #6D5AA5;
+  --book-violet: #1D4ED8;
   --book-amber: #85580D;
 }
 
@@ -1101,14 +1101,14 @@ html.dark {
    Tokens: Dark (#080E1C / #111A2B / #151F30 / #28364C / #2563EB / #60A5FA)
    ========================================================================== */
 :root {
-  --ef-search-bg: #F7F5FC;
-  --ef-search-surface: #FDFCFF;
-  --ef-search-elevated: #F1EDF9;
-  --ef-search-border: #E6E0F0;
-  --ef-search-text: #302A43;
-  --ef-search-muted: #615A75;
-  --ef-search-accent: #7561AD;
-  --ef-search-account: #5B4799;
+  --ef-search-bg: #F1F5F9;
+  --ef-search-surface: #FFFFFF;
+  --ef-search-elevated: #F8FAFC;
+  --ef-search-border: #E2E8F0;
+  --ef-search-text: #0F172A;
+  --ef-search-muted: #475569;
+  --ef-search-accent: #2563EB;
+  --ef-search-account: #1D4ED8;
 }
 
 .dark {
@@ -1190,9 +1190,9 @@ html.dark {
 }
 
 .light .ef-search-tab.is-active {
-  background-color: #7561ad;
-  border-color: #7561ad;
-  box-shadow: 0 4px 12px rgba(117, 97, 173, 0.24);
+  background-color: #2563EB;
+  border-color: #2563EB;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
 }
 
 /* Hide ugly native WebKit search clear 'x' & harsh inner focus outline */
@@ -1225,7 +1225,7 @@ html.dark {
 }
 
 .light .ef-search-floating-card {
-  box-shadow: 0 24px 56px -14px rgba(48, 42, 67, 0.22), 0 0 0 1px rgba(117, 97, 173, 0.12);
+  box-shadow: 0 24px 56px -14px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(37, 99, 235, 0.12);
 }
 
 @media (min-width: 768px) {
@@ -1256,7 +1256,7 @@ html.dark {
 }
 
 .light .ef-search-input-shell:focus-within {
-  box-shadow: 0 0 0 3px rgba(117, 97, 173, 0.16);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
 }
 
 .ef-search-pop-card {
@@ -1305,8 +1305,8 @@ html.dark {
 }
 
 .light .ef-search-gl-chip {
-  background-color: rgba(117, 97, 173, 0.1);
-  border-color: rgba(117, 97, 173, 0.25);
+  background-color: rgba(37, 99, 235, 0.1);
+  border-color: rgba(37, 99, 235, 0.25);
 }
 
 @media (min-width: 768px) {
@@ -1463,30 +1463,30 @@ html.dark {
 }
 
 /* ==========================================================================
-   Global Lavender Cloud Light Mode Harmonization (All Views & Components)
+   Global Arctic Slate Light Mode Harmonization (All Views & Components)
    Ensures zero harsh pure-white glare, zero neon blue clashes, strict WCAG AA.
    ========================================================================== */
 .light {
-  color: #302A43;
+  color: #0F172A;
 }
 
 .light .ef-surface {
-  background-color: #FDFCFF;
-  border-color: #E6E0F0;
+  background-color: #FFFFFF;
+  border-color: #E2E8F0;
 }
 
 .light .ef-elevated {
-  background-color: #F1EDF9;
-  border-color: #E6E0F0;
+  background-color: #F8FAFC;
+  border-color: #E2E8F0;
 }
 
 .light .ef-btn-primary {
-  background-color: #7561AD;
+  background-color: #2563EB;
   color: #FFFFFF;
 }
 
 .light .ef-btn-primary:hover {
-  background-color: #6D5AA5;
+  background-color: #1D4ED8;
 }
 
 .dark .ef-btn-primary {
@@ -1508,117 +1508,117 @@ html.dark {
   border-color: #28364C;
 }
 
-/* Harmonize primary actions, active tabs, account links & indicators in Lavender Cloud */
+/* Harmonize primary actions, active tabs, account links & indicators in Arctic Slate */
 .light .bg-blue-600,
 .light .bg-\[\#2563EB\]:not(.ef-theme-preview-blue) {
-  background-color: #7561AD !important;
+  background-color: #2563EB !important;
   color: #FFFFFF !important;
 }
 
 .light .hover\:bg-blue-500:hover,
 .light .bg-blue-600:hover,
 .light .bg-\[\#2563EB\]:hover {
-  background-color: #6D5AA5 !important;
+  background-color: #1D4ED8 !important;
 }
 
 .light .text-blue-600,
 .light .text-blue-700,
 .light .text-\[\#2563EB\],
 .light .text-indigo-600 {
-  color: #5B4799 !important;
+  color: #1D4ED8 !important;
 }
 
 .light .text-blue-500 {
-  color: #6D5AA5 !important;
+  color: #1D4ED8 !important;
 }
 
 .light .text-slate-900,
 .light .text-slate-800 {
-  color: #302A43 !important;
+  color: #0F172A !important;
 }
 
 .light .text-slate-700,
 .light .text-slate-600 {
-  color: #615A75 !important;
+  color: #475569 !important;
 }
 
 .light .text-slate-500,
 .light .text-slate-400 {
-  color: #6B637E !important;
+  color: #64748B !important;
 }
 
 .light .bg-slate-100,
 .light .bg-slate-50 {
-  background-color: #F1EDF9 !important;
+  background-color: #F8FAFC !important;
 }
 
 .light .bg-white,
 .light .bg-white\/90,
 .light .bg-white\/80 {
-  background-color: #FDFCFF !important;
+  background-color: #FFFFFF !important;
 }
 
 .light .border-slate-200,
 .light .border-slate-200\/60,
 .light .border-slate-200\/70,
 .light .border-slate-300 {
-  border-color: #E6E0F0 !important;
+  border-color: #E2E8F0 !important;
 }
 
 .light .bg-blue-600\/10,
 .light .bg-blue-500\/10,
 .light .bg-blue-500\/12,
 .light .bg-indigo-500\/12 {
-  background-color: #EDE9FE !important;
+  background-color: #EFF6FF !important;
 }
 
 .light .border-blue-500\/20,
 .light .border-blue-500\/25,
 .light .border-blue-500\/30 {
-  border-color: #DDD6FE !important;
+  border-color: #BFDBFE !important;
 }
 
 .light .ef-search-tab.is-active {
-  background-color: #7561AD;
-  border-color: #7561AD;
+  background-color: #2563EB;
+  border-color: #2563EB;
   color: #FFFFFF;
 }
 
 .light .ef-spc-card.is-selected {
-  border-color: #7561AD;
-  background-color: #EDE9FE;
+  border-color: #2563EB;
+  background-color: #EFF6FF;
 }
 
 .light .ef-search-card:hover,
 .light .ef-search-card.is-active {
-  border-color: #8B7CC8;
-  background-color: #F1EDF9;
-  box-shadow: inset 2px 0 0 0 #7561AD;
+  border-color: #3B82F6;
+  background-color: #F8FAFC;
+  box-shadow: inset 2px 0 0 0 #2563EB;
 }
 
 .light .mobile-nav-indicator {
-  background: linear-gradient(90deg, #7561AD, #8B7CC8);
+  background: linear-gradient(90deg, #2563EB, #3B82F6);
 }
 
 .light .skeleton-bar {
-  background-color: #EDE9FE;
+  background-color: #EFF6FF;
 }
 
 .light .book-table-row:hover td,
 .light .book-table-row:hover .book-sticky-left,
 .light .book-table-row:hover .book-sticky-right {
-  background-color: #F1EDF9;
+  background-color: #F8FAFC;
 }
 
 .light .hero-workspace {
-  border-color: rgba(139, 124, 200, 0.35);
-  box-shadow: 0 18px 40px -20px rgba(91, 71, 153, 0.32), 0 4px 12px -4px rgba(48, 42, 67, 0.10);
+  border-color: rgba(37, 99, 235, 0.35);
+  box-shadow: 0 18px 40px -20px rgba(37, 99, 235, 0.32), 0 4px 12px -4px rgba(15, 23, 42, 0.10);
 }
 
-/* Mobile center Cari Akun FAB in Lavender Cloud */
+/* Mobile center Cari Akun FAB in Arctic Slate */
 .light #mobileBottomNav .from-blue-600 {
-  background-image: linear-gradient(135deg, #7561AD 0%, #8B7CC8 100%) !important;
-  box-shadow: 0 8px 20px -6px rgba(117, 97, 173, 0.48) !important;
+  background-image: linear-gradient(135deg, #2563EB 0%, #3B82F6 100%) !important;
+  box-shadow: 0 8px 20px -6px rgba(37, 99, 235, 0.48) !important;
 }
 
 /* Status & Alert Tokens (WCAG AA Verified for Both Schemes) */
@@ -1690,7 +1690,7 @@ html.dark {
 }
 
 /* ==========================================================================
-   Secure Floating Workspace Login Screen (Desktop & Mobile, Dark & Lavender Cloud)
+   Secure Floating Workspace Login Screen (Desktop & Mobile, Dark & Arctic Slate)
    ========================================================================== */
 .ef-login-screen {
   background-color: var(--ef-bg);
@@ -1738,7 +1738,7 @@ html.dark {
 }
 
 .light .ef-login-halo {
-  background: radial-gradient(ellipse 70% 65% at 50% 45%, rgba(139, 124, 200, 0.22) 0%, rgba(221, 214, 254, 0.16) 54%, transparent 78%);
+  background: radial-gradient(ellipse 70% 65% at 50% 45%, rgba(37, 99, 235, 0.22) 0%, rgba(221, 214, 254, 0.16) 54%, transparent 78%);
 }
 
 .ef-login-card {
@@ -1758,11 +1758,11 @@ html.dark {
 }
 
 .light .ef-login-card {
-  background-color: #FDFCFF;
-  border-color: rgba(139, 124, 200, 0.30);
+  background-color: #FFFFFF;
+  border-color: rgba(37, 99, 235, 0.30);
   box-shadow:
-    0 26px 58px -18px rgba(91, 71, 153, 0.28),
-    0 10px 24px -12px rgba(48, 42, 67, 0.10),
+    0 26px 58px -18px rgba(37, 99, 235, 0.28),
+    0 10px 24px -12px rgba(15, 23, 42, 0.10),
     inset 0 1px 0 #FFFFFF;
 }
 
@@ -1781,7 +1781,7 @@ html.dark {
 }
 
 .light .ef-login-ground-shadow {
-  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(91, 71, 153, 0.24) 0%, transparent 75%);
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(37, 99, 235, 0.24) 0%, transparent 75%);
 }
 
 /* Lightweight GPU Login Entrance, Subtle Floating Hover & Error Feedback */
@@ -1957,8 +1957,8 @@ html[data-perf="lightweight"] .ef-login-card-in {
 }
 
 .light .ef-segmented-btn.is-active {
-  color: #5B4799;
-  box-shadow: 0 1px 3px rgba(91, 71, 153, 0.15);
+  color: #1D4ED8;
+  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.15);
 }
 
 /* Theme Mini Preview Card */

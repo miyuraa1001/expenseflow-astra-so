@@ -19,7 +19,7 @@
         var cm = document.querySelector('meta[name="color-scheme"]');
         if (cm) cm.setAttribute('content', pref === 'system' ? 'light dark' : resolved);
         var tm = document.querySelector('meta[name="theme-color"]');
-        if (tm) tm.setAttribute('content', resolved === 'light' ? '#F7F5FC' : '#080E1C');
+        if (tm) tm.setAttribute('content', resolved === 'light' ? '#F1F5F9' : '#080E1C');
         var d = localStorage.getItem('EF_DISPLAY_DENSITY');
         if (d) root.dataset.density = d;
         var m = localStorage.getItem('EF_MOTION_PREF');
@@ -79,7 +79,7 @@
         onclick="toggleTheme()"
         class="hidden sm:inline-flex ef-btn-press fixed top-[max(0.875rem,env(safe-area-inset-top))] right-4 min-h-[40px] min-w-[40px] px-3 rounded-xl border text-xs font-semibold items-center gap-1.5 z-10 shadow-sm"
         style="background-color:var(--ef-surface); border-color:var(--ef-border); color:var(--ef-text-secondary)"
-        title="Ganti Tema (Midnight Dark / Lavender Cloud)"
+        title="Ganti Tema (Midnight Dark / Arctic Light)"
         aria-label="Ganti tema tampilan"
       >
         <i data-lucide="moon" class="w-4 h-4 hidden dark:block"></i>

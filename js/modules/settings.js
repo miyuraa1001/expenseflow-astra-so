@@ -110,7 +110,7 @@ function getDatabaseStatusSummary() {
 function getCategoryLivePill(catId) {
   if (catId === 'appearance') {
     const pref = typeof getThemePreference === 'function' ? getThemePreference() : 'dark';
-    return pref === 'light' ? 'Lavender' : pref === 'system' ? 'System' : 'Midnight';
+    return pref === 'light' ? 'Arctic Light' : pref === 'system' ? 'System' : 'Midnight';
   }
   if (catId === 'database') {
     return getDatabaseStatusSummary().badgeLabel;
@@ -240,27 +240,27 @@ function renderAppearanceSectionHtml() {
               <p class="text-[10px] mt-0.5" style="color:var(--ef-text-secondary)">Gelap tenang · Fokus tinggi</p>
             </button>
 
-            <!-- Lavender Cloud Preview -->
+            <!-- Arctic Light Preview -->
             <button type="button" role="radio" aria-checked="${themePref === 'light'}" onclick="setAppTheme('light')" class="ef-theme-card ${themePref === 'light' ? 'is-active' : ''}">
-              <div class="rounded-lg p-2 mb-2 border border-[#E6E0F0] bg-[#F7F5FC] space-y-1.5" aria-hidden="true">
+              <div class="rounded-lg p-2 mb-2 border border-[#E2E8F0] bg-[#F1F5F9] space-y-1.5" aria-hidden="true">
                 <div class="flex items-center justify-between">
-                  <span class="w-10 h-1.5 rounded-full bg-[#7561AD]"></span>
-                  <span class="w-2 h-2 rounded-full bg-[#2B664E]"></span>
+                  <span class="w-10 h-1.5 rounded-full bg-[#2563EB]"></span>
+                  <span class="w-2 h-2 rounded-full bg-[#10B981]"></span>
                 </div>
-                <div class="h-4 rounded bg-[#FDFCFF] border border-[#E6E0F0] flex items-center px-1.5 gap-1">
-                  <span class="w-6 h-1.5 rounded bg-[#8B7CC8]"></span>
-                  <span class="w-8 h-1 rounded bg-[#615A75]/35"></span>
+                <div class="h-4 rounded bg-[#FFFFFF] border border-[#E2E8F0] flex items-center px-1.5 gap-1">
+                  <span class="w-6 h-1.5 rounded bg-[#2563EB]"></span>
+                  <span class="w-8 h-1 rounded bg-[#475569]/35"></span>
                 </div>
                 <div class="grid grid-cols-2 gap-1">
-                  <span class="h-3 rounded bg-[#EDE9FE]"></span>
-                  <span class="h-3 rounded bg-[#F1EDF9]"></span>
+                  <span class="h-3 rounded bg-[#EFF6FF]"></span>
+                  <span class="h-3 rounded bg-[#FFFFFF] border border-[#E2E8F0]"></span>
                 </div>
               </div>
               <div class="flex items-center justify-between gap-1">
-                <span class="text-xs font-semibold" style="color:var(--ef-text)">Lavender Cloud</span>
+                <span class="text-xs font-semibold" style="color:var(--ef-text)">Arctic Light</span>
                 ${themePref === 'light' ? '<i data-lucide="check-circle-2" class="w-3.5 h-3.5" style="color:var(--ef-accent-text)"></i>' : ''}
               </div>
-              <p class="text-[10px] mt-0.5" style="color:var(--ef-text-secondary)">Pastel lembut · Kontras AA</p>
+              <p class="text-[10px] mt-0.5" style="color:var(--ef-text-secondary)">Bersih · Royal Blue</p>
             </button>
 
             <!-- System Default Preview -->
@@ -271,10 +271,10 @@ function renderAppearanceSectionHtml() {
                   <span class="block h-3 rounded bg-[#111A2B]"></span>
                   <span class="block h-2.5 rounded bg-[#151F30]"></span>
                 </div>
-                <div class="bg-[#F7F5FC] p-1.5 space-y-1">
-                  <span class="block w-6 h-1.5 rounded bg-[#7561AD]"></span>
-                  <span class="block h-3 rounded bg-[#FDFCFF] border border-[#E6E0F0]"></span>
-                  <span class="block h-2.5 rounded bg-[#EDE9FE]"></span>
+                <div class="bg-[#F1F5F9] p-1.5 space-y-1">
+                  <span class="block w-6 h-1.5 rounded bg-[#2563EB]"></span>
+                  <span class="block h-3 rounded bg-[#FFFFFF] border border-[#E2E8F0]"></span>
+                  <span class="block h-2.5 rounded bg-[#EFF6FF]"></span>
                 </div>
               </div>
               <div class="flex items-center justify-between gap-1">
