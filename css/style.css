@@ -301,11 +301,10 @@ html.theme-transitioning .ef-card {
     --ef-radius-hero: 18px;
   }
 
-  /* Eliminate heavy GPU backdrop-filter & blur overdraw on mid-range Android */
-  .glass-panel,
+  /* Eliminate heavy GPU backdrop-filter & blur overdraw on mid-range Android (keep Glassmorphism on Bottom Navbar) */
+  .glass-panel:not(.mobile-bottom-nav),
   .glass-header,
-  .glass-input,
-  .mobile-bottom-nav {
+  .glass-input {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
@@ -364,20 +363,40 @@ html.theme-transitioning .ef-card {
   .mobile-bottom-nav {
     bottom: max(10px, env(safe-area-inset-bottom, 10px));
     height: 64px;
-    border-radius: 18px;
+    border-radius: 20px;
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
   }
 
-  .dark .mobile-bottom-nav {
-    background-color: #172338;
-    border-color: #334766;
-    box-shadow: 0 10px 26px -8px rgba(2, 6, 23, 0.70), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  .dark .mobile-bottom-nav,
+  .dark .mobile-bottom-nav.glass-panel {
+    background-color: rgba(18, 28, 48, 0.68);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    box-shadow:
+      0 12px 32px -8px rgba(2, 6, 23, 0.72),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
   }
 
-  .light .mobile-bottom-nav {
-    background-color: #FFFFFF;
-    border-color: #CBD5E1;
-    box-shadow: 0 10px 26px -10px rgba(15, 23, 42, 0.18);
+  .light .mobile-bottom-nav,
+  .light .mobile-bottom-nav.glass-panel {
+    background-color: rgba(255, 255, 255, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow:
+      0 12px 30px -8px rgba(15, 23, 42, 0.16),
+      0 0 0 1px rgba(148, 163, 184, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.92);
   }
+}
+
+/* Crisp Indigo Crescent Moon Icon in Light Mode & Warm Amber Sun in Dark Mode */
+.ef-theme-moon-icon {
+  color: #4F46E5 !important;
+  fill: rgba(79, 70, 229, 0.18);
+}
+
+.ef-theme-sun-icon {
+  color: #F59E0B !important;
+  fill: rgba(245, 158, 11, 0.20);
 }
 
 /* Native Vertical Momentum Scroll Container (Zero Scroll Hijacking) */
