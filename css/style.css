@@ -194,18 +194,36 @@ html.theme-transitioning .ef-card {
 }
 
 .glass-header {
-  background-color: var(--ef-surface);
-  border-bottom: 1px solid var(--ef-border);
+  background-color: transparent;
+  border-bottom: 1px solid transparent;
+  transition: background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease, backdrop-filter 220ms ease;
 }
 
 .dark .glass-header {
-  background-color: rgba(11, 18, 32, 0.94);
-  border-bottom: 1px solid #2B3D59;
+  background-color: rgba(11, 18, 32, 0.35);
+  border-bottom: 1px solid rgba(51, 71, 102, 0.35);
 }
 
 .light .glass-header {
-  background-color: rgba(255, 255, 255, 0.95);
-  border-bottom: 1px solid #CBD5E1;
+  background-color: rgba(228, 236, 247, 0.45);
+  border-bottom: 1px solid rgba(203, 213, 225, 0.45);
+}
+
+.glass-header.is-scrolled {
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+}
+
+.dark .glass-header.is-scrolled {
+  background-color: rgba(16, 25, 43, 0.72);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: 0 8px 24px -10px rgba(2, 6, 23, 0.65);
+}
+
+.light .glass-header.is-scrolled {
+  background-color: rgba(255, 255, 255, 0.72);
+  border-bottom: 1px solid rgba(203, 213, 225, 0.75);
+  box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.14);
 }
 
 /* Tactile Interactive Card */
@@ -301,9 +319,8 @@ html.theme-transitioning .ef-card {
     --ef-radius-hero: 18px;
   }
 
-  /* Eliminate heavy GPU backdrop-filter & blur overdraw on mid-range Android (keep Glassmorphism on Bottom Navbar) */
+  /* Eliminate heavy GPU backdrop-filter & blur overdraw on mid-range Android (keep Glassmorphism on Top Header & Bottom Navbar) */
   .glass-panel:not(.mobile-bottom-nav),
-  .glass-header,
   .glass-input {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
@@ -321,14 +338,14 @@ html.theme-transitioning .ef-card {
     box-shadow: var(--ef-shadow-soft);
   }
 
-  .dark .glass-header {
-    background-color: #0B1220;
-    border-bottom: 1px solid #2B3D59;
+  .dark .glass-header.is-scrolled {
+    background-color: rgba(16, 25, 43, 0.72);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.22);
   }
 
-  .light .glass-header {
-    background-color: #FFFFFF;
-    border-bottom: 1px solid #CBD5E1;
+  .light .glass-header.is-scrolled {
+    background-color: rgba(255, 255, 255, 0.72);
+    border-bottom: 1px solid rgba(203, 213, 225, 0.75);
   }
 
   .hero-orb-primary,
@@ -404,6 +421,19 @@ html.theme-transitioning .ef-card {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
   touch-action: pan-y;
+  padding-top: 76px;
+}
+
+@media (min-width: 640px) {
+  #workspaceScrollContainer {
+    padding-top: 80px;
+  }
+}
+
+@media (min-width: 1024px) {
+  #workspaceScrollContainer {
+    padding-top: 88px;
+  }
 }
 
 /* Mobile Quick Reference Horizontal Swipe Carousel (< 640px) — Desktop Grid Preserved */

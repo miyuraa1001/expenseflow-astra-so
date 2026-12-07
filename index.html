@@ -334,8 +334,8 @@
     <!-- MAIN CONTENT AREA -->
     <main class="flex-1 min-w-0 flex flex-col h-full overflow-hidden relative">
 
-      <!-- PREMIUM MINIMALIST APP HEADER (Mobile 60px / Desktop 64px) -->
-      <header class="h-[60px] md:h-16 px-4 sm:px-6 lg:px-7 glass-header flex items-center justify-between gap-2 z-20 flex-shrink-0">
+      <!-- PREMIUM MINIMALIST APP HEADER (Mobile 60px / Desktop 64px · Glassmorphism on Scroll) -->
+      <header id="appTopHeader" class="h-[60px] md:h-16 px-4 sm:px-6 lg:px-7 glass-header absolute top-0 inset-x-0 flex items-center justify-between gap-2 z-30">
         <!-- Brand & Page Context (Logo Aplikasi — Gambar 2) -->
         <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <button onclick="switchView('dashboard')" aria-label="Beranda ExpenseFlow" class="w-9 h-9 md:w-8 md:h-8 rounded-xl overflow-hidden bg-[#0b1326] flex md:hidden items-center justify-center flex-shrink-0 shadow-md shadow-blue-600/20 border border-blue-400/25">
@@ -394,7 +394,7 @@
       </header>
 
       <!-- SCROLLABLE WORKSPACE VIEWPORT (Mobile 16px Pad + Safe-Area Clearance / Desktop 24–28px Pad) -->
-      <div id="workspaceScrollContainer" class="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar px-4 py-4 sm:px-6 sm:py-5 lg:px-7 lg:py-6 mobile-scroll-safe md:pb-8">
+      <div id="workspaceScrollContainer" class="flex-1 h-full overflow-y-auto overflow-x-hidden custom-scrollbar px-4 pb-4 sm:px-6 sm:pb-5 lg:px-7 lg:pb-6 mobile-scroll-safe md:pb-8">
 
         <!-- =================================================================
              VIEW 1: DASHBOARD — MODERN ENTERPRISE SAAS KNOWLEDGE WORKSPACE V3

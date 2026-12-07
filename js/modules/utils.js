@@ -838,3 +838,34 @@ if (document.readyState === 'loading') {
 window.enhanceCustomSelects = enhanceCustomSelects;
 window.syncCustomSelectDisplay = syncCustomSelectDisplay;
 window.closeActiveCustomSelect = closeActiveCustomSelect;
+
+// =========================================================================
+// TOP HEADER GLASSMORPHISM ON SCROLL
+// =========================================================================
+function initHeaderScrollGlass() {
+  const scrollEl = document.getElementById('workspaceScrollContainer');
+  const headerEl = document.getElementById('appTopHeader');
+  if (!scrollEl || !headerEl || scrollEl._efHeaderGlassWired) return;
+  scrollEl._efHeaderGlassWired = true;
+
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    headerEl.classList.toggle('is-scrolled', scrollEl.scrollTop > 8);
+  };
+
+  scrollEl.addEventListener('scroll', () => {
+    if (!ticking) {
+      ticking = true;
+      window.requestAnimationFrame(update);
+    }
+  }, { passive: true });
+
+  update();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initHeaderScrollGlass);
+} else {
+  initHeaderScrollGlass();
+}
