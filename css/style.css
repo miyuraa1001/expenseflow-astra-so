@@ -1950,6 +1950,7 @@ html[data-perf="lightweight"] .ef-login-card-in {
   background-color: var(--ef-surface);
   border: 1px solid var(--ef-border);
   border-radius: 14px;
+  box-shadow: var(--ef-shadow-soft);
   overflow: hidden;
 }
 

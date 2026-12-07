@@ -147,36 +147,60 @@ function renderGeneralSectionHtml() {
   const totalNotes = Array.isArray(window.appState?.notes) ? window.appState.notes.length : 0;
   const totalFavs = Array.isArray(window.appState?.favorites) ? window.appState.favorites.length : 0;
   const db = getDatabaseStatusSummary();
+  const isAdmin = typeof isUserAdmin === 'function' && isUserAdmin();
+  const auth = typeof getAuthStateSnapshot === 'function' ? getAuthStateSnapshot() : { authenticated: false };
+  const userName = auth?.user?.nama || auth?.nama || 'Pengguna Workspace';
+  const userNpk = auth?.user?.npk || auth?.npk || '-';
 
   return `
-    <div class="space-y-4">
+    <div class="space-y-3">
       <div>
         <h3 class="text-sm font-bold tracking-tight" style="color:var(--ef-text)">General</h3>
-        <p class="text-xs mt-0.5" style="color:var(--ef-text-secondary)">Identitas ruang kerja internal dan ringkasan data lokal perangkat ini.</p>
+        <p class="text-xs mt-0.5" style="color:var(--ef-text-secondary)">Ringkasan ruang kerja, akun aktif, dan data lokal perangkat ini.</p>
+      </div>
+
+      <!-- 3-Column Quick Metrics Strip -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div class="ef-settings-group p-3 flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background-color:var(--ef-lavender); color:var(--ef-accent-text)">
+            <i data-lucide="database" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[10px] font-mono uppercase tracking-wider" style="color:var(--ef-text-muted)">Master COA</p>
+            <p class="text-xs font-bold font-mono truncate mt-0.5" style="color:var(--ef-text)">${db.totalPatterns} Pola · ${db.totalYyy} YYY</p>
+          </div>
+        </div>
+
+        <div class="ef-settings-group p-3 flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background-color:var(--ef-success-bg); color:var(--ef-success-text)">
+            <i data-lucide="notebook-pen" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[10px] font-mono uppercase tracking-wider" style="color:var(--ef-text-muted)">Data Lokal</p>
+            <p class="text-xs font-bold font-mono truncate mt-0.5" style="color:var(--ef-text)">${totalNotes} Catatan · ${totalFavs} Favorit</p>
+          </div>
+        </div>
+
+        <div class="ef-settings-group p-3 flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background-color:var(--ef-warning-bg); color:var(--ef-warning-text)">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[10px] font-mono uppercase tracking-wider" style="color:var(--ef-text-muted)">Akses Akun</p>
+            <p class="text-xs font-bold font-mono truncate mt-0.5" style="color:var(--ef-text)">${isAdmin ? 'Admin' : 'User'} · NPK ${escSetHtml(userNpk)}</p>
+          </div>
+        </div>
       </div>
 
       <div class="ef-settings-group">
-        <div class="ef-settings-row flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-10 h-10 rounded-xl overflow-hidden bg-[#080E1C] border border-white/15 flex-shrink-0">
-              <img src="assets/icons/app-logo.png" alt="Logo ExpenseFlow" class="w-full h-full object-cover">
-            </div>
-            <div class="min-w-0">
-              <p class="text-sm font-bold truncate" style="color:var(--ef-text)">Astra Daihatsu Lampung</p>
-              <p class="text-xs truncate" style="color:var(--ef-text-secondary)">Internal Knowledge Workspace · Standar COA OPEX SO 2021</p>
-            </div>
-          </div>
-          <span class="ef-badge-success px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold whitespace-nowrap flex-shrink-0">Aktif</span>
+        <div class="ef-settings-row flex items-center justify-between gap-3 text-xs">
+          <span style="color:var(--ef-text-secondary)">Akun Aktif</span>
+          <span class="font-semibold truncate" style="color:var(--ef-text)">${escSetHtml(userName)} <span class="font-mono text-[11px]" style="color:var(--ef-text-muted)">(${escSetHtml(userNpk)})</span></span>
         </div>
 
         <div class="ef-settings-row flex items-center justify-between gap-3 text-xs">
-          <span style="color:var(--ef-text-secondary)">Referensi Master Aktif</span>
-          <span class="font-mono font-semibold" style="color:var(--ef-text)">${db.totalPatterns} Pola · ${db.totalYyy} Kode YYY</span>
-        </div>
-
-        <div class="ef-settings-row flex items-center justify-between gap-3 text-xs">
-          <span style="color:var(--ef-text-secondary)">Data Lokal Perangkat</span>
-          <span class="font-mono font-semibold" style="color:var(--ef-text)">${totalNotes} Catatan · ${totalFavs} Favorit</span>
+          <span style="color:var(--ef-text-secondary)">Standar Referensi</span>
+          <span class="font-mono font-semibold" style="color:var(--ef-text)">COA OPEX SO 2021 · UU HPP</span>
         </div>
 
         <div class="ef-settings-row flex items-center justify-between gap-3 text-xs">
@@ -659,27 +683,44 @@ function renderSettingsView() {
   }
 
   if (isDesktop) {
+    const isAdmin = typeof isUserAdmin === 'function' && isUserAdmin();
+    const userName = auth?.user?.nama || auth?.nama || '';
+    const userNpk = auth?.user?.npk || auth?.npk || '';
+
     root.innerHTML = `
       <div class="space-y-3">
-        <!-- Compact Workspace Identity Header -->
-        <div class="ef-settings-group px-3.5 py-2.5 flex items-center justify-between gap-3 flex-wrap">
+        <!-- Compact Workspace & User Identity Header -->
+        <div class="ef-settings-group px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
           <div class="flex items-center gap-3 min-w-0">
-            <div class="w-9 h-9 rounded-xl overflow-hidden bg-[#080E1C] border border-white/15 flex-shrink-0">
+            <div class="w-10 h-10 rounded-xl overflow-hidden bg-[#080E1C] border border-white/15 flex-shrink-0">
               <img src="assets/icons/app-logo.png" alt="Logo ExpenseFlow" class="w-full h-full object-cover">
             </div>
             <div class="min-w-0">
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
                 <h2 class="text-sm font-bold truncate" style="color:var(--ef-text)">Astra Daihatsu Lampung</h2>
-                <span class="ef-badge-success px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold">${auth.authenticated ? 'Terverifikasi' : 'Workspace'}</span>
+                <span class="ef-badge-success px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold">${isAdmin ? 'Admin' : (auth.authenticated ? 'User Terverifikasi' : 'Workspace')}</span>
+                ${userNpk ? `<span class="text-[11px] font-mono" style="color:var(--ef-text-muted)">${escSetHtml(userName ? `${userName} · ` : '')}NPK ${escSetHtml(userNpk)}</span>` : ''}
               </div>
-              <p class="text-[11px] truncate" style="color:var(--ef-text-secondary)">Internal Knowledge Workspace · ${db.totalPatterns} Pola COA · ${EXPENSEFLOW_APP_VERSION}</p>
+              <p class="text-[11px] truncate mt-0.5" style="color:var(--ef-text-secondary)">Internal Knowledge Workspace · ${db.totalPatterns} Pola COA · ${db.totalYyy} Kode YYY · ${EXPENSEFLOW_APP_VERSION}</p>
             </div>
+          </div>
+
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <button type="button" onclick="triggerManualSync()" class="ef-btn-press px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5" style="border-color:var(--ef-border); background-color:var(--ef-elevated); color:var(--ef-text)">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-blue-500"></i>
+              <span>Sinkron</span>
+            </button>
+            <button type="button" onclick="handleLogoutClick()" class="ef-btn-press px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5" style="border-color:var(--ef-border); background-color:var(--ef-danger-bg); color:var(--ef-danger-text)">
+              <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+              <span>Keluar</span>
+            </button>
           </div>
         </div>
 
-        <!-- Responsive Desktop Settings Layout: Horizontal Tabs on 768-1023px, Sticky 220px Rail on >=1024px -->
+        <!-- Responsive Desktop Settings Layout: Carded Sticky 260px Rail + Full-Width Content Panel -->
         <div class="flex flex-col lg:flex-row items-start gap-3.5">
-          <nav aria-label="Kategori Pengaturan" class="w-full lg:w-[228px] lg:sticky lg:top-0 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible no-scrollbar pb-1 lg:pb-0 flex-shrink-0">
+          <nav aria-label="Kategori Pengaturan" class="ef-settings-group p-1.5 w-full lg:w-[260px] lg:sticky lg:top-0 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible no-scrollbar flex-shrink-0">
+            <p class="hidden lg:block px-2.5 pt-1.5 pb-1 text-[10px] font-mono font-bold uppercase tracking-wider" style="color:var(--ef-text-muted)">Menu Pengaturan</p>
             ${SETTINGS_CATEGORIES.map(cat => {
               const active = cat.id === settingsState.activeCategory;
               const pill = getCategoryLivePill(cat.id);
@@ -690,7 +731,7 @@ function renderSettingsView() {
                   aria-current="${active ? 'page' : 'false'}"
                   class="ef-settings-nav-item ${active ? 'is-active' : ''} min-h-[38px] px-3 py-2 rounded-xl text-xs flex items-center justify-between gap-2 whitespace-nowrap flex-shrink-0 lg:w-full text-left"
                 >
-                  <span class="inline-flex items-center gap-2 min-w-0">
+                  <span class="inline-flex items-center gap-2.5 min-w-0">
                     <i data-lucide="${cat.icon}" class="w-4 h-4 flex-shrink-0"></i>
                     <span class="truncate">${cat.label}</span>
                   </span>
