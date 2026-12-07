@@ -480,7 +480,7 @@ function renderBphStandardSectionHtml() {
               ` : ''}
             </div>
           </div>
-          <p class="text-[11px]" style="color:var(--ef-text-muted)">Gunakan angka nol (0), bukan huruf O. Kode berpola X tidak dapat disimpan sebagai default operasional.</p>
+          <p class="text-[11px]" style="color:var(--ef-text-muted)">Gunakan angka nol (0), bukan huruf O. Kode 5 karakter (termasuk V000X, V001X, SP22X) dapat langsung disimpan sebagai default operasional.</p>
         </div>
 
         ${isAdmin ? `
@@ -855,8 +855,8 @@ function saveSettingsBphSpc() {
     : (Array.isArray(window.OFFICIAL_SPC_TYPES) ? window.OFFICIAL_SPC_TYPES : []);
   const def = types.find(t => t.id === settingsState.spcDraftTypeId);
 
-  if (!code || code.length !== 5 || code.includes('X')) {
-    showToast('Masukkan kode aktual Sub Profit Center 5 karakter tanpa huruf placeholder "X".', 'error');
+  if (!code || code.length !== 5) {
+    showToast('Masukkan kode Sub Profit Center tepat 5 karakter (cth: V000X, V001X, SP22X, DMS01).', 'error');
     document.getElementById('settingsBphSpcInput')?.focus();
     return;
   }

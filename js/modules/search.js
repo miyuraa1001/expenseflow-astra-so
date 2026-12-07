@@ -21,24 +21,24 @@ const OFFICIAL_SPC_TYPES = [
     label: 'V Outlet',
     pattern: 'V000X',
     prefix: 'V000',
-    isPattern: true,
-    note: 'Pola referensi V000X — ganti X dengan kode aktual outlet dari master resmi.'
+    isPattern: false,
+    note: 'Kode resmi Sub Profit Center unit V Outlet (V000X). Siap langsung digunakan.'
   },
   {
     id: 'V_OUTLET_NON_BA',
     label: 'V Outlet non BA',
     pattern: 'V001X',
     prefix: 'V001',
-    isPattern: true,
-    note: 'Pola referensi V001X — ganti X dengan kode aktual outlet non-BA dari master resmi.'
+    isPattern: false,
+    note: 'Kode resmi Sub Profit Center unit V Outlet non-BA (V001X). Siap langsung digunakan.'
   },
   {
     id: 'DSP',
     label: 'DSP',
     pattern: 'SP22X',
     prefix: 'SP22',
-    isPattern: true,
-    note: 'Pola SP22X — sesuaikan kode DSP berdasarkan IMO NSFD resmi.'
+    isPattern: false,
+    note: 'Kode resmi Sub Profit Center unit DSP (SP22X) sesuai IMO NSFD.'
   },
   {
     id: 'SSP',
@@ -46,7 +46,7 @@ const OFFICIAL_SPC_TYPES = [
     pattern: 'SSP01',
     prefix: 'SSP01',
     isPattern: false,
-    note: 'Kode tetap Sub Profit Center unit SSP.'
+    note: 'Kode resmi Sub Profit Center unit SSP (SSP01).'
   },
   {
     id: 'DMS',
@@ -54,7 +54,7 @@ const OFFICIAL_SPC_TYPES = [
     pattern: 'DMS01',
     prefix: 'DMS01',
     isPattern: false,
-    note: 'Kode tetap Sub Profit Center unit DMS.'
+    note: 'Kode resmi Sub Profit Center unit DMS (DMS01).'
   }
 ];
 
@@ -99,7 +99,7 @@ function loadCustomSpcTypes() {
           label,
           pattern,
           prefix: pattern.replace(/X+$/g, '') || pattern,
-          isPattern: pattern.includes('X'),
+          isPattern: false,
           note: String(item.note || '').trim() || `Sub Profit Center resmi: ${label} (${pattern}).`,
           isCustom: true
         };
@@ -128,7 +128,7 @@ function applySyncedCustomSpcTypes(serverList) {
         label,
         pattern,
         prefix: pattern.replace(/X+$/g, '') || pattern,
-        isPattern: pattern.includes('X'),
+        isPattern: false,
         note: String(item.note || '').trim() || `Sub Profit Center resmi: ${label} (${pattern}).`,
         isCustom: true
       };
@@ -178,10 +178,8 @@ async function addCustomSpcType({ label, pattern, note = '' }) {
     label: cleanLabel,
     pattern: cleanPattern,
     prefix: cleanPattern.replace(/X+$/g, '') || cleanPattern,
-    isPattern: cleanPattern.includes('X'),
-    note: cleanNote || (cleanPattern.includes('X')
-      ? `Pola referensi ${cleanPattern} — ganti X dengan kode aktual unit dari master resmi.`
-      : `Kode tetap Sub Profit Center resmi unit ${cleanLabel}.`),
+    isPattern: false,
+    note: cleanNote || `Kode resmi Sub Profit Center unit ${cleanLabel} (${cleanPattern}).`,
     isCustom: true
   };
 
@@ -257,8 +255,8 @@ function loadConfirmedSpcConfig() {
     const parsed = JSON.parse(raw);
     const typeDef = getSpcTypeDef(parsed?.typeId);
     const cleanCode = String(parsed?.actualCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-    const isConcrete = !typeDef.isPattern && cleanCode === typeDef.pattern;
-    const validConfirmed = Boolean(parsed?.confirmed && cleanCode.length === 5 && !cleanCode.includes('X')) || isConcrete;
+    const isConcrete = cleanCode === typeDef.pattern;
+    const validConfirmed = Boolean(parsed?.confirmed && cleanCode.length === 5) || isConcrete;
     return {
       typeId: typeDef.id,
       actualCode: cleanCode,
@@ -272,7 +270,7 @@ function loadConfirmedSpcConfig() {
 function saveConfirmedSpcConfig(cfg) {
   const typeDef = getSpcTypeDef(cfg?.typeId);
   const cleanCode = String(cfg?.actualCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-  const confirmed = Boolean(cfg?.confirmed && cleanCode.length === 5 && !cleanCode.includes('X'));
+  const confirmed = Boolean(cfg?.confirmed && cleanCode.length === 5);
   const next = { typeId: typeDef.id, actualCode: cleanCode, confirmed };
   const key = getScopedSpcKey();
   if (key) {
@@ -295,12 +293,11 @@ function clearConfirmedSpcConfig() {
 }
 
 /**
- * Mengembalikan kode SPC aktual HANYA jika sudah dikonfirmasi pengguna (atau '' jika belum).
- * Tidak pernah mengasumsikan kode cabang aktual secara otomatis.
+ * Mengembalikan kode SPC aktual jika sudah disimpan/dikonfirmasi pengguna (termasuk V000X, V001X, SP22X).
  */
 function getSavedSubProfitCenter() {
   const cfg = loadConfirmedSpcConfig();
-  if (cfg.confirmed && cfg.actualCode.length === 5 && !cfg.actualCode.includes('X')) {
+  if (cfg.confirmed && cfg.actualCode.length === 5) {
     return cfg.actualCode;
   }
   return '';
@@ -392,8 +389,9 @@ function evaluateBphDraft({ typeId, rawSpc, confirmed, kodeYYY, description, pat
   const yyyClean = String(kodeYYY || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
   const descClean = String(description || '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
   const zeroOError = hasZeroLetterOAmbiguity(spcClean, typeDef.id);
-  const hasPlaceholderX = !spcClean || spcClean.includes('X');
-  const isConcreteOfficial = !typeDef.isPattern && spcClean === typeDef.pattern;
+  const isOfficialSpc = getAllOfficialSpcTypes().some(t => t.pattern === spcClean);
+  const hasPlaceholderX = false;
+  const isConcreteOfficial = isOfficialSpc || (!typeDef.isPattern && spcClean === typeDef.pattern);
 
   const prefix = `${displaySpc}-${yyyClean || '___'}`;
   const formattedText = descClean ? `${prefix} ${descClean}` : `${prefix} `;
@@ -413,7 +411,7 @@ function evaluateBphDraft({ typeId, rawSpc, confirmed, kodeYYY, description, pat
     structureMsg = 'Deskripsi aktivitas setelah kode YYY belum diisi.';
   }
 
-  // 2. Validasi Kode Unit Operasional (TERPISAH dari validasi panjang 5-char!)
+  // 2. Validasi Kode Unit Operasional
   let operationalValid = false;
   let operationalStatus = 'blocked';
   let operationalMsg = '';
@@ -424,34 +422,29 @@ function evaluateBphDraft({ typeId, rawSpc, confirmed, kodeYYY, description, pat
     operationalMsg = 'Terdeteksi huruf "O" pada posisi angka — pastikan menggunakan angka nol ("0").';
   } else if (!spcClean || spcClean.length !== 5) {
     operationalStatus = 'incomplete_spc';
-    operationalMsg = typeDef.isPattern
-      ? `Isi kode aktual 5 karakter untuk ${typeDef.label} (pola referensi: ${typeDef.pattern}).`
-      : `Kode Sub Profit Center wajib 5 karakter.`;
-  } else if (hasPlaceholderX) {
-    operationalStatus = 'placeholder_x';
-    operationalMsg = `"${spcClean}" masih berupa pola referensi (mengandung X). Ganti dengan kode aktual unit dari master resmi sebelum menyalin BPH operasional.`;
+    operationalMsg = `Isi kode Sub Profit Center 5 karakter (cth: ${typeDef.pattern}).`;
   } else if (!isOfficialYyyCode(yyyClean, patternYyy)) {
     operationalStatus = yyyClean.length < 3 ? 'missing_yyy' : 'unregistered_yyy';
     operationalMsg = yyyClean.length < 3
-      ? 'Kode YYY belum tersedia pada pola ini. Pilih kode resmi dari Referensi Kode Aktivitas atau lengkapi Master.'
+      ? 'Kode YYY belum tersedia pada pola ini. Pilih kode resmi dari Referensi Kode Aktivitas.'
       : `Kode YYY "${yyyClean}" tidak terdaftar pada Referensi Kode Aktivitas resmi.`;
   } else if (!descStructOk) {
     operationalStatus = 'missing_desc';
     operationalMsg = 'Isi deskripsi aktivitas secara singkat dan jelas setelah kode YYY.';
   } else if (!isConcreteOfficial && !confirmed) {
     operationalStatus = 'unconfirmed';
-    operationalMsg = `Konfirmasi bahwa "${spcClean}" adalah kode aktual resmi unit Anda agar BPH dapat disalin.`;
+    operationalMsg = `Centang konfirmasi bahwa "${spcClean}" adalah kode unit resmi Anda agar BPH dapat disalin.`;
   } else {
     operationalValid = true;
     operationalStatus = 'ready';
     operationalMsg = isConcreteOfficial
-      ? `Kode tetap resmi ${spcClean} & YYY ${yyyClean} siap digunakan di SAP/BPH.`
-      : `Kode unit aktual ${spcClean} (terkonfirmasi) & YYY ${yyyClean} siap digunakan di SAP/BPH.`;
+      ? `Kode resmi ${spcClean} & YYY ${yyyClean} siap langsung disalin untuk SAP/BPH.`
+      : `Kode unit ${spcClean} (terkonfirmasi) & YYY ${yyyClean} siap digunakan di SAP/BPH.`;
   }
 
-  if (spcClean.length === 5 && !hasPlaceholderX && !zeroOError) {
-    if (typeDef.isPattern && !spcClean.startsWith(typeDef.prefix)) {
-      prefixMismatchWarning = `Catatan: kode "${spcClean}" tidak diawali "${typeDef.prefix}" (${typeDef.label}). Pastikan sesuai master resmi.`;
+  if (spcClean.length === 5 && !zeroOError && !isOfficialSpc) {
+    if (typeDef.prefix && !spcClean.startsWith(typeDef.prefix)) {
+      prefixMismatchWarning = `Catatan: kode "${spcClean}" berbeda dari default "${typeDef.pattern}" (${typeDef.label}). Pastikan sesuai unit Anda.`;
     }
   }
 
@@ -1233,10 +1226,10 @@ function openBphGenerator(codeOrId, opts = {}) {
 
   bphGenState.account = acc;
   bphGenState.typeId = typeDef.id;
-  bphGenState.rawSpc = savedCfg.confirmed
+  bphGenState.rawSpc = (savedCfg.confirmed && savedCfg.actualCode.length === 5)
     ? savedCfg.actualCode
-    : (!typeDef.isPattern ? typeDef.pattern : '');
-  bphGenState.confirmed = savedCfg.confirmed || (!typeDef.isPattern && bphGenState.rawSpc === typeDef.pattern);
+    : typeDef.pattern;
+  bphGenState.confirmed = true;
   bphGenState.kodeYYY = actCode;
   bphGenState.description = initialDesc;
   bphGenState.showYyyPicker = false;
@@ -1277,9 +1270,9 @@ function buildBphSlotVisualHtml(evalRes) {
       cls = 'opacity-45';
     } else if (evalRes.zeroOError && ch === 'O' && idx > 0) {
       cls = 'is-error';
-    } else if (ch === 'X' || !evalRes.spcClean) {
+    } else if (!evalRes.spcClean) {
       cls = 'is-placeholder';
-    } else if (evalRes.operational.valid || (evalRes.spcClean.length === 5 && !evalRes.hasPlaceholderX)) {
+    } else if (evalRes.operational.valid || evalRes.spcClean.length === 5) {
       cls = 'is-valid';
     }
     return `<span class="ef-bph-slot ${cls}">${escSearchHtml(ch)}</span>`;
@@ -1429,7 +1422,7 @@ function renderBphGeneratorShell() {
           </button>
         </div>
 
-        <div id="bphGenSpcConfirmRow" class="${(!typeDef.isPattern && bphGenState.rawSpc === typeDef.pattern) ? 'hidden' : 'pt-1'}">
+        <div id="bphGenSpcConfirmRow" class="${evalRes.isConcreteOfficial ? 'hidden' : 'pt-1'}">
           <label class="inline-flex items-start gap-2 cursor-pointer select-none">
             <input
               id="bphGenConfirmCheck"
@@ -1439,7 +1432,7 @@ function renderBphGeneratorShell() {
               class="mt-0.5 rounded border-slate-300 dark:border-[#28364C] text-[#2563EB] focus:ring-[#2563EB]"
             >
             <span class="text-[11px] text-slate-600 dark:text-[#94A3B8] leading-snug">
-              Saya konfirmasi kode aktual 5-karakter ini sesuai master resmi unit (bukan kode asumsi/placeholder X).
+              Saya konfirmasi kode custom 5-karakter ini sesuai master resmi unit saya.
             </span>
           </label>
         </div>
@@ -1487,7 +1480,7 @@ function renderBphGeneratorShell() {
           </div>
         </div>
 
-        <div class="space-y-1.5">
+        <div class="space-y-2">
           <label for="bphGenDescInput" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-[#94A3B8]">3. Deskripsi Aktivitas</label>
           <input
             id="bphGenDescInput"
@@ -1495,8 +1488,34 @@ function renderBphGeneratorShell() {
             value="${escSearchHtml(bphGenState.description)}"
             oninput="handleBphGenDescInput(this.value)"
             placeholder="Cth: Konsumsi meeting evaluasi cabang Mar"
-            class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-[#080E1C] border border-slate-300 dark:border-[#28364C] focus:border-[#2563EB] text-sm text-slate-900 dark:text-[#F1F5F9] focus:outline-none"
+            class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-[#0E1728] border border-slate-300 dark:border-[#334766] focus:border-[#2563EB] text-sm text-slate-900 dark:text-[#F1F5F9] focus:outline-none"
           >
+          ${(acc.example || acc.templateBPH) ? `
+            <div class="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 space-y-1.5">
+              ${acc.example ? `
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0 flex-1">
+                    <span class="block text-[10px] font-mono font-bold uppercase tracking-wider text-blue-600 dark:text-[#60A5FA]">Contoh BPH Riil (Database)</span>
+                    <p class="font-mono text-[11px] text-slate-800 dark:text-[#F1F5F9] break-words select-all mt-0.5 leading-snug">${escSearchHtml(acc.example)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onclick="applyBphExampleDescription()"
+                    class="ef-btn-press px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-semibold whitespace-nowrap flex-shrink-0"
+                    title="Isi deskripsi dari contoh BPH riil"
+                  >
+                    Pakai Contoh
+                  </button>
+                </div>
+              ` : ''}
+              ${(acc.templateBPH && acc.templateBPH !== acc.example) ? `
+                <div class="${acc.example ? 'pt-1.5 border-t border-blue-500/15' : ''}">
+                  <span class="block text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">Standar Pola BPH</span>
+                  <p class="font-mono text-[11px] text-slate-600 dark:text-[#94A3B8] break-words select-all mt-0.5">${escSearchHtml(acc.templateBPH)}</p>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
         </div>
       </div>
 
@@ -1693,21 +1712,14 @@ function selectBphSpcType(typeId) {
   const savedCfg = loadConfirmedSpcConfig();
   bphGenState.typeId = typeDef.id;
 
-  if (!typeDef.isPattern) {
-    bphGenState.rawSpc = typeDef.pattern;
-    bphGenState.confirmed = true;
-  } else if (savedCfg.confirmed && savedCfg.typeId === typeDef.id) {
+  if (savedCfg.confirmed && savedCfg.typeId === typeDef.id && savedCfg.actualCode.length === 5) {
     bphGenState.rawSpc = savedCfg.actualCode;
-    bphGenState.confirmed = true;
   } else {
-    bphGenState.rawSpc = '';
-    bphGenState.confirmed = false;
+    bphGenState.rawSpc = typeDef.pattern;
   }
+  bphGenState.confirmed = true;
 
   renderBphGeneratorShell();
-  if (typeDef.isPattern && !bphGenState.rawSpc) {
-    document.getElementById('bphGenSpcInput')?.focus();
-  }
 }
 
 function handleBphGenSpcInput(val) {
@@ -1717,11 +1729,9 @@ function handleBphGenSpcInput(val) {
 
   bphGenState.rawSpc = clean;
   const savedCfg = loadConfirmedSpcConfig();
-  const typeDef = getSpcTypeDef(bphGenState.typeId);
+  const isOfficial = getAllOfficialSpcTypes().some(t => t.pattern === clean);
 
-  if (!typeDef.isPattern && clean === typeDef.pattern) {
-    bphGenState.confirmed = true;
-  } else if (savedCfg.confirmed && clean === savedCfg.actualCode) {
+  if (isOfficial || (savedCfg.confirmed && clean === savedCfg.actualCode)) {
     bphGenState.confirmed = true;
   } else {
     bphGenState.confirmed = false;
@@ -1745,8 +1755,8 @@ function saveCurrentBphSpcAsUserUnit() {
     showToast('Terdeteksi huruf "O" — gunakan angka nol ("0") sebelum menyimpan.', 'error');
     return;
   }
-  if (code.length !== 5 || code.includes('X')) {
-    showToast('Masukkan kode aktual 5 karakter tanpa huruf placeholder "X" terlebih dahulu.', 'error');
+  if (code.length !== 5) {
+    showToast('Kode Sub Profit Center wajib tepat 5 karakter (cth: V000X, V001X, SP22X, DMS01).', 'error');
     document.getElementById('bphGenSpcInput')?.focus();
     return;
   }
@@ -1756,12 +1766,28 @@ function saveCurrentBphSpcAsUserUnit() {
   const chk = document.getElementById('bphGenConfirmCheck');
   if (chk) chk.checked = true;
   updateBphGeneratorLiveUi();
-  showToast(`Kode unit "${code}" disimpan & dikonfirmasi di perangkat ini.`, 'success');
+  showToast(`Kode unit "${code}" disimpan sebagai default di perangkat ini.`, 'success');
 }
 
 function handleBphGenDescInput(val) {
   bphGenState.description = String(val || '').replace(/_/g, ' ');
   updateBphGeneratorLiveUi();
+}
+
+function applyBphExampleDescription() {
+  const acc = bphGenState.account;
+  const rawEx = String(acc?.example || '').trim();
+  if (!rawEx) return;
+  // Lepaskan awalan XXXXX-YYY jika ada agar masuk murni ke kolom Deskripsi Aktivitas
+  const stripped = rawEx.replace(/^[A-Z0-9]{5}-[A-Z0-9]{3}\s+/i, '').trim() || rawEx;
+  bphGenState.description = stripped;
+  const inp = document.getElementById('bphGenDescInput');
+  if (inp) {
+    inp.value = stripped;
+    inp.focus();
+  }
+  updateBphGeneratorLiveUi();
+  showToast('Deskripsi diisi dari Contoh BPH Riil — sesuaikan detail lokasi/bulan Anda.', 'info');
 }
 
 function toggleBphYyyPicker() {
@@ -1927,14 +1953,11 @@ function renderSettingSpcUi() {
 function selectSettingSpcType(typeId) {
   const typeDef = getSpcTypeDef(typeId);
   settingSpcDraft.typeId = typeDef.id;
-  if (!typeDef.isPattern) {
-    settingSpcDraft.actualCode = typeDef.pattern;
-  } else {
-    const saved = loadConfirmedSpcConfig();
-    settingSpcDraft.actualCode = (saved.confirmed && saved.typeId === typeDef.id) ? saved.actualCode : '';
-  }
+  const saved = loadConfirmedSpcConfig();
+  settingSpcDraft.actualCode = (saved.confirmed && saved.typeId === typeDef.id && saved.actualCode.length === 5)
+    ? saved.actualCode
+    : typeDef.pattern;
   renderSettingSpcUi();
-  if (typeDef.isPattern) document.getElementById('settingSpcCodeInput')?.focus();
 }
 
 function handleSettingSpcInput(val) {
@@ -1950,8 +1973,8 @@ function saveSettingConfirmedSpc() {
     showToast('Terdeteksi huruf "O" — gunakan angka nol ("0") untuk kode Sub Profit Center.', 'error');
     return;
   }
-  if (code.length !== 5 || code.includes('X')) {
-    showToast('Kode aktual Sub Profit Center wajib tepat 5 karakter tanpa huruf placeholder "X".', 'error');
+  if (code.length !== 5) {
+    showToast('Kode Sub Profit Center wajib tepat 5 karakter (cth: V000X, V001X, SP22X, DMS01).', 'error');
     document.getElementById('settingSpcCodeInput')?.focus();
     return;
   }
@@ -2059,6 +2082,7 @@ window.handleBphGenSpcInput = handleBphGenSpcInput;
 window.toggleBphSpcConfirmed = toggleBphSpcConfirmed;
 window.saveCurrentBphSpcAsUserUnit = saveCurrentBphSpcAsUserUnit;
 window.handleBphGenDescInput = handleBphGenDescInput;
+window.applyBphExampleDescription = applyBphExampleDescription;
 window.toggleBphYyyPicker = toggleBphYyyPicker;
 window.filterBphYyyList = filterBphYyyList;
 window.pickOfficialBphYyy = pickOfficialBphYyy;
