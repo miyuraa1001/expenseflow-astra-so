@@ -365,6 +365,9 @@ async function fetchFromGoogleSheets(showNotification = true, forceSync = false)
             return;
           }
           if (json && json.status === 'success' && Array.isArray(json.masterGL) && json.masterGL.length > 0) {
+            if (Array.isArray(json.customSpcTypes) && typeof applySyncedCustomSpcTypes === 'function') {
+              applySyncedCustomSpcTypes(json.customSpcTypes);
+            }
             applyDatabaseSnapshot(json.masterGL, json.activityCodes, json.recentHistory, json.taxRules);
             synced = true;
             syncSource = 'gas';

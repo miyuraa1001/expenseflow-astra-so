@@ -73,7 +73,9 @@ export default async function handler(req, res) {
         'ADD_BPH_PATTERN',
         'UPDATE_BPH_PATTERN',
         'ADD_KODE_AKTIVITAS',
-        'UPDATE_TAX_RULE'
+        'UPDATE_TAX_RULE',
+        'ADD_SPC_TYPE',
+        'DELETE_SPC_TYPE'
       ]);
       if (ADMIN_ONLY_ACTIONS.has(action) && !isAdmin) {
         return res.status(403).json({

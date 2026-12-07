@@ -402,7 +402,10 @@ function renderBphStandardSectionHtml() {
   const saved = typeof loadConfirmedSpcConfig === 'function'
     ? loadConfirmedSpcConfig()
     : { typeId: 'V_OUTLET', actualCode: '', confirmed: false };
-  const types = Array.isArray(window.OFFICIAL_SPC_TYPES) ? window.OFFICIAL_SPC_TYPES : [];
+  const types = typeof getAllOfficialSpcTypes === 'function'
+    ? getAllOfficialSpcTypes()
+    : (Array.isArray(window.OFFICIAL_SPC_TYPES) ? window.OFFICIAL_SPC_TYPES : []);
+  const isAdmin = typeof isUserAdmin === 'function' && isUserAdmin();
 
   if (!settingsState.spcDraftTypeId) {
     settingsState.spcDraftTypeId = saved.typeId || 'V_OUTLET';
@@ -431,11 +434,19 @@ function renderBphStandardSectionHtml() {
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5" role="radiogroup" aria-label="Jenis Sub Profit Center">
             ${types.map(t => {
               const sel = t.id === settingsState.spcDraftTypeId;
+              const safeTid = escSetHtml(t.id).replace(/'/g, "\\'");
               return `
-                <button type="button" role="radio" aria-checked="${sel}" onclick="selectSettingsBphType('${t.id}')" class="ef-spc-card ${sel ? 'is-selected' : ''} rounded-xl px-2.5 py-2 text-left min-h-[48px] flex flex-col justify-center">
-                  <span class="text-[11px] font-semibold leading-tight">${escSetHtml(t.label)}</span>
-                  <span class="font-mono text-[11px] font-bold" style="color:${sel ? 'var(--ef-accent-text)' : 'var(--ef-text-secondary)'}">${escSetHtml(t.pattern)}</span>
-                </button>
+                <div class="relative">
+                  <button type="button" role="radio" aria-checked="${sel}" onclick="selectSettingsBphType('${safeTid}')" class="ef-spc-card ${sel ? 'is-selected' : ''} w-full rounded-xl px-2.5 py-2 text-left min-h-[48px] flex flex-col justify-center ${t.isCustom && isAdmin ? 'pr-7' : ''}">
+                    <span class="text-[11px] font-semibold leading-tight truncate">${escSetHtml(t.label)}</span>
+                    <span class="font-mono text-[11px] font-bold" style="color:${sel ? 'var(--ef-accent-text)' : 'var(--ef-text-secondary)'}">${escSetHtml(t.pattern)}</span>
+                  </button>
+                  ${t.isCustom && isAdmin ? `
+                    <button type="button" onclick="removeSettingsCustomSpcType('${safeTid}', event)" title="Hapus SPC Kustom" aria-label="Hapus ${escSetHtml(t.label)}" class="absolute top-1.5 right-1.5 w-5 h-5 rounded-md flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors">
+                      <i data-lucide="x" class="w-3 h-3"></i>
+                    </button>
+                  ` : ''}
+                </div>
               `;
             }).join('')}
           </div>
@@ -471,6 +482,53 @@ function renderBphStandardSectionHtml() {
           </div>
           <p class="text-[11px]" style="color:var(--ef-text-muted)">Gunakan angka nol (0), bukan huruf O. Kode berpola X tidak dapat disimpan sebagai default operasional.</p>
         </div>
+
+        ${isAdmin ? `
+          <div class="ef-settings-row space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <p class="text-xs font-semibold" style="color:var(--ef-text)">Tambah Jenis Sub Profit Center Resmi</p>
+                <p class="text-[11px]" style="color:var(--ef-text-secondary)">Khusus Admin: tambahkan kode/pola SPC baru (otomatis muncul di Pengaturan &amp; Generator BPH).</p>
+              </div>
+              <span class="ef-badge-success px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold whitespace-nowrap">Admin</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <input
+                id="settingsNewSpcLabel"
+                type="text"
+                maxlength="28"
+                placeholder="Nama unit (cth: DCP / DSP Natar)"
+                class="glass-input sm:col-span-5 px-3 py-2 rounded-xl text-xs focus:outline-none"
+              >
+              <input
+                id="settingsNewSpcPattern"
+                type="text"
+                maxlength="5"
+                autocomplete="off"
+                spellcheck="false"
+                oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5)"
+                placeholder="Kode 5-char (cth: DCP01 / SP89X)"
+                class="glass-input sm:col-span-3 px-3 py-2 rounded-xl font-mono text-xs font-bold uppercase text-center focus:outline-none"
+              >
+              <input
+                id="settingsNewSpcNote"
+                type="text"
+                maxlength="90"
+                placeholder="Keterangan singkat (opsional)"
+                class="glass-input sm:col-span-4 px-3 py-2 rounded-xl text-xs focus:outline-none"
+              >
+            </div>
+
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <button type="button" id="btnAddSettingsSpc" onclick="addSettingsCustomSpcType()" class="ef-btn-primary ef-btn-press min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>Tambah Jenis SPC Resmi</span>
+              </button>
+              <span class="text-[10px] font-mono" style="color:var(--ef-text-muted)">Gunakan X untuk pola referensi (cth: SP62X)</span>
+            </div>
+          </div>
+        ` : ''}
       </div>
     </div>
   `;
@@ -767,7 +825,9 @@ function syncSettingsAppearanceUi() {
 
 // BPH Standard handlers inside Settings
 function selectSettingsBphType(typeId) {
-  const types = Array.isArray(window.OFFICIAL_SPC_TYPES) ? window.OFFICIAL_SPC_TYPES : [];
+  const types = typeof getAllOfficialSpcTypes === 'function'
+    ? getAllOfficialSpcTypes()
+    : (Array.isArray(window.OFFICIAL_SPC_TYPES) ? window.OFFICIAL_SPC_TYPES : []);
   const def = types.find(t => t.id === typeId);
   if (!def) return;
   settingsState.spcDraftTypeId = def.id;
@@ -790,7 +850,9 @@ function handleSettingsBphSpcInput(val) {
 
 function saveSettingsBphSpc() {
   const code = String(settingsState.spcDraftCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-  const types = Array.isArray(window.OFFICIAL_SPC_TYPES) ? window.OFFICIAL_SPC_TYPES : [];
+  const types = typeof getAllOfficialSpcTypes === 'function'
+    ? getAllOfficialSpcTypes()
+    : (Array.isArray(window.OFFICIAL_SPC_TYPES) ? window.OFFICIAL_SPC_TYPES : []);
   const def = types.find(t => t.id === settingsState.spcDraftTypeId);
 
   if (!code || code.length !== 5 || code.includes('X')) {
@@ -808,6 +870,53 @@ function saveSettingsBphSpc() {
   }
   renderSettingsView();
   showToast(`Default Sub Profit Center "${code}" dikonfirmasi & disimpan.`, 'success');
+}
+
+async function addSettingsCustomSpcType() {
+  if (typeof addCustomSpcType !== 'function') return;
+  const labelEl = document.getElementById('settingsNewSpcLabel');
+  const patternEl = document.getElementById('settingsNewSpcPattern');
+  const noteEl = document.getElementById('settingsNewSpcNote');
+  const btn = document.getElementById('btnAddSettingsSpc');
+
+  if (btn) btn.disabled = true;
+  try {
+    const res = await addCustomSpcType({
+      label: labelEl?.value || '',
+      pattern: patternEl?.value || '',
+      note: noteEl?.value || ''
+    });
+    if (!res.ok) {
+      showToast(res.message || 'Gagal menambah jenis SPC.', 'error');
+      return;
+    }
+    if (res.entry) {
+      settingsState.spcDraftTypeId = res.entry.id;
+      settingsState.spcDraftCode = res.entry.isPattern ? '' : res.entry.pattern;
+    }
+    renderSettingsView();
+    if (settingsState.mobileSheetOpen) renderMobileSettingsSheetBody();
+    showToast(`Sub Profit Center "${res.entry.label} (${res.entry.pattern})" berhasil ditambahkan.`, 'success');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function removeSettingsCustomSpcType(typeId, event) {
+  if (event) event.stopPropagation();
+  if (typeof removeCustomSpcType !== 'function') return;
+  const res = await removeCustomSpcType(typeId);
+  if (!res.ok) {
+    showToast(res.message || 'Gagal menghapus SPC kustom.', 'error');
+    return;
+  }
+  if (settingsState.spcDraftTypeId === typeId) {
+    settingsState.spcDraftTypeId = 'V_OUTLET';
+    settingsState.spcDraftCode = '';
+  }
+  renderSettingsView();
+  if (settingsState.mobileSheetOpen) renderMobileSettingsSheetBody();
+  showToast(`Sub Profit Center "${res.removed.label}" dihapus.`, 'info');
 }
 
 function clearSettingsBphSpc() {
@@ -865,6 +974,8 @@ window.selectSettingsBphType = selectSettingsBphType;
 window.handleSettingsBphSpcInput = handleSettingsBphSpcInput;
 window.saveSettingsBphSpc = saveSettingsBphSpc;
 window.clearSettingsBphSpc = clearSettingsBphSpc;
+window.addSettingsCustomSpcType = addSettingsCustomSpcType;
+window.removeSettingsCustomSpcType = removeSettingsCustomSpcType;
 window.verifySessionManually = verifySessionManually;
 window.openResetCacheModal = openResetCacheModal;
 window.closeResetCacheModal = closeResetCacheModal;

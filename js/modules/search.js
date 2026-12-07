@@ -12,6 +12,7 @@
 
 const STORAGE_KEY_CONFIRMED_SPC = 'EF_CONFIRMED_SPC_V2';
 const STORAGE_KEY_SEARCH_HISTORY = 'EF_SEARCH_HISTORY_V2';
+const STORAGE_KEY_CUSTOM_SPC_TYPES = 'EF_CUSTOM_SPC_TYPES_V1';
 const SEARCH_PAGE_SIZE = 20;
 
 const OFFICIAL_SPC_TYPES = [
@@ -81,10 +82,158 @@ const POPULAR_SEARCH_ITEMS = [
 ];
 
 // =========================================================================
-// PERSISTENCE: USER-CONFIRMED SPC (ZERO AUTO-ASSUMPTIONS) & SEARCH HISTORY
+// PERSISTENCE: CUSTOM ADMIN SPC TYPES, USER-CONFIRMED SPC & SEARCH HISTORY
 // =========================================================================
+function loadCustomSpcTypes() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_CUSTOM_SPC_TYPES);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map(item => {
+        const pattern = String(item?.pattern || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+        const label = String(item?.label || '').trim();
+        if (!label || pattern.length !== 5) return null;
+        return {
+          id: String(item.id || `CUSTOM_${pattern}`),
+          label,
+          pattern,
+          prefix: pattern.replace(/X+$/g, '') || pattern,
+          isPattern: pattern.includes('X'),
+          note: String(item.note || '').trim() || `Sub Profit Center resmi: ${label} (${pattern}).`,
+          isCustom: true
+        };
+      })
+      .filter(Boolean);
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveCustomSpcTypes(list) {
+  try {
+    localStorage.setItem(STORAGE_KEY_CUSTOM_SPC_TYPES, JSON.stringify(Array.isArray(list) ? list : []));
+  } catch (e) {}
+}
+
+function applySyncedCustomSpcTypes(serverList) {
+  if (!Array.isArray(serverList)) return;
+  const normalized = serverList
+    .map(item => {
+      const pattern = String(item?.pattern || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+      const label = String(item?.label || '').trim();
+      if (!label || pattern.length !== 5) return null;
+      return {
+        id: String(item.id || `CUSTOM_${pattern}`),
+        label,
+        pattern,
+        prefix: pattern.replace(/X+$/g, '') || pattern,
+        isPattern: pattern.includes('X'),
+        note: String(item.note || '').trim() || `Sub Profit Center resmi: ${label} (${pattern}).`,
+        isCustom: true
+      };
+    })
+    .filter(Boolean);
+  saveCustomSpcTypes(normalized);
+}
+
+function getAllOfficialSpcTypes() {
+  const custom = loadCustomSpcTypes();
+  const seen = new Set(OFFICIAL_SPC_TYPES.map(t => t.pattern));
+  const merged = [...OFFICIAL_SPC_TYPES];
+  custom.forEach(item => {
+    if (!seen.has(item.pattern)) {
+      seen.add(item.pattern);
+      merged.push(item);
+    }
+  });
+  return merged;
+}
+
+async function addCustomSpcType({ label, pattern, note = '' }) {
+  if (typeof isUserAdmin === 'function' && !isUserAdmin()) {
+    return { ok: false, message: 'Hanya administrator yang dapat menambah Sub Profit Center resmi.' };
+  }
+  const cleanLabel = String(label || '').trim();
+  const cleanPattern = String(pattern || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  const cleanNote = String(note || '').trim();
+
+  if (cleanLabel.length < 2) {
+    return { ok: false, message: 'Nama unit / outlet minimal 2 karakter.' };
+  }
+  if (cleanPattern.length !== 5) {
+    return { ok: false, message: 'Kode / pola Sub Profit Center wajib tepat 5 karakter (contoh: DCP01 atau SP62X).' };
+  }
+  if (/[0-9]O|O[0-9]/.test(cleanPattern)) {
+    return { ok: false, message: 'Terdeteksi huruf "O" pada posisi angka — gunakan angka nol ("0").' };
+  }
+
+  const all = getAllOfficialSpcTypes();
+  if (all.some(t => t.pattern === cleanPattern)) {
+    return { ok: false, message: `Kode/pola "${cleanPattern}" sudah ada dalam daftar resmi.` };
+  }
+
+  const newEntry = {
+    id: `CUSTOM_${cleanPattern}_${Date.now().toString(36).toUpperCase()}`,
+    label: cleanLabel,
+    pattern: cleanPattern,
+    prefix: cleanPattern.replace(/X+$/g, '') || cleanPattern,
+    isPattern: cleanPattern.includes('X'),
+    note: cleanNote || (cleanPattern.includes('X')
+      ? `Pola referensi ${cleanPattern} — ganti X dengan kode aktual unit dari master resmi.`
+      : `Kode tetap Sub Profit Center resmi unit ${cleanLabel}.`),
+    isCustom: true
+  };
+
+  const nextCustom = [...loadCustomSpcTypes(), newEntry];
+  saveCustomSpcTypes(nextCustom);
+
+  // Sinkronkan ke Master_SPC di Google Sheets jika backend tersedia
+  if (typeof submitContributionToBackend === 'function') {
+    try {
+      const res = await submitContributionToBackend('ADD_SPC_TYPE', {
+        id: newEntry.id,
+        label: newEntry.label,
+        pattern: newEntry.pattern,
+        note: newEntry.note
+      });
+      if (res && res.status === 'success' && Array.isArray(res.customSpcTypes)) {
+        applySyncedCustomSpcTypes(res.customSpcTypes);
+      }
+    } catch (e) {
+      // Tetap tersimpan lokal bila backend belum di-redeploy
+    }
+  }
+
+  return { ok: true, entry: newEntry };
+}
+
+async function removeCustomSpcType(typeId) {
+  if (typeof isUserAdmin === 'function' && !isUserAdmin()) {
+    return { ok: false, message: 'Hanya administrator yang dapat menghapus Sub Profit Center resmi.' };
+  }
+  const current = loadCustomSpcTypes();
+  const target = current.find(t => t.id === typeId);
+  if (!target) return { ok: false, message: 'Data SPC kustom tidak ditemukan.' };
+
+  const next = current.filter(t => t.id !== typeId);
+  saveCustomSpcTypes(next);
+
+  if (typeof submitContributionToBackend === 'function') {
+    try {
+      const res = await submitContributionToBackend('DELETE_SPC_TYPE', { id: target.id, pattern: target.pattern });
+      if (res && res.status === 'success' && Array.isArray(res.customSpcTypes)) {
+        applySyncedCustomSpcTypes(res.customSpcTypes);
+      }
+    } catch (e) {}
+  }
+
+  return { ok: true, removed: target };
+}
+
 function getSpcTypeDef(typeId) {
-  return OFFICIAL_SPC_TYPES.find(t => t.id === typeId) || OFFICIAL_SPC_TYPES[0];
+  const all = getAllOfficialSpcTypes();
+  return all.find(t => t.id === typeId) || all[0];
 }
 
 function getScopedSpcKey() {
@@ -1229,7 +1378,7 @@ function renderBphGeneratorShell() {
           <span class="text-[10px] font-mono text-slate-400 dark:text-[#94A3B8]">5 Karakter</span>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5" role="radiogroup" aria-label="Pilih jenis Sub Profit Center">
-          ${OFFICIAL_SPC_TYPES.map(t => {
+          ${getAllOfficialSpcTypes().map(t => {
             const selected = t.id === bphGenState.typeId;
             return `
               <button
@@ -1741,7 +1890,7 @@ function renderSettingSpcUi() {
   const saved = loadConfirmedSpcConfig();
   const typeDef = getSpcTypeDef(settingSpcDraft.typeId);
 
-  grid.innerHTML = OFFICIAL_SPC_TYPES.map(t => {
+  grid.innerHTML = getAllOfficialSpcTypes().map(t => {
     const sel = t.id === settingSpcDraft.typeId;
     return `
       <button
@@ -1872,6 +2021,10 @@ function fallbackCopy(text) {
 
 // Global exports
 window.OFFICIAL_SPC_TYPES = OFFICIAL_SPC_TYPES;
+window.getAllOfficialSpcTypes = getAllOfficialSpcTypes;
+window.addCustomSpcType = addCustomSpcType;
+window.removeCustomSpcType = removeCustomSpcType;
+window.applySyncedCustomSpcTypes = applySyncedCustomSpcTypes;
 window.OFFICIAL_BPH_EXAMPLES = OFFICIAL_BPH_EXAMPLES;
 window.evaluateBphDraft = evaluateBphDraft;
 window.loadConfirmedSpcConfig = loadConfirmedSpcConfig;
