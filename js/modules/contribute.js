@@ -54,7 +54,7 @@ function handleContribGlAutofill(glVal) {
 
   if (namaEl && !namaEl.value.trim()) namaEl.value = match.namaGLAccount || '';
   if (katEl && !katEl.value.trim()) katEl.value = match.kategoriBab || '';
-  if (statusPajakEl && match.statusPajak) statusPajakEl.value = match.statusPajak;
+  if (statusPajakEl && (match.taxFlag || match.statusPajak)) statusPajakEl.value = (match.taxFlag || match.statusPajak).toUpperCase();
   if (taxEl && !taxEl.value.trim() && match.catatanAuditPajak) taxEl.value = match.catatanAuditPajak;
 }
 
@@ -152,10 +152,7 @@ function openContributeModal(mode = 'ADD_PATTERN', prefill = {}) {
     if (aktEl) aktEl.value = existing.aktivitasInti || '';
     if (konEl) konEl.value = existing.konteksPilihan || '';
     if (statusPajakEl) {
-      const ti = typeof classifyTaxStatus === 'function'
-        ? classifyTaxStatus(existing.statusPajak, existing.catatanAuditPajak)
-        : { status: 'Belum Diverifikasi' };
-      statusPajakEl.value = existing.statusPajak || ti.status || 'Belum Diverifikasi';
+      statusPajakEl.value = String(existing.taxFlag || existing.statusPajak || '').trim().toUpperCase();
     }
     if (taxEl) taxEl.value = existing.catatanAuditPajak || '';
   } else if (mode === 'ADD_ACTIVITY') {
@@ -286,7 +283,7 @@ async function handleContributeSubmit(e) {
     const kodeYYY = (document.getElementById('cKodeYYY')?.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
     const aktivitasInti = (document.getElementById('cAktivitasInti')?.value || '').trim().toUpperCase();
     const konteksPilihan = (document.getElementById('cKonteksPilihan')?.value || '').trim();
-    const statusPajak = (document.getElementById('cStatusPajak')?.value || 'Belum Diverifikasi').trim();
+    const taxFlag = (document.getElementById('cStatusPajak')?.value || '').trim().toUpperCase();
     const catatanAuditPajak = (document.getElementById('cCatatanPajak')?.value || '').trim();
 
     if (!glAccount || !namaGLAccount || !aktivitasInti) {
@@ -308,7 +305,8 @@ async function handleContributeSubmit(e) {
     payload.kodeYYY = kodeYYY;
     payload.aktivitasInti = aktivitasInti;
     payload.konteksPilihan = konteksPilihan;
-    payload.statusPajak = statusPajak;
+    payload.taxFlag = taxFlag;
+    payload.statusPajak = taxFlag;
     payload.catatanAuditPajak = catatanAuditPajak;
   }
 

@@ -14,6 +14,7 @@ const STORAGE_KEYS = {
   PROPOSALS: 'EF_PROPOSALS',
   MASTER_COA: 'EF_MASTER_GL_V4',
   ACTIVITY_CODES: 'EF_ACTIVITY_CODES_V4',
+  TAX_RULES: 'EF_TAX_RULES_V4',
   CONTRIBUTION_HISTORY: 'EF_CONTRIBUTION_HISTORY_V4',
   CONTRIBUTOR_ID: 'EF_CONTRIBUTOR_ID',
   THEME: 'EF_THEME',
@@ -35,6 +36,7 @@ window.appState = {
   masterCoa: [],
   masterCoaTree: null,
   activityCodes: [],
+  taxRules: [],
   contributionHistory: [],
   pendingLocalChanges: [],
   coaLoading: false,
@@ -81,6 +83,7 @@ const StorageManager = {
     window.appState.masterCoa = [];
     window.appState.masterCoaTree = null;
     window.appState.activityCodes = [];
+    window.appState.taxRules = [];
     window.appState.contributionHistory = [];
     window.appState.favorites = [];
     window.appState.recentAccounts = [];
@@ -141,6 +144,27 @@ const StorageManager = {
     if (!key) return;
     try {
       localStorage.setItem(key, JSON.stringify(codes || []));
+    } catch (e) {}
+  },
+
+  // 2B. Referensi Tax Rules UU HPP (Scoped per NPK)
+  loadTaxRules() {
+    const key = this.scopedKey(STORAGE_KEYS.TAX_RULES);
+    if (!key) return [];
+    try {
+      const data = localStorage.getItem(key);
+      const parsed = data ? JSON.parse(data) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  },
+
+  saveTaxRules(rules) {
+    const key = this.scopedKey(STORAGE_KEYS.TAX_RULES);
+    if (!key) return;
+    try {
+      localStorage.setItem(key, JSON.stringify(rules || []));
     } catch (e) {}
   },
 

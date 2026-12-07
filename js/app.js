@@ -195,6 +195,7 @@ function onWorkspaceAuthenticated(session) {
     window.appState.quickRefs = StorageManager.loadQuickRefs();
     window.appState.dailyJournal = StorageManager.loadDailyJournal();
     window.appState.activityCodes = StorageManager.loadActivityCodes();
+    window.appState.taxRules = typeof StorageManager.loadTaxRules === 'function' ? StorageManager.loadTaxRules() : [];
     window.appState.contributionHistory = StorageManager.loadContributionHistory();
     window.appState.pendingLocalChanges = [];
 

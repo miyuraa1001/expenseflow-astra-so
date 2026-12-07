@@ -1129,14 +1129,14 @@
               <div
                 role="tablist"
                 aria-label="Navigasi Tab Book Master COA"
-                class="grid grid-cols-4 md:flex md:items-center gap-1 p-1 md:p-0 rounded-xl md:rounded-none bg-black/[0.04] dark:bg-[#080E1C] md:bg-transparent md:dark:bg-transparent border border-slate-200/60 dark:border-[#28364C] md:border-0 overflow-x-auto no-scrollbar min-w-0"
+                class="flex items-center gap-1 p-1 md:p-0 rounded-xl md:rounded-none bg-black/[0.04] dark:bg-[#080E1C] md:bg-transparent md:dark:bg-transparent border border-slate-200/60 dark:border-[#28364C] md:border-0 overflow-x-auto no-scrollbar min-w-0"
               >
                 <button
                   role="tab"
                   type="button"
                   id="coaBtnViewTable"
                   onclick="setCoaViewMode('table')"
-                  class="book-tab-btn min-h-[38px] md:min-h-[36px] px-1.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 bg-[#2563EB] text-white whitespace-nowrap"
+                  class="book-tab-btn min-h-[38px] md:min-h-[36px] px-2.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 bg-[#2563EB] text-white whitespace-nowrap flex-shrink-0"
                 >
                   <i data-lucide="list" class="w-3.5 h-3.5 hidden sm:inline"></i>
                   <span class="md:hidden">Daftar</span>
@@ -1147,7 +1147,7 @@
                   type="button"
                   id="coaBtnViewTree"
                   onclick="setCoaViewMode('tree')"
-                  class="book-tab-btn min-h-[38px] md:min-h-[36px] px-1.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  class="book-tab-btn min-h-[38px] md:min-h-[36px] px-2.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap flex-shrink-0"
                 >
                   <i data-lucide="git-branch" class="w-3.5 h-3.5 hidden sm:inline"></i>
                   <span>Hierarki</span>
@@ -1157,7 +1157,7 @@
                   type="button"
                   id="coaBtnViewCodes"
                   onclick="setCoaViewMode('codes')"
-                  class="book-tab-btn min-h-[38px] md:min-h-[36px] px-1.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  class="book-tab-btn min-h-[38px] md:min-h-[36px] px-2.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap flex-shrink-0"
                 >
                   <i data-lucide="tag" class="w-3.5 h-3.5 hidden sm:inline"></i>
                   <span>Kode YYY</span>
@@ -1165,9 +1165,20 @@
                 <button
                   role="tab"
                   type="button"
+                  id="coaBtnViewTax"
+                  onclick="setCoaViewMode('tax')"
+                  class="book-tab-btn min-h-[38px] md:min-h-[36px] px-2.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap flex-shrink-0"
+                >
+                  <i data-lucide="scale" class="w-3.5 h-3.5 hidden sm:inline"></i>
+                  <span class="md:hidden">Pajak</span>
+                  <span class="hidden md:inline">Pajak UU HPP</span>
+                </button>
+                <button
+                  role="tab"
+                  type="button"
                   id="coaBtnViewHistory"
                   onclick="setCoaViewMode('history')"
-                  class="book-tab-btn min-h-[38px] md:min-h-[36px] px-1.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  class="book-tab-btn min-h-[38px] md:min-h-[36px] px-2.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap flex-shrink-0"
                 >
                   <i data-lucide="history" class="w-3.5 h-3.5 hidden sm:inline"></i>
                   <span>Riwayat</span>
@@ -1279,6 +1290,19 @@
                 <button type="button" onclick="setCoaBabFilter('PERLU_KODE')" id="coaBabPill-PERLU_KODE" class="coa-bab-pill ef-btn-press min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-semibold border book-surface-muted text-amber-600 dark:text-[#FBBF24] hover:border-amber-400/50 whitespace-nowrap">
                   <span class="inline-block w-1.5 h-1.5 rounded-full bg-[#FBBF24] mr-1.5 align-middle"></span>Perlu Kode YYY
                 </button>
+                <select
+                  id="coaTaxFilterSelect"
+                  onchange="setCoaTaxFilter(this.value)"
+                  aria-label="Filter Status Pajak UU HPP"
+                  class="min-h-[36px] px-2.5 py-1.5 rounded-xl text-[11px] font-semibold glass-input border book-surface-muted text-slate-700 dark:text-slate-200 focus:outline-none whitespace-nowrap flex-shrink-0"
+                >
+                  <option value="ALL">Semua Pajak</option>
+                  <option value="POTENSI_PPH_23">Potensi PPh 23</option>
+                  <option value="POTENSI_PPH_21">Potensi PPh 21</option>
+                  <option value="POTENSI_PPH_4_2">Potensi PPh 4(2) Final</option>
+                  <option value="NON_OBJEK_PPH">Non-Objek PPh</option>
+                  <option value="UNVERIFIED">Belum Diverifikasi</option>
+                </select>
               </div>
             </div>
           </div>
@@ -1762,14 +1786,13 @@ function doGet(e) {
               <input id="cKodeYYY" type="text" maxlength="3" list="contribYyyDatalist" oninput="updateContribBphPreview()" placeholder="CAF" class="w-full glass-input font-mono font-bold uppercase text-center px-2.5 py-2 rounded-xl focus:outline-none text-blue-600 dark:text-blue-400">
             </div>
             <div class="sm:col-span-4">
-              <label for="cStatusPajak" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Status Pajak</label>
+              <label for="cStatusPajak" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Status Pajak (Tax Flag UU HPP)</label>
               <select id="cStatusPajak" class="w-full glass-input px-3 py-2 rounded-xl focus:outline-none">
-                <option value="Belum Diverifikasi">Belum Diverifikasi</option>
-                <option value="Objek PPh 23">Objek PPh 23</option>
-                <option value="Objek PPh 21">Objek PPh 21</option>
-                <option value="Objek PPh 4(2) Final">Objek PPh 4(2) Final</option>
-                <option value="Potensi PPh (Cek Vendor)">Potensi PPh (Cek Vendor)</option>
-                <option value="Bukan Objek PPh">Bukan Objek PPh</option>
+                <option value="">Belum Diverifikasi</option>
+                <option value="POTENSI_PPH_23">POTENSI_PPH_23 · PPh Pasal 23</option>
+                <option value="POTENSI_PPH_21">POTENSI_PPH_21 · PPh Pasal 21</option>
+                <option value="POTENSI_PPH_4_2">POTENSI_PPH_4_2 · PPh 4(2) Final</option>
+                <option value="NON_OBJEK_PPH">NON_OBJEK_PPH · Bukan Objek PPh</option>
               </select>
             </div>
           </div>

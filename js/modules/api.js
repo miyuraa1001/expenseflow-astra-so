@@ -10,6 +10,7 @@ const SPREADSHEET_ID = '1wLDVXInlhwaaFr9Hs7uIN2VuPlwIkKED2G9ejFn7Tik';
 const SHEET_MASTER_GL = 'Master GL Reference';
 const SHEET_ACTIVITY_CODES = 'Referensi Kode Aktivitas';
 const SHEET_HISTORY_LOG = 'Log_Kontribusi_BPH';
+const SHEET_TAX_RULES = 'Tax_Rules_UU_HPP';
 
 function buildGvizUrl(sheetName) {
   return `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&headers=1&sheet=${encodeURIComponent(sheetName)}`;
@@ -138,11 +139,33 @@ async function fetchGvizTable(sheetName) {
 }
 
 async function fetchDirectGvizAll() {
-  const [glRows, actRows, logRows] = await Promise.all([
+  const [glRows, actRows, logRows, taxRows] = await Promise.all([
     fetchGvizTable(SHEET_MASTER_GL),
     fetchGvizTable(SHEET_ACTIVITY_CODES),
-    fetchGvizTable(SHEET_HISTORY_LOG)
+    fetchGvizTable(SHEET_HISTORY_LOG),
+    fetchGvizTable(SHEET_TAX_RULES)
   ]);
+
+  let taxRules = [];
+  const taxRuleMap = {};
+  if (Array.isArray(taxRows) && taxRows.length > 0) {
+    taxRows.forEach((r, idx) => {
+      const c = r.c || [];
+      const taxFlag = cleanCellVal(c[0]).toUpperCase();
+      if (!taxFlag || taxFlag === 'TAX_FLAG') return;
+      const ruleObj = {
+        rowNumber: idx + 2,
+        taxFlag,
+        jenisPajak: cleanCellVal(c[1]),
+        tarifPersentase: cleanCellVal(c[2]),
+        rumusCaraHitung: cleanCellVal(c[3]),
+        dasarHukum: cleanCellVal(c[4]),
+        ketentuanCaraPotong: cleanCellVal(c[5])
+      };
+      taxRules.push(ruleObj);
+      taxRuleMap[taxFlag] = ruleObj;
+    });
+  }
 
   let masterGL = null;
   if (Array.isArray(glRows) && glRows.length > 0) {
@@ -158,6 +181,9 @@ async function fetchDirectGvizAll() {
       const statusKode = cleanCellVal(c[5]) || (kodeYYY.length === 3 ? 'LENGKAP' : 'PERLU_KODE_YYY');
       const skorRaw = parseInt(cleanCellVal(c[11]).replace(/[^0-9]/g, ''), 10);
 
+      const taxFlag = cleanCellVal(c[12]).toUpperCase();
+      const matchedRule = taxFlag ? (taxRuleMap[taxFlag] || null) : null;
+
       masterGL.push({
         rowNumber: idx + 2,
         idPola,
@@ -172,7 +198,13 @@ async function fetchDirectGvizAll() {
         contohBPHRiil: cleanCellVal(c[9]),
         catatanAuditPajak: cleanCellVal(c[10]),
         skorPopularitas: isNaN(skorRaw) ? 0 : skorRaw,
-        statusPajak: cleanCellVal(c[12])
+        taxFlag,
+        statusPajak: taxFlag,
+        jenisPajak: cleanCellVal(c[13]) || (matchedRule ? matchedRule.jenisPajak : ''),
+        tarifPersentase: cleanCellVal(c[14]) || (matchedRule ? matchedRule.tarifPersentase : ''),
+        rumusCaraHitung: cleanCellVal(c[15]) || (matchedRule ? matchedRule.rumusCaraHitung : ''),
+        dasarHukum: cleanCellVal(c[16]) || (matchedRule ? matchedRule.dasarHukum : ''),
+        ketentuanCaraPotong: cleanCellVal(c[17]) || (matchedRule ? matchedRule.ketentuanCaraPotong : '')
       });
     });
   }
@@ -220,13 +252,17 @@ async function fetchDirectGvizAll() {
     }
   }
 
-  return { masterGL, activityCodes, historyLogs };
+  return { masterGL, activityCodes, historyLogs, taxRules };
 }
 
 /**
- * Terapkan seluruh data 3-sheet ke state aplikasi, cache lokal, dan refresh semua tampilan
+ * Terapkan seluruh data 4-sheet (Master GL, Kode YYY, Tax Rules UU HPP, Audit History)
  */
-function applyDatabaseSnapshot(masterGL, activityCodes, historyLogs) {
+function applyDatabaseSnapshot(masterGL, activityCodes, historyLogs, taxRules) {
+  if (Array.isArray(taxRules) && taxRules.length > 0) {
+    window.appState.taxRules = taxRules;
+    if (typeof StorageManager.saveTaxRules === 'function') StorageManager.saveTaxRules(taxRules);
+  }
   if (Array.isArray(masterGL) && masterGL.length > 0) {
     window.appState.masterGL = masterGL;
     window.appState.masterCoa = masterGL;
@@ -329,7 +365,7 @@ async function fetchFromGoogleSheets(showNotification = true, forceSync = false)
             return;
           }
           if (json && json.status === 'success' && Array.isArray(json.masterGL) && json.masterGL.length > 0) {
-            applyDatabaseSnapshot(json.masterGL, json.activityCodes, json.recentHistory);
+            applyDatabaseSnapshot(json.masterGL, json.activityCodes, json.recentHistory, json.taxRules);
             synced = true;
             syncSource = 'gas';
           }
@@ -343,7 +379,7 @@ async function fetchFromGoogleSheets(showNotification = true, forceSync = false)
     if (!synced) {
       const gviz = await fetchDirectGvizAll();
       if (gviz.masterGL && gviz.masterGL.length > 0) {
-        applyDatabaseSnapshot(gviz.masterGL, gviz.activityCodes, gviz.historyLogs);
+        applyDatabaseSnapshot(gviz.masterGL, gviz.activityCodes, gviz.historyLogs, gviz.taxRules);
         synced = true;
         syncSource = 'gviz';
         syncErrorMsg = '';

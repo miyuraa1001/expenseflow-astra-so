@@ -9,10 +9,11 @@
  */
 
 const coaViewState = {
-  mode: 'table',                  // 'table' (Daftar Referensi) | 'tree' | 'codes' | 'history'
+  mode: 'table',                  // 'table' (Daftar Referensi) | 'tree' | 'codes' | 'tax' | 'history'
   mobilePresentation: 'cards',    // 'cards' (default mobile) | 'table' (optional)
   keyword: '',
   activeBab: 'ALL',               // 'ALL' | '700' | '710' | '720' | 'PERLU_KODE'
+  activeTaxFilter: 'ALL',         // 'ALL' | 'POTENSI_PPH_23' | 'POTENSI_PPH_21' | 'POTENSI_PPH_4_2' | 'NON_OBJEK_PPH' | 'UNVERIFIED'
   page: 1,
   pageSize: 25,
   codesLimit: 36,
@@ -26,6 +27,7 @@ const coaViewState = {
     table: 0,
     tree: 0,
     codes: 0,
+    tax: 0,
     history: 0
   },
   expandedTreeNodes: new Set(['bab_700']),
@@ -109,16 +111,25 @@ function getContributorLookupByTarget() {
   return map;
 }
 
+function matchesTaxFilter(row, taxFilter) {
+  if (!taxFilter || taxFilter === 'ALL') return true;
+  const flag = String(row.taxFlag || row.statusPajak || '').trim().toUpperCase();
+  if (taxFilter === 'UNVERIFIED') return !flag;
+  return flag === taxFilter;
+}
+
 function filterCoaPatterns(rawList, keyword, babFilter) {
   const kw = (keyword || '').toLowerCase().trim();
   const kwDigits = kw.replace(/[^0-9]/g, '');
   const contribMap = kw ? getContributorLookupByTarget() : null;
+  const taxFilter = coaViewState.activeTaxFilter || 'ALL';
 
   return rawList.filter(row => {
     if (!matchesBabFilter(row, babFilter)) return false;
+    if (!matchesTaxFilter(row, taxFilter)) return false;
     if (!kw) return true;
 
-    const hay = `${row.idPola} ${row.glAccount} ${row.namaGLAccount} ${row.kategoriBab} ${row.kodeYYY} ${row.statusKode} ${row.aktivitasInti} ${row.konteksPilihan} ${row.templateBPH} ${row.contohBPHRiil} ${row.catatanAuditPajak}`.toLowerCase();
+    const hay = `${row.idPola} ${row.glAccount} ${row.namaGLAccount} ${row.kategoriBab} ${row.kodeYYY} ${row.statusKode} ${row.aktivitasInti} ${row.konteksPilihan} ${row.templateBPH} ${row.contohBPHRiil} ${row.catatanAuditPajak} ${row.taxFlag || ''} ${row.jenisPajak || ''} ${row.dasarHukum || ''}`.toLowerCase();
     if (hay.includes(kw)) return true;
     if (kwDigits.length >= 3 && String(row.glAccount || '').includes(kwDigits)) return true;
 
@@ -231,6 +242,8 @@ function renderCoaView() {
 
   if (coaViewState.mode === 'codes') {
     renderActivityCodesView(container, coaViewState.keyword);
+  } else if (coaViewState.mode === 'tax') {
+    renderTaxRulesView(container, coaViewState.keyword);
   } else if (coaViewState.mode === 'history') {
     renderContributionHistoryView(container, coaViewState.keyword);
   } else if (coaViewState.mode === 'tree') {
@@ -341,7 +354,7 @@ function buildSmartListCardsHtml(items) {
     const safeGl = escCoaHtml(row.glAccount).replace(/'/g, "\\'");
     const hasYyy = row.kodeYYY && row.kodeYYY.length === 3;
     const taxInfo = typeof classifyTaxStatus === 'function'
-      ? classifyTaxStatus(row.statusPajak, row.catatanAuditPajak)
+      ? classifyTaxStatus(row)
       : { level: 'unverified', label: 'Belum Diverifikasi', badgeClass: '', icon: 'help-circle', hasExplicitStatus: false };
 
     const yyyPill = hasYyy
@@ -349,7 +362,7 @@ function buildSmartListCardsHtml(items) {
       : `<button type="button" onclick="event.stopPropagation(); openEditPatternModal('${safeId}')" class="ef-btn-press px-2 py-0.5 rounded-md font-mono font-bold text-[10px] bg-amber-500/15 text-amber-700 dark:text-[#FBBF24] border border-amber-500/30">+ Isi YYY</button>`;
 
     const taxPill = taxInfo.hasExplicitStatus
-      ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${taxInfo.badgeClass}">${taxInfo.level === 'objek' || taxInfo.level === 'potensi' ? `<i data-lucide="${taxInfo.icon}" class="w-3 h-3"></i>` : ''}${escCoaHtml(taxInfo.label)}</span>`
+      ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${taxInfo.badgeClass}">${taxInfo.level !== 'non_objek' && taxInfo.level !== 'unverified' ? `<i data-lucide="${taxInfo.icon}" class="w-3 h-3"></i>` : ''}${escCoaHtml(taxInfo.label)}</span>`
       : '';
 
     return `
@@ -438,7 +451,7 @@ function buildEnterpriseTableHtml(items) {
       ? getActivityCodeDescription(row.kodeYYY)
       : '';
     const taxInfo = typeof classifyTaxStatus === 'function'
-      ? classifyTaxStatus(row.statusPajak, row.catatanAuditPajak)
+      ? classifyTaxStatus(row)
       : { level: 'unverified', label: 'Belum Diverifikasi', badgeClass: '', hasExplicitStatus: false };
 
     const yyyCell = hasYyy
@@ -446,7 +459,7 @@ function buildEnterpriseTableHtml(items) {
       : `<button type="button" onclick="event.stopPropagation(); openEditPatternModal('${safeId}')" class="ef-btn-press px-2 py-0.5 rounded-md font-mono font-bold text-[10px] bg-amber-500/15 text-amber-700 dark:text-[#FBBF24] border border-amber-500/30 whitespace-nowrap">+ Isi YYY</button>`;
 
     const taxCell = taxInfo.hasExplicitStatus
-      ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap border ${taxInfo.badgeClass}" title="${escCoaHtml(taxInfo.note || taxInfo.label)}">${escCoaHtml(taxInfo.label)}</span>`
+      ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap border ${taxInfo.badgeClass}" title="${escCoaHtml(taxInfo.tarifPersentase || taxInfo.note || taxInfo.label)}">${escCoaHtml(taxInfo.label)}</span>`
       : `<span class="text-slate-400 text-[10px] font-mono" title="Belum diverifikasi — cek ke tim Tax/ADH">Belum Dicek</span>`;
 
     return `
@@ -837,7 +850,99 @@ function searchPatternsByYyy(kodeYYY) {
 }
 
 /**
- * TAB 4: RIWAYAT KONTRIBUSI (Log_Kontribusi_BPH — Nama & NPK)
+ * TAB 4: PANDUAN PAJAK UU HPP (Langsung dari tab Tax_Rules_UU_HPP)
+ */
+function renderTaxRulesView(container, filterKeyword = '') {
+  const rules = Array.isArray(window.appState.taxRules) ? window.appState.taxRules : [];
+  const masterList = getActiveCoaFlatList();
+  const kw = (filterKeyword || '').toLowerCase().trim();
+
+  const countByFlag = {};
+  masterList.forEach(r => {
+    const f = String(r.taxFlag || r.statusPajak || '').trim().toUpperCase();
+    if (f) countByFlag[f] = (countByFlag[f] || 0) + 1;
+  });
+
+  const filtered = rules.filter(rule => {
+    if (!kw) return true;
+    const hay = `${rule.taxFlag} ${rule.jenisPajak} ${rule.tarifPersentase} ${rule.rumusCaraHitung} ${rule.dasarHukum} ${rule.ketentuanCaraPotong}`.toLowerCase();
+    return hay.includes(kw);
+  });
+
+  setBookResultCounter(`${filtered.length} aturan pajak UU HPP`);
+
+  if (filtered.length === 0) {
+    container.innerHTML = `
+      <div class="p-8 text-center book-surface rounded-[16px] space-y-2">
+        <p class="text-sm font-bold text-slate-800 dark:text-white">Aturan Pajak Belum Termuat</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Klik tombol Sinkron untuk memuat tab <code>Tax_Rules_UU_HPP</code> dari Google Sheets.</p>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      ${filtered.map(rule => {
+        const ti = typeof classifyTaxStatus === 'function' ? classifyTaxStatus(rule) : { label: rule.taxFlag, badgeClass: '', steps: [] };
+        const matchedCount = countByFlag[rule.taxFlag] || 0;
+        const safeFlag = escCoaHtml(rule.taxFlag).replace(/'/g, "\\'");
+        const steps = typeof parseTaxSteps === 'function' ? parseTaxSteps(rule.ketentuanCaraPotong) : [];
+
+        return `
+          <article class="book-surface rounded-[16px] p-4 space-y-3 flex flex-col justify-between">
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-2 flex-wrap">
+                <div class="space-y-1 min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border ${ti.badgeClass}">${escCoaHtml(ti.label)}</span>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-mono book-surface-muted text-slate-500 dark:text-slate-400">${escCoaHtml(rule.taxFlag)}</span>
+                  </div>
+                  <h3 class="text-sm font-bold text-slate-900 dark:text-white leading-snug">${escCoaHtml(rule.jenisPajak)}</h3>
+                </div>
+                <button type="button" onclick="filterBookByTaxFlag('${safeFlag}')" class="ef-btn-press px-2.5 py-1.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-[#60A5FA] border border-blue-500/20 text-[11px] font-semibold whitespace-nowrap flex-shrink-0">
+                  ${matchedCount} Pola →
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 gap-2">
+                <div class="p-2.5 rounded-xl book-surface-muted space-y-0.5">
+                  <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Tarif Persentase</span>
+                  <p class="text-xs font-semibold text-slate-800 dark:text-slate-100 leading-snug">${escCoaHtml(rule.tarifPersentase || '-')}</p>
+                </div>
+                <div class="p-2.5 rounded-xl book-surface-muted space-y-0.5">
+                  <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Rumus Cara Hitung</span>
+                  <p class="font-mono text-[11px] font-semibold text-blue-700 dark:text-[#60A5FA] leading-snug">${escCoaHtml(rule.rumusCaraHitung || '-')}</p>
+                </div>
+              </div>
+
+              ${steps.length > 0 ? `
+                <div class="space-y-1.5">
+                  <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Ketentuan &amp; Cara Potong (Coretax DJP)</span>
+                  <ol class="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    ${steps.map((st, idx) => `
+                      <li class="flex items-start gap-2">
+                        <span class="w-4 h-4 rounded-full bg-blue-500/12 text-blue-600 dark:text-[#60A5FA] font-mono text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">${idx + 1}</span>
+                        <span>${escCoaHtml(st)}</span>
+                      </li>
+                    `).join('')}
+                  </ol>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="pt-2.5 border-t border-slate-200/60 dark:border-[#28364C] flex items-center justify-between gap-2 flex-wrap text-[10px] text-slate-400">
+              <span class="font-mono leading-snug">Dasar Hukum: ${escCoaHtml(rule.dasarHukum || '-')}</span>
+            </div>
+          </article>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+/**
+ * TAB 5: RIWAYAT KONTRIBUSI (Log_Kontribusi_BPH — Nama & NPK)
  */
 function renderContributionHistoryView(container, filterKeyword = '') {
   const logs = Array.isArray(window.appState.contributionHistory) ? window.appState.contributionHistory : [];
@@ -1063,33 +1168,106 @@ function openBookDetailPanel(idPolaOrGl) {
         </div>
       </div>
 
-      <!-- Informasi Pajak / Audit & Konteks Pilihan -->
-      <div class="p-3.5 rounded-xl book-surface-muted space-y-2">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Status Pajak &amp; Audit</span>
-          ${(() => {
-            const ti = typeof classifyTaxStatus === 'function'
-              ? classifyTaxStatus(row.statusPajak, row.catatanAuditPajak)
-              : { label: 'Belum Diverifikasi', badgeClass: 'bg-slate-500/10 text-slate-500 border-slate-500/20', note: '' };
-            return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${ti.badgeClass}">${escCoaHtml(ti.label)}</span>`;
-          })()}
-        </div>
-        ${(() => {
-          const ti = typeof classifyTaxStatus === 'function'
-            ? classifyTaxStatus(row.statusPajak, row.catatanAuditPajak)
-            : { note: '' };
-          return ti.note
-            ? `<p class="text-xs font-medium text-slate-700 dark:text-slate-200 leading-relaxed break-words">${escCoaHtml(ti.note)}</p>`
-            : '';
-        })()}
-        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed break-words">
-          ${escCoaHtml(row.konteksPilihan || 'Tidak ada keterangan konteks tambahan pada database.')}
-        </p>
-        <p class="text-[10px] text-slate-400 leading-snug border-t border-slate-200/50 dark:border-white/5 pt-2">
-          Status pajak mengacu pada Master referensi. Pastikan kembali jenis jasa, status vendor (OP/Badan), dan faktur sebelum pemotongan PPh.
-        </p>
-        ${row.skorPopularitas ? `<p class="text-[10px] font-mono text-slate-400">Frekuensi penggunaan SAP: ${row.skorPopularitas}x</p>` : ''}
-      </div>
+      <!-- Panduan Pajak UU HPP & Simulasi Potong PPh -->
+      ${(() => {
+        const ti = typeof classifyTaxStatus === 'function'
+          ? classifyTaxStatus(row)
+          : { label: 'Belum Diverifikasi', badgeClass: 'bg-slate-500/10 text-slate-500 border-slate-500/20', steps: [], canSimulate: false, hasDetailedGuide: false };
+        const safeFlag = escCoaHtml(ti.taxFlag || '').replace(/'/g, "\\'");
+
+        return `
+          <div class="p-3.5 rounded-xl book-surface-muted space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Panduan Pajak (UU HPP)</span>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${ti.badgeClass}">${escCoaHtml(ti.label)}</span>
+            </div>
+
+            ${ti.jenisPajak ? `<p class="text-xs font-bold text-slate-900 dark:text-white leading-snug">${escCoaHtml(ti.jenisPajak)}</p>` : ''}
+
+            ${ti.hasDetailedGuide ? `
+              <div class="grid grid-cols-1 gap-2">
+                ${ti.tarifPersentase ? `
+                  <div class="p-2.5 rounded-lg book-surface space-y-0.5">
+                    <span class="text-[10px] font-mono uppercase text-slate-400">Tarif</span>
+                    <p class="text-[11px] font-semibold text-slate-800 dark:text-slate-100 leading-snug">${escCoaHtml(ti.tarifPersentase)}</p>
+                  </div>
+                ` : ''}
+                ${ti.rumusCaraHitung ? `
+                  <div class="p-2.5 rounded-lg book-surface space-y-0.5">
+                    <span class="text-[10px] font-mono uppercase text-slate-400">Rumus Cara Hitung</span>
+                    <p class="font-mono text-[11px] font-semibold text-blue-700 dark:text-[#60A5FA] leading-snug">${escCoaHtml(ti.rumusCaraHitung)}</p>
+                  </div>
+                ` : ''}
+              </div>
+
+              ${ti.canSimulate ? `
+                <div class="p-3 rounded-xl book-surface border border-blue-500/20 space-y-2">
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-blue-600 dark:text-[#60A5FA]">Simulasi Hitung Cepat PPh</span>
+                    ${ti.taxFlag === 'POTENSI_PPH_23' ? `
+                      <label class="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+                        <input id="bookTaxSimPp55" type="checkbox" onchange="updateBookTaxSim('${safeFlag}')" class="rounded">
+                        <span>Suket PP 55 (0,5%)</span>
+                      </label>
+                    ` : ''}
+                  </div>
+                  <input
+                    id="bookTaxSimInput"
+                    type="text"
+                    inputmode="numeric"
+                    oninput="updateBookTaxSim('${safeFlag}')"
+                    placeholder="Masukkan nominal DPP / Bruto (cth: 5000000)"
+                    class="w-full glass-input font-mono text-xs px-3 py-2 rounded-lg focus:outline-none"
+                  >
+                  <div id="bookTaxSimResult" class="hidden grid grid-cols-2 gap-2 pt-1 text-xs">
+                    <div class="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20">
+                      <span class="block text-[10px] text-slate-400">Estimasi PPh Dipotong</span>
+                      <strong id="bookTaxSimPph" class="font-mono text-rose-600 dark:text-rose-400">Rp 0</strong>
+                    </div>
+                    <div class="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
+                      <span class="block text-[10px] text-slate-400">Net Dibayar ke Vendor</span>
+                      <strong id="bookTaxSimNet" class="font-mono text-emerald-700 dark:text-[#34D399]">Rp 0</strong>
+                    </div>
+                  </div>
+                </div>
+              ` : ''}
+
+              ${ti.steps && ti.steps.length > 0 ? `
+                <details class="group">
+                  <summary class="text-[11px] font-semibold text-blue-600 dark:text-[#60A5FA] cursor-pointer select-none list-none flex items-center justify-between py-1">
+                    <span>Ketentuan &amp; Cara Potong (${ti.steps.length} langkah)</span>
+                    <span class="text-[10px] font-mono opacity-75">Lihat ▾</span>
+                  </summary>
+                  <ol class="mt-1.5 space-y-1.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                    ${ti.steps.map((st, idx) => `
+                      <li class="flex items-start gap-2">
+                        <span class="w-4 h-4 rounded-full bg-blue-500/12 text-blue-600 dark:text-[#60A5FA] font-mono text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">${idx + 1}</span>
+                        <span>${escCoaHtml(st)}</span>
+                      </li>
+                    `).join('')}
+                  </ol>
+                </details>
+              ` : ''}
+
+              ${ti.dasarHukum ? `<p class="text-[10px] font-mono text-slate-400 leading-snug">Dasar Hukum: ${escCoaHtml(ti.dasarHukum)}</p>` : ''}
+            ` : `
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                Status pajak baris ini belum terisi di Master. Verifikasi ke tim Tax/ADH sebelum pemotongan PPh.
+              </p>
+            `}
+
+            ${ti.note ? `<p class="text-[11px] text-slate-500 dark:text-slate-400">Catatan Audit: <strong class="text-slate-700 dark:text-slate-200">${escCoaHtml(ti.note)}</strong></p>` : ''}
+
+            <div class="pt-2 border-t border-slate-200/50 dark:border-white/5 space-y-1">
+              <span class="text-[10px] font-mono uppercase text-slate-400">Konteks Pilihan</span>
+              <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed break-words">
+                ${escCoaHtml(row.konteksPilihan || 'Tidak ada keterangan konteks tambahan pada database.')}
+              </p>
+              ${row.skorPopularitas ? `<p class="text-[10px] font-mono text-slate-400">Frekuensi penggunaan SAP: ${row.skorPopularitas}x</p>` : ''}
+            </div>
+          </div>
+        `;
+      })()}
 
       <!-- Catatan Pribadi Terkait -->
       <div class="p-3.5 rounded-xl book-surface-muted space-y-2">
@@ -1201,6 +1379,7 @@ function setCoaViewMode(mode) {
     { key: 'table', id: 'coaBtnViewTable' },
     { key: 'tree', id: 'coaBtnViewTree' },
     { key: 'codes', id: 'coaBtnViewCodes' },
+    { key: 'tax', id: 'coaBtnViewTax' },
     { key: 'history', id: 'coaBtnViewHistory' }
   ];
 
@@ -1208,9 +1387,9 @@ function setCoaViewMode(mode) {
     const btn = document.getElementById(m.id);
     if (!btn) return;
     if (m.key === mode) {
-      btn.className = 'book-tab-btn min-h-[38px] md:min-h-[36px] px-1.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 bg-[#2563EB] text-white whitespace-nowrap';
+      btn.className = 'book-tab-btn min-h-[38px] md:min-h-[36px] px-2.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 bg-[#2563EB] text-white whitespace-nowrap flex-shrink-0';
     } else {
-      btn.className = 'book-tab-btn min-h-[38px] md:min-h-[36px] px-1.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap';
+      btn.className = 'book-tab-btn min-h-[38px] md:min-h-[36px] px-2.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap flex-shrink-0';
     }
   });
 
@@ -1252,6 +1431,45 @@ function toggleBookColumnMenu() {
 function toggleBookColumn(colKey, visible) {
   coaViewState.visibleCols[colKey] = Boolean(visible);
   renderCoaView();
+}
+
+function setCoaTaxFilter(taxFlag) {
+  coaViewState.activeTaxFilter = taxFlag || 'ALL';
+  coaViewState.page = 1;
+  const sel = document.getElementById('coaTaxFilterSelect');
+  if (sel && sel.value !== coaViewState.activeTaxFilter) {
+    sel.value = coaViewState.activeTaxFilter;
+  }
+  renderCoaView();
+}
+
+function filterBookByTaxFlag(taxFlag) {
+  coaViewState.activeBab = 'ALL';
+  coaViewState.activeTaxFilter = taxFlag || 'ALL';
+  coaViewState.page = 1;
+  const sel = document.getElementById('coaTaxFilterSelect');
+  if (sel) sel.value = coaViewState.activeTaxFilter;
+  setCoaViewMode('table');
+}
+
+function updateBookTaxSim(taxFlag) {
+  const inputEl = document.getElementById('bookTaxSimInput');
+  const pp55El = document.getElementById('bookTaxSimPp55');
+  const resBox = document.getElementById('bookTaxSimResult');
+  const pphEl = document.getElementById('bookTaxSimPph');
+  const netEl = document.getElementById('bookTaxSimNet');
+  if (!inputEl || !resBox || typeof calculateTaxSimulation !== 'function') return;
+
+  const rawDigits = String(inputEl.value || '').replace(/[^0-9]/g, '');
+  if (!rawDigits) {
+    resBox.classList.add('hidden');
+    return;
+  }
+  const sim = calculateTaxSimulation(taxFlag, rawDigits, Boolean(pp55El && pp55El.checked));
+  const fmt = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+  if (pphEl) pphEl.textContent = fmt(sim.pph);
+  if (netEl) netEl.textContent = fmt(sim.net);
+  resBox.classList.remove('hidden');
 }
 
 function setCoaBabFilter(bab) {
@@ -1426,6 +1644,9 @@ window.setBookMobilePresentation = setBookMobilePresentation;
 window.toggleBookColumnMenu = toggleBookColumnMenu;
 window.toggleBookColumn = toggleBookColumn;
 window.setCoaBabFilter = setCoaBabFilter;
+window.setCoaTaxFilter = setCoaTaxFilter;
+window.filterBookByTaxFlag = filterBookByTaxFlag;
+window.updateBookTaxSim = updateBookTaxSim;
 window.handleCoaSearchInput = handleCoaSearchInput;
 window.clearCoaSearchFilter = clearCoaSearchFilter;
 window.filterCoaTree = filterCoaTree;

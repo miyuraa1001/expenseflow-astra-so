@@ -370,7 +370,8 @@ function getAllLeafAccounts() {
     const detail = item.konteksPilihan || '';
     const templateBPH = item.templateBPH || '';
     const example = item.contohBPHRiil || '';
-    const statusPajak = item.statusPajak || '';
+    const taxFlag = String(item.taxFlag || item.statusPajak || '').trim().toUpperCase();
+    const statusPajak = taxFlag;
     const tax = item.catatanAuditPajak || '';
 
     return {
@@ -386,8 +387,14 @@ function getAllLeafAccounts() {
       detail,
       templateBPH,
       example,
+      taxFlag,
       statusPajak,
       tax,
+      jenisPajak: item.jenisPajak || '',
+      tarifPersentase: item.tarifPersentase || '',
+      rumusCaraHitung: item.rumusCaraHitung || '',
+      dasarHukum: item.dasarHukum || '',
+      ketentuanCaraPotong: item.ketentuanCaraPotong || '',
       skorPopularitas: Number(item.skorPopularitas) || 0,
       color,
       // Pre-computed lowercase fields untuk zero-allocation keystroke scoring
@@ -777,7 +784,7 @@ function buildSearchResultCardHtml(item, idx) {
   const isActive = idx === searchState.activeIndex;
   const hasValidYyy = item.kodeYYY.length === 3;
   const taxInfo = typeof classifyTaxStatus === 'function'
-    ? classifyTaxStatus(item.statusPajak, item.tax)
+    ? classifyTaxStatus(item)
     : { hasExplicitStatus: false, label: '', badgeClass: '' };
   const showTaxBadge = taxInfo.hasExplicitStatus;
   const taxBadgeCls = taxInfo.badgeClass;
@@ -1161,7 +1168,7 @@ function renderBphGeneratorShell() {
     ? getActivityCodeDescription(bphGenState.kodeYYY)
     : '';
   const taxInfo = typeof classifyTaxStatus === 'function'
-    ? classifyTaxStatus(acc.statusPajak, acc.catatanAuditPajak || acc.tax)
+    ? classifyTaxStatus(acc)
     : { hasExplicitStatus: false, label: '', badgeClass: '' };
   const safeCodeJs = escSearchHtml(acc.code).replace(/'/g, "\\'");
   const safeIdJs = escSearchHtml(acc.idPola || '').replace(/'/g, "\\'");

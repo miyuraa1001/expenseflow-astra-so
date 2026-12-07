@@ -274,6 +274,7 @@ async function executeSafeCoaCacheReset() {
     const scopedKeys = [
       StorageManager.scopedKey(window.STORAGE_KEYS.MASTER_COA),
       StorageManager.scopedKey(window.STORAGE_KEYS.ACTIVITY_CODES),
+      StorageManager.scopedKey(window.STORAGE_KEYS.TAX_RULES),
       StorageManager.scopedKey(window.STORAGE_KEYS.CONTRIBUTION_HISTORY),
       StorageManager.scopedKey(window.STORAGE_KEYS.LAST_SYNC_AT)
     ];
@@ -305,113 +306,188 @@ async function executeSafeCoaCacheReset() {
 }
 
 /**
- * Standar 6 Kategori Status Pajak (Opsi B: Kolom M `Status_Pajak` + Kolom K `Catatan_Audit_Pajak`)
- * Aturan Audit: Kosong / belum diisi TIDAK PERNAH dianggap "Bukan Objek PPh".
+ * Standar Tax_Flag & Panduan Pajak UU HPP (Sinkron dengan tab Tax_Rules_UU_HPP & kolom M-R Master GL Reference)
+ * Aturan Audit: Baris tanpa Tax_Flag TIDAK PERNAH diklaim sebagai "Bukan Objek PPh".
  */
-const OFFICIAL_TAX_STATUSES = [
-  'Belum Diverifikasi',
-  'Objek PPh 23',
-  'Objek PPh 21',
-  'Objek PPh 4(2) Final',
-  'Potensi PPh (Cek Vendor)',
-  'Bukan Objek PPh'
+const OFFICIAL_TAX_FLAGS = [
+  { flag: '', label: 'Belum Diverifikasi', shortLabel: 'Belum Dicek' },
+  { flag: 'POTENSI_PPH_23', label: 'Potensi PPh 23', shortLabel: 'PPh 23' },
+  { flag: 'POTENSI_PPH_21', label: 'Potensi PPh 21', shortLabel: 'PPh 21' },
+  { flag: 'POTENSI_PPH_4_2', label: 'Potensi PPh 4(2) Final', shortLabel: 'PPh 4(2)' },
+  { flag: 'NON_OBJEK_PPH', label: 'Non-Objek PPh', shortLabel: 'Non-Objek' }
 ];
 
-function classifyTaxStatus(statusPajak = '', catatanAuditPajak = '') {
-  const rawStatus = String(statusPajak || '').trim();
-  const rawNote = String(catatanAuditPajak || '').trim();
+function getTaxRuleByFlag(flag) {
+  const up = String(flag || '').trim().toUpperCase();
+  if (!up) return null;
+  const rules = Array.isArray(window.appState?.taxRules) ? window.appState.taxRules : [];
+  return rules.find(r => String(r.taxFlag || '').toUpperCase() === up) || null;
+}
+
+function parseTaxSteps(ketentuanStr) {
+  const text = String(ketentuanStr || '').trim();
+  if (!text) return [];
+  const parts = text.split(/(?:^|\s)(?=\d+\.\s)/).map(s => s.replace(/^\d+\.\s*/, '').trim()).filter(Boolean);
+  return parts.length > 0 ? parts : [text];
+}
+
+function classifyTaxStatus(statusOrRow = '', catatanAuditPajak = '') {
+  let rawFlag = '';
+  let rawNote = '';
+  let rowObj = null;
+
+  if (statusOrRow && typeof statusOrRow === 'object') {
+    rowObj = statusOrRow;
+    rawFlag = String(rowObj.taxFlag || rowObj.statusPajak || '').trim();
+    rawNote = String(rowObj.catatanAuditPajak || rowObj.tax || '').trim();
+  } else {
+    rawFlag = String(statusOrRow || '').trim();
+    rawNote = String(catatanAuditPajak || '').trim();
+  }
+
   const cleanNote = rawNote === '-' ? '' : rawNote;
+  const upFlag = rawFlag.toUpperCase();
+  const rule = upFlag ? getTaxRuleByFlag(upFlag) : null;
 
-  // Prioritas 1: Kolom M (Status_Pajak) baku; Prioritas 2: fallback kompatibilitas teks lama di Kolom K
-  const basis = (rawStatus && rawStatus !== '-') ? rawStatus : cleanNote;
-  const low = basis.toLowerCase();
+  const jenisPajak = String(rowObj?.jenisPajak || rule?.jenisPajak || '').trim();
+  const tarifPersentase = String(rowObj?.tarifPersentase || rule?.tarifPersentase || '').trim();
+  const rumusCaraHitung = String(rowObj?.rumusCaraHitung || rule?.rumusCaraHitung || '').trim();
+  const dasarHukum = String(rowObj?.dasarHukum || rule?.dasarHukum || '').trim();
+  const ketentuanCaraPotong = String(rowObj?.ketentuanCaraPotong || rule?.ketentuanCaraPotong || '').trim();
 
-  if (!basis || low === 'belum diverifikasi' || low === 'belum dicek' || low === 'unverified') {
-    return {
-      status: 'Belum Diverifikasi',
-      note: cleanNote,
-      level: 'unverified',
-      label: 'Belum Diverifikasi',
-      shortLabel: 'Belum Dicek',
-      icon: 'help-circle',
-      badgeClass: 'bg-slate-500/10 text-slate-500 dark:text-slate-400 border-slate-500/20',
-      hasExplicitStatus: false,
-      hasDisplayableInfo: Boolean(cleanNote)
-    };
-  }
+  const buildResult = (overrides) => ({
+    taxFlag: upFlag,
+    status: overrides.label,
+    note: cleanNote,
+    jenisPajak,
+    tarifPersentase,
+    rumusCaraHitung,
+    dasarHukum,
+    ketentuanCaraPotong,
+    steps: parseTaxSteps(ketentuanCaraPotong),
+    hasDetailedGuide: Boolean(jenisPajak || tarifPersentase || rumusCaraHitung || dasarHukum || ketentuanCaraPotong),
+    canSimulate: upFlag === 'POTENSI_PPH_23' || upFlag === 'POTENSI_PPH_4_2' || upFlag === 'POTENSI_PPH_21',
+    ...overrides
+  });
 
-  if (low.includes('bukan objek') || low.includes('bukan obyek') || low.includes('non pph') || low.includes('non-pph')) {
-    return {
-      status: 'Bukan Objek PPh',
-      note: (rawStatus && cleanNote !== rawStatus) ? cleanNote : '',
-      level: 'non_objek',
-      label: 'Bukan Objek PPh',
-      shortLabel: 'Bukan Objek PPh',
-      icon: 'check-circle-2',
-      badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-[#34D399] border-emerald-500/25',
-      hasExplicitStatus: true,
-      hasDisplayableInfo: true
-    };
-  }
-
-  if (low.includes('potensi') || low.includes('cek vendor') || low.includes('kondisional')) {
-    return {
-      status: 'Potensi PPh (Cek Vendor)',
-      note: (rawStatus && cleanNote !== rawStatus) ? cleanNote : (rawStatus ? cleanNote : ''),
-      level: 'potensi',
-      label: 'Potensi PPh (Cek Vendor)',
-      shortLabel: 'Potensi PPh',
-      icon: 'alert-triangle',
-      badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-[#FBBF24] border-amber-500/30 font-semibold',
-      hasExplicitStatus: true,
-      hasDisplayableInfo: true
-    };
-  }
-
-  if (
-    low.includes('objek pph') ||
-    low.includes('obyek pph') ||
-    low.includes('pph 23') ||
-    low.includes('pph pasal 23') ||
-    low.includes('pph 21') ||
-    low.includes('pph pasal 21') ||
-    low.includes('pph 4(2)') ||
-    low.includes('pph final')
-  ) {
-    let canonical = rawStatus || basis;
-    if (low.includes('23')) canonical = 'Objek PPh 23';
-    else if (low.includes('21')) canonical = 'Objek PPh 21';
-    else if (low.includes('4(2)') || low.includes('final')) canonical = 'Objek PPh 4(2) Final';
-
-    return {
-      status: canonical,
-      note: (rawStatus && cleanNote !== rawStatus) ? cleanNote : '',
-      level: 'objek',
-      label: canonical,
-      shortLabel: canonical,
+  if (upFlag === 'POTENSI_PPH_23') {
+    return buildResult({
+      level: 'pph23',
+      label: 'Potensi PPh 23',
+      shortLabel: 'PPh 23',
       icon: 'alert-circle',
       badgeClass: 'bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/25 font-semibold',
-      hasExplicitStatus: true,
-      hasDisplayableInfo: true
-    };
+      hasExplicitStatus: true
+    });
   }
 
-  // Teks catatan bebas di Kolom K tanpa Status_Pajak baku -> tetap netral (jangan diklaim aman atau wajib potong)
-  return {
-    status: rawStatus || 'Belum Diverifikasi',
-    note: cleanNote,
+  if (upFlag === 'POTENSI_PPH_4_2') {
+    return buildResult({
+      level: 'pph42',
+      label: 'Potensi PPh 4(2) Final',
+      shortLabel: 'PPh 4(2)',
+      icon: 'alert-circle',
+      badgeClass: 'bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/25 font-semibold',
+      hasExplicitStatus: true
+    });
+  }
+
+  if (upFlag === 'POTENSI_PPH_21') {
+    return buildResult({
+      level: 'pph21',
+      label: 'Potensi PPh 21',
+      shortLabel: 'PPh 21',
+      icon: 'alert-triangle',
+      badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-[#FBBF24] border-amber-500/30 font-semibold',
+      hasExplicitStatus: true
+    });
+  }
+
+  if (upFlag === 'NON_OBJEK_PPH') {
+    return buildResult({
+      level: 'non_objek',
+      label: 'Non-Objek PPh',
+      shortLabel: 'Non-Objek',
+      icon: 'check-circle-2',
+      badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-[#34D399] border-emerald-500/25',
+      hasExplicitStatus: true
+    });
+  }
+
+  // Fallback kompatibilitas jika Tax_Flag kosong tapi ada catatan audit lama di Kolom K
+  const lowNote = cleanNote.toLowerCase();
+  if (lowNote && (lowNote.includes('obyek pph') || lowNote.includes('objek pph')) && !lowNote.includes('bukan')) {
+    return buildResult({
+      level: 'potensi',
+      label: 'Perlu Cek PPh',
+      shortLabel: 'Cek PPh',
+      icon: 'alert-triangle',
+      badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-[#FBBF24] border-amber-500/30 font-semibold',
+      hasExplicitStatus: true
+    });
+  }
+
+  return buildResult({
     level: 'unverified',
-    label: rawStatus || 'Catatan Pajak',
-    shortLabel: rawStatus || 'Catatan Pajak',
-    icon: 'info',
-    badgeClass: 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20',
-    hasExplicitStatus: Boolean(rawStatus),
-    hasDisplayableInfo: Boolean(rawStatus || cleanNote)
+    label: 'Belum Diverifikasi',
+    shortLabel: 'Belum Dicek',
+    icon: 'help-circle',
+    badgeClass: 'bg-slate-500/10 text-slate-500 dark:text-slate-400 border-slate-500/20',
+    hasExplicitStatus: false
+  });
+}
+
+function calculateTaxSimulation(taxFlag, rawAmount, usePp55 = false) {
+  const cleanNum = Number(String(rawAmount || '').replace(/[^0-9]/g, ''));
+  const dpp = Number.isFinite(cleanNum) && cleanNum > 0 ? cleanNum : 0;
+  const up = String(taxFlag || '').toUpperCase();
+
+  if (up === 'POTENSI_PPH_23') {
+    const rate = usePp55 ? 0.005 : 0.02;
+    const pph = Math.round(dpp * rate);
+    return {
+      dpp,
+      pph,
+      net: Math.max(0, dpp - pph),
+      rateLabel: usePp55 ? '0,5% Final (Suket PP 55)' : '2% (PPh 23 Badan Usaha)',
+      formulaNote: usePp55 ? '0,5% × DPP (Vendor ber-Suket PP 55/2022)' : '2% × DPP (Nilai Bruto Jasa di luar PPN)'
+    };
+  }
+  if (up === 'POTENSI_PPH_4_2') {
+    const pph = Math.round(dpp * 0.10);
+    return {
+      dpp,
+      pph,
+      net: Math.max(0, dpp - pph),
+      rateLabel: '10% Final (PPh 4(2) Sewa)',
+      formulaNote: '10% × Jumlah Bruto Nilai Sewa (tidak termasuk PPN)'
+    };
+  }
+  if (up === 'POTENSI_PPH_21') {
+    const dpp50 = dpp * 0.5;
+    const pph = Math.round(dpp50 * 0.05);
+    return {
+      dpp,
+      pph,
+      net: Math.max(0, dpp - pph),
+      rateLabel: '5% × 50% Bruto (Efektif 2,5%)',
+      formulaNote: 'Tarif Pasal 17 UU HPP (5% lapisan ≤ Rp60 jt) × (50% × Bruto)'
+    };
+  }
+  return {
+    dpp,
+    pph: 0,
+    net: dpp,
+    rateLabel: '0% (Non-Objek PPh)',
+    formulaNote: 'Tidak ada pemotongan PPh'
   };
 }
 
-window.OFFICIAL_TAX_STATUSES = OFFICIAL_TAX_STATUSES;
+window.OFFICIAL_TAX_FLAGS = OFFICIAL_TAX_FLAGS;
+window.getTaxRuleByFlag = getTaxRuleByFlag;
+window.parseTaxSteps = parseTaxSteps;
 window.classifyTaxStatus = classifyTaxStatus;
+window.calculateTaxSimulation = calculateTaxSimulation;
 window.formatNumber = formatNumber;
 window.refreshLucideIcons = refreshLucideIcons;
 window.showToast = showToast;
