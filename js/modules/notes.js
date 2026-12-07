@@ -340,7 +340,7 @@ function renderNotesView() {
   }
 
   container.innerHTML = `
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
       ${filtered.map(note => {
         const tagClass = NOTE_TAG_STYLES[note.tag] || NOTE_TAG_STYLES['Umum'];
         const overdue = isReminderOverdue(note.reminderDate, note.done);
@@ -365,7 +365,7 @@ function renderNotesView() {
         const safeCoaAttr = escapeNoteHtml(note.coaCode).replace(/'/g, "\\'");
 
         return `
-          <article class="p-4 rounded-2xl glass-panel saas-card flex flex-col justify-between gap-3 ${note.done ? 'opacity-65' : ''}">
+          <article class="p-3.5 rounded-2xl glass-panel saas-card flex flex-col justify-between gap-2.5 ${note.done ? 'opacity-65' : ''}">
             <div class="space-y-2">
               <div class="flex items-start justify-between gap-2">
                 <div class="flex items-start gap-2.5 min-w-0">

@@ -374,7 +374,7 @@ html.theme-transitioning .ef-card {
   }
 
   .mobile-scroll-safe {
-    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
   }
 
   .mobile-bottom-nav {
@@ -421,18 +421,18 @@ html.theme-transitioning .ef-card {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
   touch-action: pan-y;
-  padding-top: 76px;
+  padding-top: 68px;
 }
 
 @media (min-width: 640px) {
   #workspaceScrollContainer {
-    padding-top: 80px;
+    padding-top: 72px;
   }
 }
 
 @media (min-width: 1024px) {
   #workspaceScrollContainer {
-    padding-top: 88px;
+    padding-top: 76px;
   }
 }
 
@@ -1954,7 +1954,7 @@ html[data-perf="lightweight"] .ef-login-card-in {
 }
 
 .ef-settings-row {
-  padding: 13px 16px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--ef-border);
 }
 
@@ -1963,8 +1963,8 @@ html[data-perf="lightweight"] .ef-login-card-in {
 }
 
 .ef-mobile-setting-row {
-  min-height: 56px;
-  padding: 12px 14px;
+  min-height: 50px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--ef-border);
   transition: background-color 120ms ease;
 }

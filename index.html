@@ -399,7 +399,7 @@
         <!-- =================================================================
              VIEW 1: DASHBOARD — MODERN ENTERPRISE SAAS KNOWLEDGE WORKSPACE V3
              ================================================================= -->
-        <section id="view-dashboard" class="max-w-[1360px] mx-auto space-y-5 lg:space-y-5 view-enter">
+        <section id="view-dashboard" class="max-w-[1360px] mx-auto space-y-3 sm:space-y-3.5 lg:space-y-4 view-enter">
 
           <!-- 1. COMPACT SPLIT HERO (Mobile 60/40 ~200–235px | Desktop 262–296px Untouched) -->
           <div id="heroWorkspaceCard" class="hero-workspace p-4 sm:px-6 sm:py-5 lg:px-8 lg:py-5 text-white">
@@ -509,30 +509,30 @@
 
           <!-- 2A. MOBILE COMPACT KNOWLEDGE OVERVIEW (Single Unified 3-Column Horizontal Card) -->
           <div class="md:hidden rounded-[16px] glass-panel grid grid-cols-3 divide-x divide-slate-200/60 dark:divide-white/[0.08] overflow-hidden">
-            <button type="button" onclick="switchView('coa')" class="min-h-[64px] px-2 py-3 flex flex-col items-center justify-center text-center active:bg-white/[0.05] transition-colors">
+            <button type="button" onclick="switchView('coa')" class="min-h-[54px] px-2 py-2.5 flex flex-col items-center justify-center text-center active:bg-white/[0.05] transition-colors">
               <span id="mobOverviewBabCount" class="text-[17px] font-extrabold font-mono tracking-tight text-emerald-600 dark:text-emerald-400 leading-none">
                 <span class="inline-block w-8 h-4 skeleton-bar"></span>
               </span>
-              <span class="text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-1.5 leading-none">BAB</span>
+              <span class="text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-1 leading-none">BAB</span>
             </button>
 
-            <button type="button" onclick="switchView('coa')" class="min-h-[64px] px-2 py-3 flex flex-col items-center justify-center text-center active:bg-white/[0.05] transition-colors">
+            <button type="button" onclick="switchView('coa')" class="min-h-[54px] px-2 py-2.5 flex flex-col items-center justify-center text-center active:bg-white/[0.05] transition-colors">
               <span id="mobOverviewPolaCount" class="text-[17px] font-extrabold font-mono tracking-tight text-blue-600 dark:text-blue-400 leading-none">
                 <span class="inline-block w-10 h-4 skeleton-bar"></span>
               </span>
-              <span class="text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-1.5 leading-none">Pola COA</span>
+              <span class="text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-1 leading-none">Pola COA</span>
             </button>
 
-            <button type="button" onclick="switchView('coa')" class="min-h-[64px] px-2 py-3 flex flex-col items-center justify-center text-center active:bg-white/[0.05] transition-colors">
+            <button type="button" onclick="switchView('coa')" class="min-h-[54px] px-2 py-2.5 flex flex-col items-center justify-center text-center active:bg-white/[0.05] transition-colors">
               <span id="mobOverviewGlCount" class="text-[17px] font-extrabold font-mono tracking-tight text-violet-600 dark:text-violet-400 leading-none">
                 <span class="inline-block w-8 h-4 skeleton-bar"></span>
               </span>
-              <span class="text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-1.5 leading-none">GL Account</span>
+              <span class="text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-1 leading-none">GL Account</span>
             </button>
           </div>
 
           <!-- 2B. DESKTOP KNOWLEDGE OVERVIEW (Compact Horizontal Metric Cards — Untouched on Desktop) -->
-          <div class="hidden md:grid md:grid-cols-3 gap-3.5 lg:gap-4">
+          <div class="hidden md:grid md:grid-cols-3 gap-3">
             <!-- Metric 1: Kategori Akun -->
             <button
               type="button"
@@ -598,23 +598,23 @@
           </div>
 
           <!-- 3. ASYMMETRIC ENTERPRISE BENTO GRID (Desktop: 8-col Knowledge + 4-col My Workspace Dock | Mobile: Native Compact Flow) -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-5 items-start">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-3.5 lg:gap-4 items-start">
 
             <!-- LEFT 8 COLS: QUICK REFERENCE + ACCOUNT DIRECTORY -->
-            <div class="lg:col-span-8 space-y-5 min-w-0">
+            <div class="lg:col-span-8 space-y-3 sm:space-y-3.5 min-w-0">
 
               <!-- QUICK REFERENCE (Mobile 2-Col 3-Row No-Truncation | Desktop 3-Col Untouched) -->
-              <div class="space-y-2.5">
+              <div class="space-y-2">
                 <div class="flex items-center justify-between gap-2 px-0.5">
                   <div class="min-w-0">
-                    <h3 class="text-[16px] md:text-sm font-bold text-slate-900 dark:text-white tracking-tight">Quick Reference</h3>
+                    <h3 class="text-[15px] md:text-sm font-bold text-slate-900 dark:text-white tracking-tight">Quick Reference</h3>
                     <p class="hidden sm:block text-[11px] text-slate-500 dark:text-slate-400 truncate">Buka detail akun &amp; teks BPH, atau salin nomor GL langsung</p>
                   </div>
                   <button
                     type="button"
                     onclick="openQuickRefEditorModal()"
                     aria-label="Edit Akses Cepat"
-                    class="inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 px-3 sm:px-2.5 py-1.5 rounded-xl glass-panel text-xs sm:text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-500/35 transition-all flex-shrink-0 active:scale-95"
+                    class="inline-flex items-center justify-center gap-1.5 min-h-[34px] sm:min-h-0 px-2.5 py-1.5 rounded-xl glass-panel text-xs sm:text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-500/35 transition-all flex-shrink-0 active:scale-95"
                   >
                     <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
                     <span class="sm:hidden">Edit</span>
@@ -630,17 +630,17 @@
                 >
                   <!-- Populated dynamically by renderQuickReferenceGrid() in dashboard.js -->
                 </div>
-                <div id="quickRefCarouselDots" class="sm:hidden min-h-[10px] flex items-center justify-center gap-1.5 pt-0.5" aria-label="Indikator posisi akses cepat"></div>
+                <div id="quickRefCarouselDots" class="sm:hidden min-h-[8px] flex items-center justify-center gap-1.5" aria-label="Indikator posisi akses cepat"></div>
               </div>
 
               <!-- ACCOUNT DIRECTORY (Mobile: Compact Horizontal Navigation List | Desktop: 3-Col Cards Untouched) -->
-              <div data-reveal class="space-y-2.5">
+              <div data-reveal class="space-y-2">
                 <div class="flex items-center justify-between gap-2 px-0.5">
                   <div class="min-w-0">
-                    <h3 class="text-[16px] md:text-sm font-bold text-slate-900 dark:text-white tracking-tight">Account Directory</h3>
+                    <h3 class="text-[15px] md:text-sm font-bold text-slate-900 dark:text-white tracking-tight">Account Directory</h3>
                     <p class="hidden sm:block text-[11px] text-slate-500 dark:text-slate-400 truncate">Navigasi Master COA berdasarkan kelompok BAB</p>
                   </div>
-                  <button onclick="openDirectoryBab('ALL')" class="min-h-[36px] sm:min-h-0 px-1 text-xs sm:text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-0.5 flex-shrink-0">
+                  <button onclick="openDirectoryBab('ALL')" class="min-h-[32px] sm:min-h-0 px-1 text-xs sm:text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-0.5 flex-shrink-0">
                     <span>Semua BAB</span>
                     <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
                   </button>
@@ -652,7 +652,7 @@
                   <button
                     type="button"
                     onclick="openDirectoryBab('700')"
-                    class="w-full min-h-[58px] px-3.5 py-2.5 flex items-center gap-3 text-left active:bg-white/[0.05] transition-colors"
+                    class="w-full min-h-[52px] px-3 py-2 flex items-center gap-2.5 text-left active:bg-white/[0.05] transition-colors"
                   >
                     <div class="w-9 h-9 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center flex-shrink-0">
                       <i data-lucide="users" class="w-4 h-4"></i>
@@ -671,7 +671,7 @@
                   <button
                     type="button"
                     onclick="openDirectoryBab('710')"
-                    class="w-full min-h-[58px] px-3.5 py-2.5 flex items-center gap-3 text-left active:bg-white/[0.05] transition-colors"
+                    class="w-full min-h-[52px] px-3 py-2 flex items-center gap-2.5 text-left active:bg-white/[0.05] transition-colors"
                   >
                     <div class="w-9 h-9 rounded-xl bg-violet-500/12 text-violet-600 dark:text-violet-400 border border-violet-500/20 flex items-center justify-center flex-shrink-0">
                       <i data-lucide="briefcase" class="w-4 h-4"></i>
@@ -690,7 +690,7 @@
                   <button
                     type="button"
                     onclick="openDirectoryBab('720')"
-                    class="w-full min-h-[58px] px-3.5 py-2.5 flex items-center gap-3 text-left active:bg-white/[0.05] transition-colors"
+                    class="w-full min-h-[52px] px-3 py-2 flex items-center gap-2.5 text-left active:bg-white/[0.05] transition-colors"
                   >
                     <div class="w-9 h-9 rounded-xl bg-blue-500/12 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center flex-shrink-0">
                       <i data-lucide="building-2" class="w-4 h-4"></i>
@@ -788,24 +788,24 @@
             </div>
 
             <!-- MOBILE RIGHT/LOWER FLOW: MY WORKSPACE 2x2 BENTO + ACTIVE PINNED REMINDER + COMPACT JOURNAL CARD -->
-            <div class="lg:hidden space-y-5 min-w-0">
+            <div class="lg:hidden space-y-3 min-w-0">
 
               <!-- Mobile My Workspace (Compact 2×2 Bento Grid) -->
-              <div data-reveal class="space-y-2.5">
+              <div data-reveal class="space-y-2">
                 <div class="flex items-center justify-between px-0.5">
-                  <h3 class="text-[16px] font-bold text-slate-900 dark:text-white tracking-tight">My Workspace</h3>
-                  <button type="button" onclick="openNoteModal()" class="min-h-[36px] px-2 text-xs font-semibold text-blue-600 dark:text-blue-400 inline-flex items-center gap-1">
+                  <h3 class="text-[15px] font-bold text-slate-900 dark:text-white tracking-tight">My Workspace</h3>
+                  <button type="button" onclick="openNoteModal()" class="min-h-[32px] px-2 text-xs font-semibold text-blue-600 dark:text-blue-400 inline-flex items-center gap-1">
                     <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                     <span>Catatan</span>
                   </button>
                 </div>
 
-                <div class="grid grid-cols-2 gap-2.5">
+                <div class="grid grid-cols-2 gap-2">
                   <!-- Tile 1: Favorit -->
                   <button
                     type="button"
                     onclick="openMobileWorkspaceSheet('favorites')"
-                    class="min-h-[68px] p-3 rounded-[16px] glass-panel saas-card text-left flex items-center justify-between gap-2 active:scale-[0.98]"
+                    class="min-h-[58px] p-2.5 rounded-[14px] glass-panel saas-card text-left flex items-center justify-between gap-2 active:scale-[0.98]"
                   >
                     <div class="flex items-center gap-2.5 min-w-0">
                       <div class="w-9 h-9 rounded-xl bg-amber-500/12 text-amber-500 border border-amber-500/20 flex items-center justify-center flex-shrink-0">
@@ -823,7 +823,7 @@
                   <button
                     type="button"
                     onclick="openMobileWorkspaceSheet('recent')"
-                    class="min-h-[68px] p-3 rounded-[16px] glass-panel saas-card text-left flex items-center justify-between gap-2 active:scale-[0.98]"
+                    class="min-h-[58px] p-2.5 rounded-[14px] glass-panel saas-card text-left flex items-center justify-between gap-2 active:scale-[0.98]"
                   >
                     <div class="flex items-center gap-2.5 min-w-0">
                       <div class="w-9 h-9 rounded-xl bg-sky-500/12 text-sky-500 border border-sky-500/20 flex items-center justify-center flex-shrink-0">
@@ -841,7 +841,7 @@
                   <button
                     type="button"
                     onclick="openMobileNotesFiltered('PINNED')"
-                    class="min-h-[68px] p-3 rounded-[16px] glass-panel saas-card text-left flex items-center justify-between gap-2 active:scale-[0.98]"
+                    class="min-h-[58px] p-2.5 rounded-[14px] glass-panel saas-card text-left flex items-center justify-between gap-2 active:scale-[0.98]"
                   >
                     <div class="flex items-center gap-2.5 min-w-0">
                       <div class="w-9 h-9 rounded-xl bg-rose-500/12 text-rose-500 border border-rose-500/20 flex items-center justify-center flex-shrink-0">
@@ -859,7 +859,7 @@
                   <button
                     type="button"
                     onclick="switchView('notes')"
-                    class="min-h-[68px] p-3 rounded-[16px] glass-panel saas-card text-left flex items-center justify-between gap-2 active:scale-[0.98]"
+                    class="min-h-[58px] p-2.5 rounded-[14px] glass-panel saas-card text-left flex items-center justify-between gap-2 active:scale-[0.98]"
                   >
                     <div class="flex items-center gap-2.5 min-w-0">
                       <div class="w-9 h-9 rounded-xl bg-indigo-500/12 text-indigo-500 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center flex-shrink-0">
@@ -879,7 +879,7 @@
               </div>
 
               <!-- Mobile Daily Work Journal (Single Compact Card -> Opens Bottom Sheet Editor) -->
-              <div data-reveal class="rounded-[16px] glass-panel p-3.5 flex items-center justify-between gap-3">
+              <div data-reveal class="rounded-[14px] glass-panel p-3 flex items-center justify-between gap-2.5">
                 <button
                   type="button"
                   onclick="openJournalBottomSheet(false)"
@@ -905,11 +905,11 @@
               </div>
             </div>
 
-            <!-- DESKTOP RIGHT 4 COLS: MY WORKSPACE + PINNED REMINDER + DAILY WORK JOURNAL (Untouched) -->
-            <div class="hidden lg:block lg:col-span-4 space-y-3.5 min-w-0">
+            <!-- DESKTOP RIGHT 4 COLS: MY WORKSPACE + PINNED REMINDER + DAILY WORK JOURNAL -->
+            <div class="hidden lg:block lg:col-span-4 space-y-3 min-w-0">
 
               <!-- Card 1: My Workspace Tabs (Favorit | Riwayat | Notes) -->
-              <div class="rounded-2xl glass-panel p-4 space-y-3">
+              <div class="rounded-2xl glass-panel p-3.5 space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2 min-w-0">
                     <div class="w-7 h-7 rounded-lg bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center flex-shrink-0">
@@ -965,7 +965,7 @@
               </div>
 
               <!-- Card 2: Pinned Reminder (Active Pinned / Dated Notes) -->
-              <div id="pinnedReminderCard" class="rounded-2xl glass-panel p-4 space-y-2.5">
+              <div id="pinnedReminderCard" class="rounded-2xl glass-panel p-3.5 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2 min-w-0">
                     <div class="w-7 h-7 rounded-lg bg-amber-500/12 text-amber-600 dark:text-amber-400 flex items-center justify-center flex-shrink-0">
@@ -984,7 +984,7 @@
               </div>
 
               <!-- Card 3: Daily Work Journal Berdasarkan Tanggal -->
-              <div id="dailyJournalCard" class="rounded-2xl glass-panel p-4 space-y-2.5">
+              <div id="dailyJournalCard" class="rounded-2xl glass-panel p-3.5 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2 min-w-0">
                     <div class="w-7 h-7 rounded-lg bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 flex items-center justify-center flex-shrink-0">
@@ -1057,7 +1057,7 @@
           </div>
 
           <!-- 4. MINIMALIST FOOTER -->
-          <footer class="pt-3 pb-2 border-t border-slate-200/60 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-1 text-[11px] text-slate-400 dark:text-slate-500">
+          <footer class="pt-2 pb-1 border-t border-slate-200/60 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-0.5 text-[11px] text-slate-400 dark:text-slate-500">
             <span class="font-medium text-slate-500 dark:text-slate-400">ExpenseFlow – Internal Knowledge Workspace</span>
             <span class="font-mono text-[10px]">Astra Daihatsu Lampung · Master COA SO 2021</span>
           </footer>
@@ -1067,10 +1067,10 @@
         <!-- =================================================================
              VIEW 2: BOOK — ADAPTIVE SMART REFERENCE BOOK (MASTER COA SO 2021)
              ================================================================= -->
-        <section id="view-coa" class="hidden w-full max-w-[1360px] mx-auto space-y-3 sm:space-y-4 min-w-0 view-enter">
+        <section id="view-coa" class="hidden w-full max-w-[1360px] mx-auto space-y-2.5 sm:space-y-3 min-w-0 view-enter">
 
           <!-- 1. COMPACT BOOK SUMMARY HEADER (No Redundant Hero Banner, Live DB Counts) -->
-          <div class="book-surface rounded-[16px] p-3.5 sm:p-4 space-y-3">
+          <div class="book-surface rounded-[16px] p-3 sm:p-3.5 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2.5">
               <div class="flex items-center gap-2 min-w-0 flex-wrap">
                 <span id="bookHeaderSyncDot" class="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0"></span>
@@ -1124,7 +1124,7 @@
           </div>
 
           <!-- 2. ADAPTIVE TABS + SMART FILTER TOOLBAR -->
-          <div class="book-surface rounded-[16px] p-3 sm:p-4 space-y-3 min-w-0">
+          <div class="book-surface rounded-[16px] p-2.5 sm:p-3.5 space-y-2 min-w-0">
             <!-- Adaptive 4-Tab Navigation (Mobile: Compact 4-Col Segmented | Desktop: Horizontal Tabs w/ Indicator) -->
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:border-b lg:border-slate-200/70 lg:dark:border-[#28364C] lg:pb-2.5 min-w-0">
               <div
@@ -1309,7 +1309,7 @@
           </div>
 
           <!-- 3. ADAPTIVE PRESENTATION CONTAINER (Mobile Smart Cards / Desktop Sticky Table / Tree / Codes / History) -->
-          <div id="coaMainContainer" class="book-tab-enter space-y-3">
+          <div id="coaMainContainer" class="book-tab-enter space-y-2.5">
             <!-- Populated dynamically by coa.js -->
           </div>
           <div id="coaTreeContainer" class="hidden"></div>
@@ -1318,9 +1318,9 @@
         <!-- =================================================================
              VIEW 3: NOTES — PERSONAL WORK DIARY & REMINDERS (REPLACES APPROVAL)
              ================================================================= -->
-        <section id="view-notes" class="hidden max-w-5xl mx-auto space-y-4 view-enter">
+        <section id="view-notes" class="hidden max-w-5xl mx-auto space-y-2.5 sm:space-y-3 view-enter">
           <!-- Notes Header -->
-          <div class="p-4 sm:p-5 rounded-2xl glass-panel flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="p-3 sm:p-4 rounded-2xl glass-panel flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-10 h-10 rounded-xl bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center flex-shrink-0">
                 <i data-lucide="notebook-pen" class="w-5 h-5"></i>
@@ -1342,7 +1342,7 @@
           </div>
 
           <!-- Notes Search & Filter Bar -->
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
             <div class="relative flex-1 max-w-md">
               <i data-lucide="search" class="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
               <input
@@ -1363,7 +1363,7 @@
           </div>
 
           <!-- Notes Cards Container -->
-          <div id="notesListContainer" class="space-y-3">
+          <div id="notesListContainer" class="space-y-2.5">
             <!-- Rendered dynamically via notes.js -->
           </div>
         </section>
@@ -1371,7 +1371,7 @@
         <!-- =================================================================
              VIEW 4: SETTING — PREFERENSI WORKSPACE & DATABASE COA
              ================================================================= -->
-        <section id="view-account" class="hidden max-w-5xl mx-auto pb-8 view-enter">
+        <section id="view-account" class="hidden max-w-5xl mx-auto pb-4 view-enter">
           <div id="settingsWorkspaceRoot">
             <!-- Rendered dynamically by js/modules/settings.js (Desktop Rail + Mobile Grouped List) -->
           </div>
