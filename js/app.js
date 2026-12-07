@@ -234,6 +234,9 @@ function onWorkspaceAuthenticated(session) {
       const delayMs = cachedGL ? 450 : 0;
       setTimeout(() => fetchFromGoogleSheets(false, scopeChanged), delayMs);
     }
+    if (typeof fetchUserNotesFromCloud === 'function') {
+      setTimeout(() => fetchUserNotesFromCloud(), 350);
+    }
 
     if (!_periodicSyncIntervalId) {
       _periodicSyncIntervalId = setInterval(() => {

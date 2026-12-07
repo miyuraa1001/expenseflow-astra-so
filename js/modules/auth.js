@@ -13,7 +13,7 @@
 
 const AUTH_SESSION_META_KEY = 'EF_NPK_SESSION_META_V2';
 const AUTH_DIRECT_TOKEN_KEY = 'EF_NPK_DIRECT_TOKEN_V2';
-const AUTH_REVERIFY_INTERVAL_MS = 3 * 60 * 1000; // Re-validasi berkala tiap 3 menit
+const AUTH_REVERIFY_INTERVAL_MS = 15 * 60 * 1000; // Re-validasi berkala tiap 15 menit
 
 const authState = {
   initialized: false,
@@ -87,6 +87,15 @@ function clearSessionHint() {
 
 function getActiveDirectSessionToken() {
   return readStoredDirectToken();
+}
+
+function getAuthRequestHeaders(extraHeaders = {}) {
+  const headers = { ...extraHeaders };
+  const token = readStoredDirectToken();
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
 }
 
 function isUserAuthenticated() {
@@ -179,9 +188,12 @@ function showAuthLoginScreen(message = '', opts = {}) {
 }
 
 function unlockWorkspaceShell(session, directToken = '') {
+  const prevScopeId = authState.session?.scopeId || '';
+  const wasAlreadyUnlocked = Boolean(authState.authenticated && prevScopeId && prevScopeId === (session?.scopeId || ''));
+
   authState.authenticated = true;
   authState.session = session;
-  persistSessionHint(session, directToken);
+  persistSessionHint(session, directToken || readStoredDirectToken());
 
   // Aktifkan scope terisolasi khusus untuk sesi NPK ini SEBELUM membaca notes/cache
   if (typeof StorageManager !== 'undefined' && typeof StorageManager.setActiveScope === 'function') {
@@ -197,9 +209,11 @@ function unlockWorkspaceShell(session, directToken = '') {
   if (appShell) {
     appShell.classList.remove('hidden');
     appShell.removeAttribute('aria-hidden');
-    appShell.classList.remove('view-enter');
-    void appShell.offsetWidth;
-    appShell.classList.add('view-enter');
+    if (!wasAlreadyUnlocked) {
+      appShell.classList.remove('view-enter');
+      void appShell.offsetWidth;
+      appShell.classList.add('view-enter');
+    }
   }
 
   // Kosongkan input NPK di DOM setelah verifikasi berhasil
@@ -208,11 +222,13 @@ function unlockWorkspaceShell(session, directToken = '') {
   setLoginFeedback('');
   syncAdminOnlyUi();
 
-  if (typeof window.onWorkspaceAuthenticated === 'function') {
-    window.onWorkspaceAuthenticated(session);
-  }
-  if (typeof renderSettingsView === 'function') {
-    renderSettingsView();
+  if (!wasAlreadyUnlocked) {
+    if (typeof window.onWorkspaceAuthenticated === 'function') {
+      window.onWorkspaceAuthenticated(session);
+    }
+    if (typeof renderSettingsView === 'function') {
+      renderSettingsView();
+    }
   }
 }
 
@@ -259,19 +275,20 @@ async function verifySessionWithServer(silent = false) {
   authState.checking = true;
 
   try {
-    // 1. Jalur Vercel Serverless (/api/auth HttpOnly cookie)
+    // 1. Jalur Vercel Serverless (/api/auth HttpOnly cookie + Bearer fallback untuk PWA mobile)
     if (isVercelAuthOrigin()) {
       try {
         const res = await fetch('/api/auth', {
           method: 'GET',
           credentials: 'include',
+          headers: getAuthRequestHeaders(),
           cache: 'no-store'
         });
         const ct = res.headers.get('content-type') || '';
         if (ct.includes('application/json')) {
           const data = await res.json();
           if (res.ok && data.authenticated && data.session) {
-            unlockWorkspaceShell(data.session);
+            unlockWorkspaceShell(data.session, data.sessionToken || readStoredDirectToken());
             return true;
           }
           if (res.status === 401) {
@@ -286,10 +303,11 @@ async function verifySessionWithServer(silent = false) {
             return false;
           }
         }
+        // Respons 5xx atau non-JSON sementara -> pertahankan sesi tersimpan (jangan logout paksa)
+        if (tryOfflineGraceSession(silent)) return true;
       } catch (_) {
-        if (!navigator.onLine) {
-          return tryOfflineGraceSession(silent);
-        }
+        // Gangguan jaringan sementara / PWA wake-up -> pertahankan sesi tersimpan
+        if (tryOfflineGraceSession(silent)) return true;
       }
     }
 
@@ -401,7 +419,7 @@ async function handleWorkspaceLoginSubmit(event) {
           handledByVercel = true;
           const data = await res.json();
           if (res.ok && data.status === 'success' && data.authenticated && data.session) {
-            unlockWorkspaceShell(data.session);
+            unlockWorkspaceShell(data.session, data.sessionToken || '');
             if (typeof showToast === 'function') {
               showToast('NPK terverifikasi. Selamat datang di ExpenseFlow.', 'success');
             }
@@ -562,3 +580,4 @@ window.isUserAdmin = isUserAdmin;
 window.syncAdminOnlyUi = syncAdminOnlyUi;
 window.getAuthStateSnapshot = getAuthStateSnapshot;
 window.getActiveDirectSessionToken = getActiveDirectSessionToken;
+window.getAuthRequestHeaders = getAuthRequestHeaders;

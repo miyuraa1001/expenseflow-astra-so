@@ -71,7 +71,8 @@ async function testGasConnection() {
 
   showToast('Menguji koneksi ke backend Apps Script...', 'info');
   try {
-    const res = await fetch(targetUrl, useProxy ? { credentials: 'include' } : {});
+    const authHeaders = (typeof getAuthRequestHeaders === 'function') ? getAuthRequestHeaders() : {};
+    const res = await fetch(targetUrl, useProxy ? { credentials: 'include', headers: authHeaders } : {});
     if (res.status === 401) {
       if (typeof handleSessionExpired === 'function') handleSessionExpired();
       return;
@@ -351,7 +352,8 @@ async function fetchFromGoogleSheets(showNotification = true, forceSync = false)
         const sep = apiBase.includes('?') ? '&' : '?';
         const directToken = (typeof getActiveDirectSessionToken === 'function') ? getActiveDirectSessionToken() : '';
         const tokParam = (!useProxy && directToken) ? `&sessionToken=${encodeURIComponent(directToken)}` : '';
-        const res = await fetch(`${apiBase}${sep}action=GET_ALL&historyLimit=60${tokParam}`, useProxy ? { credentials: 'include' } : {});
+        const authHeaders = (typeof getAuthRequestHeaders === 'function') ? getAuthRequestHeaders() : {};
+        const res = await fetch(`${apiBase}${sep}action=GET_ALL&historyLimit=60${tokParam}`, useProxy ? { credentials: 'include', headers: authHeaders } : {});
         if (res.status === 401) {
           if (typeof handleSessionExpired === 'function') {
             handleSessionExpired('Sesi akses Anda telah kedaluwarsa. Silakan masuk kembali.');
@@ -473,12 +475,14 @@ async function submitContributionToBackend(action, payload) {
     if (!useProxy && directToken) reqBody.sessionToken = directToken;
     if (!useProxy && token) reqBody.token = token;
 
+    const postHeaders = {
+      'Content-Type': useProxy ? 'application/json' : 'text/plain;charset=utf-8',
+      ...(useProxy && typeof getAuthRequestHeaders === 'function' ? getAuthRequestHeaders() : {})
+    };
     const response = await fetch(endpoint, {
       method: 'POST',
       credentials: useProxy ? 'include' : 'same-origin',
-      headers: {
-        'Content-Type': useProxy ? 'application/json' : 'text/plain;charset=utf-8'
-      },
+      headers: postHeaders,
       body: JSON.stringify(reqBody)
     });
 
@@ -514,8 +518,119 @@ async function submitContributionToBackend(action, payload) {
   }
 }
 
+// =========================================================================
+// CLOUD SYNC CATATAN PRIBADI PER-NPK (User_Notes di Google Sheets)
+// =========================================================================
+let _notesCloudSyncTimer = null;
+
+function mergeCloudAndLocalNotes(cloudNotes, localNotes) {
+  const byId = new Map();
+  (Array.isArray(cloudNotes) ? cloudNotes : []).forEach(n => {
+    if (n && n.id) byId.set(n.id, n);
+  });
+  let localHadNewer = false;
+  (Array.isArray(localNotes) ? localNotes : []).forEach(local => {
+    if (!local || !local.id) return;
+    const existing = byId.get(local.id);
+    if (!existing) {
+      byId.set(local.id, local);
+      localHadNewer = true;
+    } else {
+      const localTs = new Date(local.updatedAt || local.createdAt || 0).getTime();
+      const cloudTs = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
+      if (localTs > cloudTs) {
+        byId.set(local.id, local);
+        localHadNewer = true;
+      }
+    }
+  });
+  return { merged: Array.from(byId.values()), localHadNewer };
+}
+
+async function fetchUserNotesFromCloud() {
+  if (typeof isUserAuthenticated === 'function' && !isUserAuthenticated()) return;
+  if (navigator.onLine === false) return;
+
+  const gasUrl = StorageManager.getGasUrl();
+  const useProxy = !gasUrl && canUseVercelProxy();
+  const apiBase = gasUrl || (useProxy ? '/api/proxy' : '');
+  if (!apiBase) return;
+
+  try {
+    const sep = apiBase.includes('?') ? '&' : '?';
+    const directToken = (typeof getActiveDirectSessionToken === 'function') ? getActiveDirectSessionToken() : '';
+    const tokParam = (!useProxy && directToken) ? `&sessionToken=${encodeURIComponent(directToken)}` : '';
+    const authHeaders = (typeof getAuthRequestHeaders === 'function') ? getAuthRequestHeaders() : {};
+    const res = await fetch(`${apiBase}${sep}action=GET_USER_NOTES${tokParam}`, useProxy ? { credentials: 'include', headers: authHeaders } : {});
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data || data.status !== 'success' || !Array.isArray(data.notes)) return;
+
+    const localNotes = Array.isArray(window.appState.notes) ? window.appState.notes : StorageManager.loadNotes();
+    const { merged, localHadNewer } = mergeCloudAndLocalNotes(data.notes, localNotes);
+
+    window.appState.notes = merged;
+    StorageManager.saveNotes(merged);
+    if (typeof renderNotesView === 'function') renderNotesView();
+    if (typeof renderDashboard === 'function') renderDashboard();
+    if (typeof updateNotesBadges === 'function') updateNotesBadges();
+
+    // Jika perangkat ini punya catatan lokal yang belum ada di cloud, kirim balik agar sinkron
+    if (localHadNewer && merged.length > 0) {
+      syncUserNotesToCloud(merged);
+    }
+  } catch (err) {
+    console.warn('Cloud notes fetch warning:', err?.message || err);
+  }
+}
+
+async function syncUserNotesToCloud(notesArr) {
+  if (typeof isUserAuthenticated === 'function' && !isUserAuthenticated()) return { status: 'skipped' };
+  if (navigator.onLine === false) return { status: 'offline' };
+
+  const gasUrl = StorageManager.getGasUrl();
+  const token = StorageManager.getApiToken();
+  const useProxy = !gasUrl && canUseVercelProxy();
+  const endpoint = useProxy ? '/api/proxy' : gasUrl;
+  if (!endpoint) return { status: 'unconfigured' };
+
+  try {
+    const reqBody = {
+      action: 'SAVE_USER_NOTES',
+      payload: { notes: Array.isArray(notesArr) ? notesArr : [] }
+    };
+    const directToken = (typeof getActiveDirectSessionToken === 'function') ? getActiveDirectSessionToken() : '';
+    if (!useProxy && directToken) reqBody.sessionToken = directToken;
+    if (!useProxy && token) reqBody.token = token;
+
+    const headers = {
+      'Content-Type': useProxy ? 'application/json' : 'text/plain;charset=utf-8',
+      ...(useProxy && typeof getAuthRequestHeaders === 'function' ? getAuthRequestHeaders() : {})
+    };
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      credentials: useProxy ? 'include' : 'same-origin',
+      headers,
+      body: JSON.stringify(reqBody)
+    });
+    if (!res.ok) return { status: 'error' };
+    return await res.json();
+  } catch (err) {
+    console.warn('Cloud notes sync warning:', err?.message || err);
+    return { status: 'error' };
+  }
+}
+
+function scheduleCloudNotesSync(notesArr) {
+  if (_notesCloudSyncTimer) clearTimeout(_notesCloudSyncTimer);
+  _notesCloudSyncTimer = setTimeout(() => {
+    syncUserNotesToCloud(notesArr);
+  }, 450);
+}
+
 function triggerManualSync() {
   fetchFromGoogleSheets(true, true);
+  fetchUserNotesFromCloud();
 }
 
 // Expose globally
@@ -527,5 +642,8 @@ window.updateAccountViewStats = updateAccountViewStats;
 window.updateCoaLiveStatusUi = updateCoaLiveStatusUi;
 window.applyDatabaseSnapshot = applyDatabaseSnapshot;
 window.fetchFromGoogleSheets = fetchFromGoogleSheets;
+window.fetchUserNotesFromCloud = fetchUserNotesFromCloud;
+window.syncUserNotesToCloud = syncUserNotesToCloud;
+window.scheduleCloudNotesSync = scheduleCloudNotesSync;
 window.submitContributionToBackend = submitContributionToBackend;
 window.triggerManualSync = triggerManualSync;

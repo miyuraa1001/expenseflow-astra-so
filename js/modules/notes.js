@@ -173,6 +173,7 @@ function handleSaveNote(e) {
 
   window.appState.notes = notes;
   StorageManager.saveNotes(notes);
+  if (typeof scheduleCloudNotesSync === 'function') scheduleCloudNotesSync(notes);
   closeNoteModal();
   renderNotesView();
   if (typeof renderDashboard === 'function') renderDashboard();
@@ -184,6 +185,7 @@ function toggleNoteDone(noteId) {
   );
   window.appState.notes = notes;
   StorageManager.saveNotes(notes);
+  if (typeof scheduleCloudNotesSync === 'function') scheduleCloudNotesSync(notes);
   renderNotesView();
   if (typeof renderDashboard === 'function') renderDashboard();
 }
@@ -194,6 +196,7 @@ function toggleNotePin(noteId) {
   );
   window.appState.notes = notes;
   StorageManager.saveNotes(notes);
+  if (typeof scheduleCloudNotesSync === 'function') scheduleCloudNotesSync(notes);
   renderNotesView();
   if (typeof renderDashboard === 'function') renderDashboard();
 }
@@ -202,6 +205,7 @@ function deleteNote(noteId) {
   const notes = (window.appState.notes || []).filter(n => n.id !== noteId);
   window.appState.notes = notes;
   StorageManager.saveNotes(notes);
+  if (typeof scheduleCloudNotesSync === 'function') scheduleCloudNotesSync(notes);
   renderNotesView();
   if (typeof renderDashboard === 'function') renderDashboard();
   showToast('Catatan dihapus.', 'info');

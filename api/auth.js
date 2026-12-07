@@ -9,7 +9,7 @@
 import crypto from 'crypto';
 
 const COOKIE_NAME = 'ef_session';
-const SESSION_TTL_SEC = 7 * 24 * 60 * 60; // 7 hari sesi kerja persisten (divalidasi ulang berkala ke server)
+const SESSION_TTL_SEC = 30 * 24 * 60 * 60; // 30 hari sesi kerja persisten dengan sliding refresh
 const MAX_FAILED_ATTEMPTS = 6;
 const LOCKOUT_MS = 5 * 60 * 1000;
 
@@ -257,16 +257,19 @@ export default async function handler(req, res) {
     const p = check.payload;
 
     // Re-verifikasi status NPK aktif pada Master_Karyawan (GAS) atau env allowlist
+    // Hanya cabut sesi bila admin benar-benar menonaktifkan NPK (NPK_INACTIVE);
+    // jangan logout paksa akibat cache GAS kedaluwarsa/redeploy atau gangguan jaringan sementara.
     if (p.gasSessionToken && process.env.GAS_WEBAPP_URL) {
       try {
         const gasVerify = await callGasNpkAuth('AUTH_VERIFY', {}, p.gasSessionToken);
-        if (gasVerify && gasVerify.authenticated === false) {
+        const gasCode = String(gasVerify?.code || '').toUpperCase();
+        if (gasVerify && gasVerify.authenticated === false && gasCode === 'NPK_INACTIVE') {
           res.setHeader('Set-Cookie', buildSessionCookie('', 0, req));
           return res.status(401).json({
             status: 'error',
             authenticated: false,
-            code: gasVerify.code || 'NPK_INACTIVE',
-            message: 'Akses workspace dinonaktifkan atau sesi tidak lagi valid.'
+            code: 'NPK_INACTIVE',
+            message: 'Akses workspace telah dinonaktifkan. Hubungi administrator.'
           });
         }
       } catch (err) {
@@ -292,16 +295,34 @@ export default async function handler(req, res) {
       } catch (_) {}
     }
 
+    // Sliding refresh: perpanjang sesi 30 hari otomatis setiap kunjungan aktif
+    const now = Date.now();
+    const refreshedExp = now + SESSION_TTL_SEC * 1000;
+    let refreshedToken = '';
+    try {
+      refreshedToken = signSessionToken({
+        scopeId: p.scopeId,
+        role: p.role || 'member',
+        ws: p.ws || 'Astra Daihatsu Lampung',
+        provider: p.provider || 'master-karyawan',
+        gasSessionToken: p.gasSessionToken || '',
+        iat: p.iat || now,
+        exp: refreshedExp
+      });
+      res.setHeader('Set-Cookie', buildSessionCookie(refreshedToken, SESSION_TTL_SEC, req));
+    } catch (_) {}
+
     return res.status(200).json({
       status: 'success',
       authenticated: true,
+      sessionToken: refreshedToken || undefined,
       session: {
         workspace: p.ws || 'Astra Daihatsu Lampung',
         method: 'NPK Karyawan',
         role: p.role || 'member',
         scopeId: p.scopeId || '',
-        issuedAt: new Date(p.iat).toISOString(),
-        expiresAt: new Date(p.exp).toISOString(),
+        issuedAt: new Date(p.iat || now).toISOString(),
+        expiresAt: new Date(refreshedExp).toISOString(),
         provider: p.provider || 'master-karyawan'
       }
     });
@@ -438,6 +459,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       status: 'success',
       authenticated: true,
+      sessionToken: signedToken,
       session: {
         workspace: 'Astra Daihatsu Lampung',
         method: 'NPK Karyawan',

@@ -49,6 +49,10 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const queryParams = new URLSearchParams(req.query);
       queryParams.delete('endpointUrl');
+      const getAction = String(queryParams.get('action') || '').trim().toUpperCase();
+      if (getAction === 'GET_USER_NOTES' && sessionCheck.payload?.scopeId) {
+        queryParams.set('scopeId', sessionCheck.payload.scopeId);
+      }
       if (gasSecretToken && !queryParams.has('token')) {
         queryParams.append('token', gasSecretToken);
       }
@@ -83,6 +87,13 @@ export default async function handler(req, res) {
           code: 'FORBIDDEN_ADMIN_ONLY',
           message: 'Akses ditolak: hanya administrator yang dapat mengubah atau menambahkan Master BPH, Kode YYY, atau Aturan Pajak.'
         });
+      }
+
+      if (action === 'SAVE_USER_NOTES' && sessionCheck.payload?.scopeId) {
+        bodyObj.payload = {
+          ...(bodyObj.payload || {}),
+          scopeId: sessionCheck.payload.scopeId
+        };
       }
 
       if (gasSecretToken) {
