@@ -1326,8 +1326,8 @@
                 <i data-lucide="notebook-pen" class="w-5 h-5"></i>
               </div>
               <div class="min-w-0">
-                <h2 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">Catatan & Pengingat Pekerjaan</h2>
-                <p id="notesSummaryStats" class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">0 Total · 0 Aktif · 0 Selesai</p>
+                <h2 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">Catatan, Pengingat & Template BPH Pribadi</h2>
+                <p id="notesSummaryStats" class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">0 Total · 0 Template BPH · 0 Aktif</p>
               </div>
             </div>
 
@@ -1347,7 +1347,7 @@
               <i data-lucide="search" class="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
               <input
                 type="text"
-                placeholder="Cari judul catatan, tag, atau nomor akun..."
+                placeholder="Cari judul, teks BPH, tag, atau nomor akun..."
                 oninput="handleNotesSearch(this.value)"
                 class="w-full glass-input text-xs pl-9 pr-3 py-2 rounded-xl focus:outline-none"
               >
@@ -1355,6 +1355,7 @@
 
             <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               <button id="notesFilter-ALL" onclick="setNotesFilter('ALL')" class="px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-blue-600 text-white shadow-sm transition-all whitespace-nowrap">Semua</button>
+              <button id="notesFilter-BPH" onclick="setNotesFilter('BPH')" class="px-3 py-1.5 rounded-xl text-[11px] font-semibold glass-panel text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-all whitespace-nowrap">Template BPH</button>
               <button id="notesFilter-ACTIVE" onclick="setNotesFilter('ACTIVE')" class="px-3 py-1.5 rounded-xl text-[11px] font-semibold glass-panel text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-all whitespace-nowrap">Aktif</button>
               <button id="notesFilter-PINNED" onclick="setNotesFilter('PINNED')" class="px-3 py-1.5 rounded-xl text-[11px] font-semibold glass-panel text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-all whitespace-nowrap">Disematkan</button>
               <button id="notesFilter-DONE" onclick="setNotesFilter('DONE')" class="px-3 py-1.5 rounded-xl text-[11px] font-semibold glass-panel text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-all whitespace-nowrap">Selesai</button>
@@ -1552,11 +1553,22 @@
         </div>
 
         <div>
-          <label for="nContent" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Isi Catatan</label>
+          <label for="nBphText" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Teks BPH Pribadi (Opsional · Siap Salin)</label>
+          <input
+            id="nBphText"
+            type="text"
+            placeholder="Cth: V000X-CAF MAKAN LEMBUR KARYAWAN Cabang Bandar Jaya AGT 2026"
+            class="w-full glass-input font-mono text-xs px-3.5 py-2.5 rounded-xl focus:outline-none"
+          >
+          <p class="text-[10px] text-slate-400 mt-1 leading-relaxed">Sesuaikan detail lokasi/cabang &amp; bulan milik Anda agar tinggal 1-klik salin kapan saja dari Notes.</p>
+        </div>
+
+        <div>
+          <label for="nContent" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Isi Catatan / Pengingat (Opsional)</label>
           <textarea
             id="nContent"
-            rows="4"
-            placeholder="Tulis memo pekerjaan, format teks BPH, atau daftar periksa..."
+            rows="3"
+            placeholder="Tulis memo pekerjaan, syarat dokumen, atau pengingat tambahan..."
             class="w-full glass-input px-3.5 py-2.5 rounded-xl focus:outline-none resize-none"
           ></textarea>
         </div>
@@ -1588,7 +1600,7 @@
             <input
               id="nCoaCode"
               type="text"
-              placeholder="Cth: 712.00.01.000"
+              placeholder="Cth: 70102000000"
               class="w-full glass-input font-mono px-3.5 py-2.5 rounded-xl focus:outline-none"
             >
           </div>

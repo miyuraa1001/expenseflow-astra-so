@@ -1849,10 +1849,10 @@ function createNoteFromBphGenerator() {
   closeBphGenerator();
   closeSearchModal();
   if (typeof openNoteModal === 'function') {
-    const bphLabel = evalRes.canCopyOperational ? 'Format Teks BPH:' : 'Draft Pola BPH (lengkapi kode aktual):';
     openNoteModal(null, {
-      title: `Referensi ${acc.code} — ${acc.aktivitasInti || acc.name}`,
-      content: `${bphLabel}\n${evalRes.formattedText}\n\nCatatan:`,
+      title: `BPH ${acc.code} — ${acc.aktivitasInti || acc.name}`,
+      bphText: evalRes.formattedText,
+      content: evalRes.canCopyOperational ? '' : 'Lengkapi kode Sub Profit Center aktual & lokasi/bulan sesuai unit Anda.',
       tag: 'BPH & COA',
       coaCode: acc.code
     });

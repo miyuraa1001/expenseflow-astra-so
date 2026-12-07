@@ -6,7 +6,7 @@
  */
 
 const notesUiState = {
-  filter: 'ALL', // 'ALL' | 'ACTIVE' | 'PINNED' | 'DONE'
+  filter: 'ALL', // 'ALL' | 'BPH' | 'ACTIVE' | 'PINNED' | 'DONE'
   keyword: '',
   editingId: null
 };
@@ -72,6 +72,7 @@ function openNoteModal(noteId = null, prefill = {}) {
   notesUiState.editingId = noteId;
 
   const titleInput = document.getElementById('nTitle');
+  const bphTextInput = document.getElementById('nBphText');
   const contentInput = document.getElementById('nContent');
   const tagSelect = document.getElementById('nTag');
   const reminderInput = document.getElementById('nReminderDate');
@@ -84,6 +85,7 @@ function openNoteModal(noteId = null, prefill = {}) {
       if (heading) heading.textContent = 'Edit Catatan Pekerjaan';
       if (submitLabel) submitLabel.textContent = 'Simpan Perubahan';
       if (titleInput) titleInput.value = existing.title || '';
+      if (bphTextInput) bphTextInput.value = existing.bphText || '';
       if (contentInput) contentInput.value = existing.content || '';
       if (tagSelect) tagSelect.value = existing.tag || 'Umum';
       if (reminderInput) reminderInput.value = existing.reminderDate || '';
@@ -91,9 +93,10 @@ function openNoteModal(noteId = null, prefill = {}) {
       if (pinCheckbox) pinCheckbox.checked = Boolean(existing.pinned);
     }
   } else {
-    if (heading) heading.textContent = 'Catatan & Pengingat Baru';
+    if (heading) heading.textContent = prefill.bphText ? 'Simpan Template BPH Pribadi' : 'Catatan & Pengingat Baru';
     if (submitLabel) submitLabel.textContent = 'Simpan Catatan';
     if (prefill.title && titleInput) titleInput.value = prefill.title;
+    if (prefill.bphText && bphTextInput) bphTextInput.value = prefill.bphText;
     if (prefill.content && contentInput) contentInput.value = prefill.content;
     if (prefill.tag && tagSelect) tagSelect.value = prefill.tag;
     if (prefill.reminderDate && reminderInput) reminderInput.value = prefill.reminderDate;
@@ -103,7 +106,8 @@ function openNoteModal(noteId = null, prefill = {}) {
 
   modal.classList.remove('hidden');
   if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
-  if (titleInput) setTimeout(() => titleInput.focus(), 50);
+  const focusTarget = (prefill.bphText && bphTextInput) ? bphTextInput : titleInput;
+  if (focusTarget) setTimeout(() => focusTarget.focus(), 50);
 }
 
 function closeNoteModal() {
@@ -119,6 +123,7 @@ function handleSaveNote(e) {
   e.preventDefault();
 
   const title = (document.getElementById('nTitle')?.value || '').trim();
+  const bphText = (document.getElementById('nBphText')?.value || '').trim();
   const content = (document.getElementById('nContent')?.value || '').trim();
   const tag = document.getElementById('nTag')?.value || 'Umum';
   const reminderDate = (document.getElementById('nReminderDate')?.value || '').trim();
@@ -139,6 +144,7 @@ function handleSaveNote(e) {
       notes[idx] = {
         ...notes[idx],
         title,
+        bphText,
         content,
         tag,
         reminderDate,
@@ -152,6 +158,7 @@ function handleSaveNote(e) {
     notes.unshift({
       id: `NOTE-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       title,
+      bphText,
       content,
       tag,
       reminderDate,
@@ -161,7 +168,7 @@ function handleSaveNote(e) {
       createdAt: nowIso,
       updatedAt: nowIso
     });
-    showToast('Catatan tersimpan di ruang kerja pribadi.', 'success');
+    showToast(bphText ? 'Template BPH pribadi tersimpan di Notes!' : 'Catatan tersimpan di ruang kerja pribadi.', 'success');
   }
 
   window.appState.notes = notes;
@@ -200,9 +207,41 @@ function deleteNote(noteId) {
   showToast('Catatan dihapus.', 'info');
 }
 
+function copyNoteBphText(noteId, btnEl) {
+  const note = (window.appState.notes || []).find(n => n.id === noteId);
+  const text = String(note?.bphText || '').trim();
+  if (!text) return;
+
+  const onCopied = () => {
+    showToast(`Teks BPH "${text}" berhasil disalin!`, 'success');
+    if (btnEl) {
+      const origHtml = btnEl.innerHTML;
+      const origClass = btnEl.className;
+      btnEl.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold text-[11px] transition-all flex-shrink-0 shadow-sm';
+      btnEl.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5"></i><span>Tersalin</span>`;
+      if (typeof refreshLucideIcons === 'function') refreshLucideIcons(btnEl, true);
+      setTimeout(() => {
+        btnEl.className = origClass;
+        btnEl.innerHTML = origHtml;
+        if (typeof refreshLucideIcons === 'function') refreshLucideIcons(btnEl, true);
+      }, 1400);
+    }
+  };
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(onCopied).catch(() => {
+      if (typeof fallbackCopy === 'function') fallbackCopy(text);
+      onCopied();
+    });
+  } else {
+    if (typeof fallbackCopy === 'function') fallbackCopy(text);
+    onCopied();
+  }
+}
+
 function setNotesFilter(filterKey) {
   notesUiState.filter = filterKey;
-  ['ALL', 'ACTIVE', 'PINNED', 'DONE'].forEach(key => {
+  ['ALL', 'BPH', 'ACTIVE', 'PINNED', 'DONE'].forEach(key => {
     const btn = document.getElementById(`notesFilter-${key}`);
     if (!btn) return;
     if (key === filterKey) {
@@ -243,22 +282,24 @@ function renderNotesView() {
   if (!container) return;
 
   const notes = Array.isArray(window.appState.notes) ? window.appState.notes : [];
+  const bphCount = notes.filter(n => Boolean((n.bphText || '').trim())).length;
   const activeCount = notes.filter(n => !n.done).length;
   const doneCount = notes.filter(n => n.done).length;
 
   if (statsEl) {
-    statsEl.textContent = `${notes.length} Total · ${activeCount} Aktif · ${doneCount} Selesai`;
+    statsEl.textContent = `${notes.length} Total · ${bphCount} Template BPH · ${activeCount} Aktif · ${doneCount} Selesai`;
   }
 
   // Filter & sort (pinned first, undone before done, newest updated first)
   const filtered = notes
     .filter(n => {
+      if (notesUiState.filter === 'BPH' && !String(n.bphText || '').trim()) return false;
       if (notesUiState.filter === 'ACTIVE' && n.done) return false;
       if (notesUiState.filter === 'PINNED' && !n.pinned) return false;
       if (notesUiState.filter === 'DONE' && !n.done) return false;
 
       if (notesUiState.keyword) {
-        const hay = `${n.title} ${n.content} ${n.tag} ${n.coaCode}`.toLowerCase();
+        const hay = `${n.title} ${n.bphText || ''} ${n.content} ${n.tag} ${n.coaCode}`.toLowerCase();
         if (!hay.includes(notesUiState.keyword)) return false;
       }
       return true;
@@ -282,7 +323,7 @@ function renderNotesView() {
         <p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
           ${isFiltering
             ? 'Ubah filter atau kata kunci pencarian untuk melihat catatan lainnya.'
-            : 'Simpan pengingat closing bulanan, memo pajak PPh, atau catatan pemakaian akun COA pribadi di sini.'}
+            : 'Simpan template teks BPH pribadi (cabang &amp; bulan milik Anda), pengingat closing, atau memo akun COA di sini agar siap 1-klik salin.'}
         </p>
         ${!isFiltering ? `
           <div class="pt-1">
@@ -377,6 +418,26 @@ function renderNotesView() {
                 </div>
               </div>
 
+              ${note.bphText ? `
+                <div class="pl-7">
+                  <div class="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-between gap-2.5">
+                    <div class="min-w-0 flex-1">
+                      <span class="block text-[9px] font-mono font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-0.5">Teks BPH Siap Salin</span>
+                      <p class="font-mono text-xs font-semibold text-slate-900 dark:text-white break-words select-all leading-snug">${escapeNoteHtml(note.bphText)}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onclick="copyNoteBphText('${note.id}', this)"
+                      class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold text-[11px] transition-all flex-shrink-0 shadow-sm active:scale-95"
+                      title="Salin teks BPH ini ke clipboard"
+                    >
+                      <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                      <span>Salin BPH</span>
+                    </button>
+                  </div>
+                </div>
+              ` : ''}
+
               ${note.content ? `
                 <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line pl-7">
                   ${escapeNoteHtml(note.content)}
@@ -417,6 +478,7 @@ window.handleSaveNote = handleSaveNote;
 window.toggleNoteDone = toggleNoteDone;
 window.toggleNotePin = toggleNotePin;
 window.deleteNote = deleteNote;
+window.copyNoteBphText = copyNoteBphText;
 window.setNotesFilter = setNotesFilter;
 window.handleNotesSearch = handleNotesSearch;
 window.renderNotesView = renderNotesView;
