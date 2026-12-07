@@ -1954,6 +1954,17 @@ html[data-perf="lightweight"] .ef-login-card-in {
   overflow: hidden;
 }
 
+.ef-settings-nav-rail {
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .ef-settings-nav-rail {
+    width: 256px;
+    flex-shrink: 0;
+  }
+}
+
 .ef-settings-row {
   padding: 10px 14px;
   border-bottom: 1px solid var(--ef-border);

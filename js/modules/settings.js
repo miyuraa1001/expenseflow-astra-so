@@ -717,9 +717,9 @@ function renderSettingsView() {
           </div>
         </div>
 
-        <!-- Responsive Desktop Settings Layout: Carded Sticky 260px Rail + Full-Width Content Panel -->
+        <!-- Responsive Desktop Settings Layout: Carded Sticky 256px Rail + Full-Width Content Panel -->
         <div class="flex flex-col lg:flex-row items-start gap-3.5">
-          <nav aria-label="Kategori Pengaturan" class="ef-settings-group p-1.5 w-full lg:w-[260px] lg:sticky lg:top-0 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible no-scrollbar flex-shrink-0">
+          <nav aria-label="Kategori Pengaturan" class="ef-settings-group ef-settings-nav-rail p-1.5 lg:sticky lg:top-0 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible no-scrollbar flex-shrink-0">
             <p class="hidden lg:block px-2.5 pt-1.5 pb-1 text-[10px] font-mono font-bold uppercase tracking-wider" style="color:var(--ef-text-muted)">Menu Pengaturan</p>
             ${SETTINGS_CATEGORIES.map(cat => {
               const active = cat.id === settingsState.activeCategory;
