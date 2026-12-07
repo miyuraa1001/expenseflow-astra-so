@@ -5,8 +5,8 @@
 
 /* ==========================================================================
    Color Scheme & Centralized Design Tokens
-   - Midnight Dark (#080E1C / #111A2B / #151F30 / #28364C / #2563EB)
-   - Arctic Slate (#F1F5F9 / #FFFFFF / #F8FAFC / #EFF6FF / #2563EB / #0F172A)
+   - Balanced Slate Dark (#0B1220 canvas / #172338 card / #1F2F4A elevated / #334766 border / #2563EB)
+   - Arctic Slate Light (#E4ECF7 canvas / #FFFFFF card / #F1F5F9 elevated / #CBD5E1 border / #2563EB)
    All text & status color pairs verified >= 4.5:1 WCAG AA.
    ========================================================================== */
 :root {
@@ -16,19 +16,19 @@
   --ef-accent-light: #2563EB;
   --ef-accent-dark: #2563EB;
   --ef-scrollbar-thumb-light: rgba(37, 99, 235, 0.28);
-  --ef-scrollbar-thumb-dark: rgba(148, 163, 184, 0.24);
+  --ef-scrollbar-thumb-dark: rgba(148, 163, 184, 0.28);
 
-  /* Arctic Slate (Default Light Tokens — Soft Pastel Lavender & Cloud White) */
-  --ef-bg: #F1F5F9;
+  /* Arctic Slate (Default Light Tokens — Cool Mist Canvas + Pure White Elevated Cards) */
+  --ef-bg: #E4ECF7;
   --ef-surface: #FFFFFF;
-  --ef-elevated: #F8FAFC;
+  --ef-elevated: #F1F5F9;
   --ef-lavender: #EFF6FF;
   --ef-accent-surface: #BFDBFE;
   --ef-primary: #3B82F6;
   --ef-primary-btn: #2563EB;
   --ef-primary-hover: #1D4ED8;
   --ef-accent-text: #1D4ED8;
-  --ef-border: #E2E8F0;
+  --ef-border: #CBD5E1;
   --ef-text: #0F172A;
   --ef-text-secondary: #475569;
   --ef-text-muted: #64748B;
@@ -38,24 +38,24 @@
   --ef-warning-text: #85580D;
   --ef-danger-bg: #FBE7ED;
   --ef-danger-text: #9E3854;
-  --ef-shadow-soft: 0 2px 10px -4px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
-  --ef-shadow-elevated: 0 14px 32px -16px rgba(37, 99, 235, 0.18), 0 2px 6px -2px rgba(15, 23, 42, 0.06);
+  --ef-shadow-soft: 0 3px 12px -4px rgba(15, 23, 42, 0.11), 0 1px 3px rgba(15, 23, 42, 0.07);
+  --ef-shadow-elevated: 0 14px 30px -14px rgba(37, 99, 235, 0.20), 0 4px 10px -2px rgba(15, 23, 42, 0.08);
 }
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]),
 html.dark {
   color-scheme: dark;
   accent-color: var(--ef-accent-dark);
-  --ef-bg: #080E1C;
-  --ef-surface: #111A2B;
-  --ef-elevated: #151F30;
-  --ef-lavender: rgba(37, 99, 235, 0.14);
-  --ef-accent-surface: rgba(37, 99, 235, 0.22);
+  --ef-bg: #0B1220;
+  --ef-surface: #172338;
+  --ef-elevated: #1F2F4A;
+  --ef-lavender: rgba(37, 99, 235, 0.16);
+  --ef-accent-surface: rgba(37, 99, 235, 0.24);
   --ef-primary: #2563EB;
   --ef-primary-btn: #2563EB;
   --ef-primary-hover: #1D4ED8;
   --ef-accent-text: #60A5FA;
-  --ef-border: #28364C;
+  --ef-border: #334766;
   --ef-text: #F1F5F9;
   --ef-text-secondary: #94A3B8;
   --ef-text-muted: #94A3B8;
@@ -65,8 +65,8 @@ html.dark {
   --ef-warning-text: #FBBF24;
   --ef-danger-bg: rgba(251, 113, 133, 0.14);
   --ef-danger-text: #FB7185;
-  --ef-shadow-soft: 0 2px 10px -4px rgba(0, 0, 0, 0.45);
-  --ef-shadow-elevated: 0 16px 36px -18px rgba(0, 0, 0, 0.72);
+  --ef-shadow-soft: 0 4px 16px -6px rgba(2, 6, 23, 0.55), 0 1px 2px rgba(2, 6, 23, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --ef-shadow-elevated: 0 16px 36px -14px rgba(2, 6, 23, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 :root:has(> head > meta[name="color-scheme"][content="light"]),
@@ -114,17 +114,17 @@ html.theme-transitioning .ef-card {
 }
 
 .dark .bg-canvas {
-  background-color: #080E1C;
+  background-color: #0B1220;
   background-image:
-    radial-gradient(ellipse 64% 36% at 20% 0%, rgba(37, 99, 235, 0.10) 0%, transparent 60%),
+    radial-gradient(ellipse 64% 36% at 20% 0%, rgba(37, 99, 235, 0.11) 0%, transparent 60%),
     radial-gradient(ellipse 50% 34% at 86% 4%, rgba(79, 70, 229, 0.08) 0%, transparent 56%);
 }
 
 .light .bg-canvas {
-  background-color: #F1F5F9;
+  background-color: #E4ECF7;
   background-image:
-    radial-gradient(ellipse 68% 40% at 14% 0%, rgba(237, 233, 254, 0.85) 0%, transparent 60%),
-    radial-gradient(ellipse 54% 36% at 88% 6%, rgba(221, 214, 254, 0.55) 0%, transparent 56%);
+    radial-gradient(ellipse 68% 40% at 14% 0%, rgba(191, 219, 254, 0.45) 0%, transparent 60%),
+    radial-gradient(ellipse 54% 36% at 88% 6%, rgba(219, 234, 254, 0.50) 0%, transparent 56%);
 }
 
 /* ==========================================================================
@@ -182,14 +182,14 @@ html.theme-transitioning .ef-card {
 }
 
 .dark .glass-panel {
-  background-color: #111A2B;
-  border: 1px solid #28364C;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 20px -14px rgba(0, 0, 0, 0.55);
+  background-color: #172338;
+  border: 1px solid #334766;
+  box-shadow: var(--ef-shadow-soft);
 }
 
 .light .glass-panel {
   background-color: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #CBD5E1;
   box-shadow: var(--ef-shadow-soft);
 }
 
@@ -199,13 +199,13 @@ html.theme-transitioning .ef-card {
 }
 
 .dark .glass-header {
-  background-color: rgba(8, 14, 28, 0.92);
-  border-bottom: 1px solid #28364C;
+  background-color: rgba(11, 18, 32, 0.94);
+  border-bottom: 1px solid #2B3D59;
 }
 
 .light .glass-header {
-  background-color: rgba(253, 252, 255, 0.94);
-  border-bottom: 1px solid #E2E8F0;
+  background-color: rgba(255, 255, 255, 0.95);
+  border-bottom: 1px solid #CBD5E1;
 }
 
 /* Tactile Interactive Card */
@@ -218,9 +218,9 @@ html.theme-transitioning .ef-card {
 }
 
 .dark .saas-card:hover {
-  background-color: #151F30;
-  border-color: rgba(37, 99, 235, 0.50);
-  box-shadow: 0 12px 26px -14px rgba(0, 0, 0, 0.7);
+  background-color: #1F2F4A;
+  border-color: rgba(96, 165, 250, 0.55);
+  box-shadow: var(--ef-shadow-elevated);
 }
 
 .light .saas-card:hover {
@@ -230,27 +230,27 @@ html.theme-transitioning .ef-card {
 }
 
 /* ==========================================================================
-   Inputs & Controls (Midnight Dark & Arctic Slate)
+   Inputs & Controls (Balanced Slate Dark & Arctic Slate Light)
    ========================================================================== */
 .glass-input {
   transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
 
 .dark .glass-input {
-  background-color: #080E1C;
-  border: 1px solid #28364C;
+  background-color: #0E1728;
+  border: 1px solid #334766;
   color: #F1F5F9;
 }
 
 .dark .glass-input:focus {
-  background-color: #080E1C;
-  border-color: #2563EB;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.24);
+  background-color: #0E1728;
+  border-color: #3B82F6;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.28);
 }
 
 .light .glass-input {
   background-color: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #CBD5E1;
   color: #0F172A;
 }
 
@@ -311,25 +311,25 @@ html.theme-transitioning .ef-card {
   }
 
   .dark .glass-panel {
-    background-color: #111A2B;
-    border: 1px solid #28364C;
-    box-shadow: 0 2px 8px -4px rgba(0, 0, 0, 0.45);
+    background-color: #172338;
+    border: 1px solid #334766;
+    box-shadow: var(--ef-shadow-soft);
   }
 
   .light .glass-panel {
     background-color: #FFFFFF;
-    border: 1px solid #E2E8F0;
+    border: 1px solid #CBD5E1;
     box-shadow: var(--ef-shadow-soft);
   }
 
   .dark .glass-header {
-    background-color: #080E1C;
-    border-bottom: 1px solid #28364C;
+    background-color: #0B1220;
+    border-bottom: 1px solid #2B3D59;
   }
 
   .light .glass-header {
     background-color: #FFFFFF;
-    border-bottom: 1px solid #E2E8F0;
+    border-bottom: 1px solid #CBD5E1;
   }
 
   .hero-orb-primary,
@@ -368,15 +368,15 @@ html.theme-transitioning .ef-card {
   }
 
   .dark .mobile-bottom-nav {
-    background-color: #111A2B;
-    border-color: #28364C;
-    box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.62);
+    background-color: #172338;
+    border-color: #334766;
+    box-shadow: 0 10px 26px -8px rgba(2, 6, 23, 0.70), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
 
   .light .mobile-bottom-nav {
     background-color: #FFFFFF;
-    border-color: #E2E8F0;
-    box-shadow: 0 10px 26px -10px rgba(37, 99, 235, 0.22);
+    border-color: #CBD5E1;
+    box-shadow: 0 10px 26px -10px rgba(15, 23, 42, 0.18);
   }
 }
 
@@ -465,10 +465,10 @@ html.theme-transitioning .ef-card {
    Book Master COA — Adaptive Smart Reference Book Tokens & Surfaces
    ========================================================================== */
 :root {
-  --book-bg: #F1F5F9;
+  --book-bg: #E4ECF7;
   --book-surface: #FFFFFF;
-  --book-surface-muted: #F8FAFC;
-  --book-border: #E2E8F0;
+  --book-surface-muted: #F1F5F9;
+  --book-border: #CBD5E1;
   --book-primary: #2563EB;
   --book-account-blue: #1D4ED8;
   --book-emerald: #2B664E;
@@ -477,10 +477,10 @@ html.theme-transitioning .ef-card {
 }
 
 html.dark {
-  --book-bg: #080E1C;
-  --book-surface: #111A2B;
-  --book-surface-muted: #151F30;
-  --book-border: #28364C;
+  --book-bg: #0B1220;
+  --book-surface: #172338;
+  --book-surface-muted: #1F2F4A;
+  --book-border: #334766;
   --book-primary: #2563EB;
   --book-account-blue: #60A5FA;
   --book-emerald: #34D399;
@@ -491,6 +491,7 @@ html.dark {
 .book-surface {
   background-color: var(--book-surface);
   border: 1px solid var(--book-border);
+  box-shadow: var(--ef-shadow-soft);
 }
 
 .book-surface-muted {
@@ -501,7 +502,8 @@ html.dark {
 .book-smart-card {
   background-color: var(--book-surface);
   border: 1px solid var(--book-border);
-  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease;
+  box-shadow: var(--ef-shadow-soft);
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease, box-shadow 160ms ease;
   content-visibility: auto;
   contain-intrinsic-size: 168px;
 }
@@ -1101,10 +1103,10 @@ html.dark {
    Tokens: Dark (#080E1C / #111A2B / #151F30 / #28364C / #2563EB / #60A5FA)
    ========================================================================== */
 :root {
-  --ef-search-bg: #F1F5F9;
+  --ef-search-bg: #E4ECF7;
   --ef-search-surface: #FFFFFF;
-  --ef-search-elevated: #F8FAFC;
-  --ef-search-border: #E2E8F0;
+  --ef-search-elevated: #F1F5F9;
+  --ef-search-border: #CBD5E1;
   --ef-search-text: #0F172A;
   --ef-search-muted: #475569;
   --ef-search-accent: #2563EB;
@@ -1112,10 +1114,10 @@ html.dark {
 }
 
 .dark {
-  --ef-search-bg: #080E1C;
-  --ef-search-surface: #111A2B;
-  --ef-search-elevated: #151F30;
-  --ef-search-border: #28364C;
+  --ef-search-bg: #0B1220;
+  --ef-search-surface: #172338;
+  --ef-search-elevated: #1F2F4A;
+  --ef-search-border: #334766;
   --ef-search-text: #F1F5F9;
   --ef-search-muted: #94A3B8;
   --ef-search-accent: #2563EB;
@@ -1472,12 +1474,12 @@ html.dark {
 
 .light .ef-surface {
   background-color: #FFFFFF;
-  border-color: #E2E8F0;
+  border-color: #CBD5E1;
 }
 
 .light .ef-elevated {
-  background-color: #F8FAFC;
-  border-color: #E2E8F0;
+  background-color: #F1F5F9;
+  border-color: #CBD5E1;
 }
 
 .light .ef-btn-primary {
@@ -1499,13 +1501,13 @@ html.dark {
 }
 
 .dark .ef-surface {
-  background-color: #111A2B;
-  border-color: #28364C;
+  background-color: #172338;
+  border-color: #334766;
 }
 
 .dark .ef-elevated {
-  background-color: #151F30;
-  border-color: #28364C;
+  background-color: #1F2F4A;
+  border-color: #334766;
 }
 
 /* Harmonize primary actions, active tabs, account links & indicators in Arctic Slate */
@@ -1549,7 +1551,7 @@ html.dark {
 
 .light .bg-slate-100,
 .light .bg-slate-50 {
-  background-color: #F8FAFC !important;
+  background-color: #F1F5F9 !important;
 }
 
 .light .bg-white,
@@ -1562,7 +1564,7 @@ html.dark {
 .light .border-slate-200\/60,
 .light .border-slate-200\/70,
 .light .border-slate-300 {
-  border-color: #E2E8F0 !important;
+  border-color: #CBD5E1 !important;
 }
 
 .light .bg-blue-600\/10,
@@ -1705,8 +1707,8 @@ html.dark {
 
 .light .ef-login-screen {
   background-image:
-    radial-gradient(ellipse 72% 46% at 50% 0%, rgba(237, 233, 254, 0.96) 0%, transparent 64%),
-    radial-gradient(ellipse 56% 42% at 84% 92%, rgba(221, 214, 254, 0.58) 0%, transparent 60%);
+    radial-gradient(ellipse 72% 46% at 50% 0%, rgba(191, 219, 254, 0.55) 0%, transparent 64%),
+    radial-gradient(ellipse 56% 42% at 84% 92%, rgba(219, 234, 254, 0.58) 0%, transparent 60%);
 }
 
 /* Pin smoothly toward top when mobile virtual keyboard shrinks viewport height */
@@ -1749,11 +1751,11 @@ html.dark {
 }
 
 .dark .ef-login-card {
-  background-color: #111A2B;
-  border-color: rgba(96, 165, 250, 0.24);
+  background-color: #172338;
+  border-color: rgba(96, 165, 250, 0.30);
   box-shadow:
-    0 28px 64px -18px rgba(2, 6, 23, 0.88),
-    0 12px 28px -14px rgba(37, 99, 235, 0.20),
+    0 28px 64px -18px rgba(2, 6, 23, 0.85),
+    0 12px 28px -14px rgba(37, 99, 235, 0.22),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 

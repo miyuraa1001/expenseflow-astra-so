@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#080E1C">
+  <meta name="theme-color" content="#0B1220">
   <script>
     (function () {
       try {
@@ -19,7 +19,7 @@
         var cm = document.querySelector('meta[name="color-scheme"]');
         if (cm) cm.setAttribute('content', pref === 'system' ? 'light dark' : resolved);
         var tm = document.querySelector('meta[name="theme-color"]');
-        if (tm) tm.setAttribute('content', resolved === 'light' ? '#F1F5F9' : '#080E1C');
+        if (tm) tm.setAttribute('content', resolved === 'light' ? '#E4ECF7' : '#0B1220');
         var d = localStorage.getItem('EF_DISPLAY_DENSITY');
         if (d) root.dataset.density = d;
         var m = localStorage.getItem('EF_MOTION_PREF');

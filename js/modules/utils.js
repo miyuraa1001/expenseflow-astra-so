@@ -127,7 +127,7 @@ function getEffectiveTheme(pref = getThemePreference()) {
 function updateThemeMetaTags(pref, resolved) {
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) {
-    themeMeta.setAttribute('content', resolved === 'light' ? '#F1F5F9' : '#080E1C');
+    themeMeta.setAttribute('content', resolved === 'light' ? '#E4ECF7' : '#0B1220');
   }
   const schemeMeta = document.querySelector('meta[name="color-scheme"]');
   if (schemeMeta) {
