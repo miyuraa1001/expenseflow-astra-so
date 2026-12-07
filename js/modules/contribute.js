@@ -1,6 +1,6 @@
 /**
  * js/modules/contribute.js
- * ExpenseFlow v4 — Kontribusi Kolaboratif Tanpa Login (Wajib Nama & NPK + Audit Log)
+ * ExpenseFlow v4 — Kontribusi Kolaboratif Terverifikasi (Wajib Nama & NPK + Audit Log)
  * Mendukung:
  * 1. Tambah Pola BPH / GL Account Baru       (ADD_BPH_PATTERN)
  * 2. Lengkapi Kode YYY / Edit Pola BPH       (UPDATE_BPH_PATTERN)
@@ -98,7 +98,7 @@ function setContributeMode(mode) {
     if (submitText) submitText.textContent = 'Simpan Kode YYY Baru';
   } else {
     if (heading) heading.textContent = 'Tambah Pola BPH / Akun GL';
-    if (sub) sub.textContent = 'Kontribusi langsung ke Master GL Reference tanpa login (wajib Nama & NPK)';
+    if (sub) sub.textContent = 'Kontribusi langsung ke Master GL Reference (wajib Nama & NPK untuk jejak audit)';
     if (submitText) submitText.textContent = 'Simpan Pola Baru ke Sheet';
   }
 
