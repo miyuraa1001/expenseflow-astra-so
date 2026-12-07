@@ -940,10 +940,12 @@ function renderSearchResultsList(container, statsEl) {
               Cari di Semua
             </button>
           ` : ''}
-          <button type="button" onclick="closeSearchModal(); openContributeModal('ADD_PATTERN', { aktivitasInti: '${safeQ}' });" class="ef-btn-press px-3.5 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center gap-1.5">
-            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-            <span>Tambah Pola Baru</span>
-          </button>
+          ${(typeof isUserAdmin === 'function' && isUserAdmin()) ? `
+            <button type="button" onclick="closeSearchModal(); openContributeModal('ADD_PATTERN', { aktivitasInti: '${safeQ}' });" class="ef-btn-press px-3.5 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Tambah Pola Baru</span>
+            </button>
+          ` : ''}
         </div>
       </div>
     `;
@@ -1304,7 +1306,7 @@ function renderBphGeneratorShell() {
               <button type="button" onclick="toggleBphYyyPicker()" class="text-[11px] font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline">
                 ${bphGenState.showYyyPicker ? 'Tutup Daftar YYY' : 'Pilih dari Referensi'}
               </button>
-              ${(!acc.kodeYYY && acc.idPola) ? `
+              ${(!acc.kodeYYY && acc.idPola && typeof isUserAdmin === 'function' && isUserAdmin()) ? `
                 <button type="button" onclick="closeBphGenerator(); openEditPatternModal('${safeIdJs}')" class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-[#FBBF24] border border-amber-500/30 text-[10px] font-semibold">
                   Lengkapi di Master
                 </button>

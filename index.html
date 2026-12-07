@@ -1091,8 +1091,9 @@
                 </button>
                 <button
                   type="button"
+                  data-admin-only="true"
                   onclick="openContributeModal('ADD_PATTERN')"
-                  class="ef-btn-press flex-1 sm:flex-none min-h-[40px] sm:min-h-[34px] px-3.5 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                  class="hidden ef-btn-press flex-1 sm:flex-none min-h-[40px] sm:min-h-[34px] px-3.5 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                   <span>Tambah Pola / YYY</span>
@@ -1487,7 +1488,7 @@
             <kbd class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-[#151F30] border border-slate-300 dark:border-[#28364C]">↵</kbd>
             <span>Buat BPH</span>
           </span>
-          <button type="button" onclick="closeSearchModal(); openContributeModal('ADD_PATTERN');" class="ef-search-footer-add px-2.5 py-1 md:p-0 rounded-lg md:rounded-none bg-blue-500/10 md:bg-transparent font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1 whitespace-nowrap">
+          <button type="button" data-admin-only="true" onclick="closeSearchModal(); openContributeModal('ADD_PATTERN');" class="hidden ef-search-footer-add px-2.5 py-1 md:p-0 rounded-lg md:rounded-none bg-blue-500/10 md:bg-transparent font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1 whitespace-nowrap">
             <i data-lucide="plus" class="w-3.5 h-3.5"></i>
             <span>Tambah Pola</span>
           </button>

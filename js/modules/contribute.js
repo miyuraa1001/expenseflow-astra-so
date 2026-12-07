@@ -111,6 +111,10 @@ function setContributeMode(mode) {
  * Buka Modal Kontribusi Kolaboratif
  */
 function openContributeModal(mode = 'ADD_PATTERN', prefill = {}) {
+  if (typeof isUserAdmin === 'function' && !isUserAdmin()) {
+    showToast('Akses terbatas: hanya Admin yang dapat mengubah atau menambah Master BPH / Kode YYY.', 'info');
+    return;
+  }
   const modal = document.getElementById('contributeModal');
   const form = document.getElementById('contributeForm');
   if (!modal || !form) return;
@@ -223,6 +227,11 @@ function updateContribBphPreview() {
  */
 async function handleContributeSubmit(e) {
   e.preventDefault();
+  if (typeof isUserAdmin === 'function' && !isUserAdmin()) {
+    showToast('Akses ditolak: hanya Admin yang dapat menyimpan perubahan Master BPH / Kode YYY.', 'error');
+    closeContributeModal();
+    return;
+  }
   if (contribState.submitting) return;
 
   const nama = (document.getElementById('cContributorNama')?.value || '').trim();

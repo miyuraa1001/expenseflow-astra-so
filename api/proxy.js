@@ -66,6 +66,23 @@ export default async function handler(req, res) {
     if (req.method === 'POST') {
       const bodyObj = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : { ...(req.body || {}) };
       delete bodyObj.endpointUrl;
+
+      // RBAC Server-Side: Hanya admin (AKSES = admin di Master_Karyawan) yang boleh ubah/tambah Master BPH, YYY, & Aturan Pajak
+      const action = String(bodyObj.action || '').trim().toUpperCase();
+      const ADMIN_ONLY_ACTIONS = new Set([
+        'ADD_BPH_PATTERN',
+        'UPDATE_BPH_PATTERN',
+        'ADD_KODE_AKTIVITAS',
+        'UPDATE_TAX_RULE'
+      ]);
+      if (ADMIN_ONLY_ACTIONS.has(action) && !isAdmin) {
+        return res.status(403).json({
+          status: 'error',
+          code: 'FORBIDDEN_ADMIN_ONLY',
+          message: 'Akses ditolak: hanya administrator yang dapat mengubah atau menambahkan Master BPH, Kode YYY, atau Aturan Pajak.'
+        });
+      }
+
       if (gasSecretToken) {
         bodyObj.token = gasSecretToken;
       }

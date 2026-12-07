@@ -97,6 +97,14 @@ function isUserAdmin() {
   return Boolean(isUserAuthenticated() && authState.session?.role === 'admin');
 }
 
+function syncAdminOnlyUi() {
+  const admin = isUserAdmin();
+  document.documentElement.dataset.userRole = admin ? 'admin' : 'member';
+  document.querySelectorAll('[data-admin-only="true"]').forEach(el => {
+    el.classList.toggle('hidden', !admin);
+  });
+}
+
 function getAuthStateSnapshot() {
   return {
     authenticated: isUserAuthenticated(),
@@ -198,6 +206,7 @@ function unlockWorkspaceShell(session, directToken = '') {
   const npkInp = document.getElementById('authNpkInput');
   if (npkInp) npkInp.value = '';
   setLoginFeedback('');
+  syncAdminOnlyUi();
 
   if (typeof window.onWorkspaceAuthenticated === 'function') {
     window.onWorkspaceAuthenticated(session);
@@ -550,5 +559,6 @@ window.requireAuthenticatedRoute = requireAuthenticatedRoute;
 window.toggleLoginServerConfig = toggleLoginServerConfig;
 window.isUserAuthenticated = isUserAuthenticated;
 window.isUserAdmin = isUserAdmin;
+window.syncAdminOnlyUi = syncAdminOnlyUi;
 window.getAuthStateSnapshot = getAuthStateSnapshot;
 window.getActiveDirectSessionToken = getActiveDirectSessionToken;

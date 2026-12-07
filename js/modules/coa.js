@@ -38,6 +38,10 @@ const coaViewState = {
 let coaSearchDebounceTimer = null;
 let coaHierarchyIndex = new Map();
 
+function isBookAdmin() {
+  return typeof isUserAdmin === 'function' && isUserAdmin();
+}
+
 function escCoaHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -300,10 +304,12 @@ function renderCoaTable(container, filterKeyword = '', babFilter = 'ALL') {
           <button type="button" onclick="clearCoaSearchFilter(); setCoaBabFilter('ALL');" class="ef-btn-press min-h-[40px] px-3.5 py-1.5 rounded-xl book-surface-muted text-xs font-semibold hover:border-blue-500/40">
             Reset Filter
           </button>
-          <button type="button" onclick="openContributeModal('ADD_PATTERN', { aktivitasInti: '${safeKw}' })" class="ef-btn-press min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center gap-1.5">
-            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-            <span>Tambah Pola Baru</span>
-          </button>
+          ${isBookAdmin() ? `
+            <button type="button" onclick="openContributeModal('ADD_PATTERN', { aktivitasInti: '${safeKw}' })" class="ef-btn-press min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Tambah Pola Baru</span>
+            </button>
+          ` : ''}
         </div>
       </div>
     `;
@@ -357,9 +363,12 @@ function buildSmartListCardsHtml(items) {
       ? classifyTaxStatus(row)
       : { level: 'unverified', label: 'Belum Diverifikasi', badgeClass: '', icon: 'help-circle', hasExplicitStatus: false };
 
+    const canEdit = isBookAdmin();
     const yyyPill = hasYyy
       ? `<span class="px-2 py-0.5 rounded-md font-mono font-bold text-[11px] bg-blue-500/12 text-blue-700 dark:text-[#60A5FA] border border-blue-500/25">${escCoaHtml(row.kodeYYY)}</span>`
-      : `<button type="button" onclick="event.stopPropagation(); openEditPatternModal('${safeId}')" class="ef-btn-press px-2 py-0.5 rounded-md font-mono font-bold text-[10px] bg-amber-500/15 text-amber-700 dark:text-[#FBBF24] border border-amber-500/30">+ Isi YYY</button>`;
+      : (canEdit
+        ? `<button type="button" onclick="event.stopPropagation(); openEditPatternModal('${safeId}')" class="ef-btn-press px-2 py-0.5 rounded-md font-mono font-bold text-[10px] bg-amber-500/15 text-amber-700 dark:text-[#FBBF24] border border-amber-500/30">+ Isi YYY</button>`
+        : `<span class="px-2 py-0.5 rounded-md font-mono font-bold text-[10px] bg-amber-500/12 text-amber-700 dark:text-[#FBBF24] border border-amber-500/25">Perlu YYY</span>`);
 
     const taxPill = taxInfo.hasExplicitStatus
       ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${taxInfo.badgeClass}">${taxInfo.level !== 'non_objek' && taxInfo.level !== 'unverified' ? `<i data-lucide="${taxInfo.icon}" class="w-3 h-3"></i>` : ''}${escCoaHtml(taxInfo.label)}</span>`
@@ -454,9 +463,12 @@ function buildEnterpriseTableHtml(items) {
       ? classifyTaxStatus(row)
       : { level: 'unverified', label: 'Belum Diverifikasi', badgeClass: '', hasExplicitStatus: false };
 
+    const canEdit = isBookAdmin();
     const yyyCell = hasYyy
       ? `<span class="px-2 py-0.5 rounded-md font-mono font-bold text-[11px] bg-blue-500/12 text-blue-700 dark:text-[#60A5FA] border border-blue-500/25" title="${escCoaHtml(yyyMeaning)}">${escCoaHtml(row.kodeYYY)}</span>`
-      : `<button type="button" onclick="event.stopPropagation(); openEditPatternModal('${safeId}')" class="ef-btn-press px-2 py-0.5 rounded-md font-mono font-bold text-[10px] bg-amber-500/15 text-amber-700 dark:text-[#FBBF24] border border-amber-500/30 whitespace-nowrap">+ Isi YYY</button>`;
+      : (canEdit
+        ? `<button type="button" onclick="event.stopPropagation(); openEditPatternModal('${safeId}')" class="ef-btn-press px-2 py-0.5 rounded-md font-mono font-bold text-[10px] bg-amber-500/15 text-amber-700 dark:text-[#FBBF24] border border-amber-500/30 whitespace-nowrap">+ Isi YYY</button>`
+        : `<span class="px-2 py-0.5 rounded-md font-mono font-bold text-[10px] bg-amber-500/12 text-amber-700 dark:text-[#FBBF24] border border-amber-500/25 whitespace-nowrap">Perlu YYY</span>`);
 
     const taxCell = taxInfo.hasExplicitStatus
       ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap border ${taxInfo.badgeClass}" title="${escCoaHtml(taxInfo.tarifPersentase || taxInfo.note || taxInfo.label)}">${escCoaHtml(taxInfo.label)}</span>`
@@ -505,9 +517,11 @@ function buildEnterpriseTableHtml(items) {
             <button type="button" onclick="openAccountReferenceModal('${safeId}')" class="ef-btn-press px-2.5 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-500 text-white text-[11px] font-semibold">
               BPH
             </button>
-            <button type="button" onclick="openEditPatternModal('${safeId}')" title="Edit / Lengkapi Kode YYY" class="ef-btn-press p-1.5 rounded-lg book-surface-muted text-slate-400 hover:text-blue-500">
-              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-            </button>
+            ${canEdit ? `
+              <button type="button" onclick="openEditPatternModal('${safeId}')" title="Edit / Lengkapi Kode YYY" class="ef-btn-press p-1.5 rounded-lg book-surface-muted text-slate-400 hover:text-blue-500">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+            ` : ''}
           </div>
         </td>
       </tr>
@@ -792,10 +806,12 @@ function renderActivityCodesView(container, filterKeyword = '') {
         <div class="text-xs text-slate-600 dark:text-slate-300">
           Ketuk kode 3-karakter untuk menyaring seluruh pola BPH terkait pada Daftar Referensi.
         </div>
-        <button type="button" onclick="openContributeModal('ADD_ACTIVITY')" class="ef-btn-press min-h-[40px] sm:min-h-[34px] px-3.5 py-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 flex-shrink-0">
-          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-          <span>Tambah Kode YYY</span>
-        </button>
+        ${isBookAdmin() ? `
+          <button type="button" onclick="openContributeModal('ADD_ACTIVITY')" class="ef-btn-press min-h-[40px] sm:min-h-[34px] px-3.5 py-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 flex-shrink-0">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Tambah Kode YYY</span>
+          </button>
+        ` : ''}
       </div>
 
       ${filtered.length === 0 ? `
@@ -967,10 +983,12 @@ function renderContributionHistoryView(container, filterKeyword = '') {
         <div class="text-xs text-slate-600 dark:text-slate-300">
           Log audit kolaboratif setiap penambahan atau pembaruan Master GL &amp; Kode YYY (Nama + NPK).
         </div>
-        <button type="button" onclick="openContributeModal('ADD_PATTERN')" class="ef-btn-press min-h-[40px] sm:min-h-[34px] px-3.5 py-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 flex-shrink-0">
-          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-          <span>Tambah Kontribusi</span>
-        </button>
+        ${isBookAdmin() ? `
+          <button type="button" onclick="openContributeModal('ADD_PATTERN')" class="ef-btn-press min-h-[40px] sm:min-h-[34px] px-3.5 py-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 flex-shrink-0">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Tambah Kontribusi</span>
+          </button>
+        ` : ''}
       </div>
 
       ${filtered.length === 0 ? `
@@ -1129,7 +1147,7 @@ function openBookDetailPanel(idPolaOrGl) {
                  ${yyyMeaning ? `<p class="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${escCoaHtml(yyyMeaning)}</p>` : ''}`
               : `<p class="font-mono text-xs font-bold text-amber-600 dark:text-[#FBBF24] mt-0.5">Perlu Kode YYY</p>`}
           </div>
-          ${!hasYyy ? `
+          ${(!hasYyy && isBookAdmin()) ? `
             <button type="button" onclick="closeBookDetailPanel(); openEditPatternModal('${safeId}')" class="ef-btn-press px-2.5 py-1.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-[#FBBF24] border border-amber-500/30 font-semibold text-[11px] flex-shrink-0">
               Lengkapi
             </button>
@@ -1316,14 +1334,16 @@ function openBookDetailPanel(idPolaOrGl) {
           <span>${fav ? 'Favorit' : 'Simpan'}</span>
         </button>
 
-        <button
-          type="button"
-          onclick="closeBookDetailPanel(); openEditPatternModal('${safeId}')"
-          class="ef-btn-press min-h-[40px] px-3 rounded-xl book-surface-muted hover:border-blue-500/40 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
-        >
-          <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-          <span>${hasYyy ? 'Edit' : 'Isi YYY'}</span>
-        </button>
+        ${isBookAdmin() ? `
+          <button
+            type="button"
+            onclick="closeBookDetailPanel(); openEditPatternModal('${safeId}')"
+            class="ef-btn-press min-h-[40px] px-3 rounded-xl book-surface-muted hover:border-blue-500/40 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
+          >
+            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            <span>${hasYyy ? 'Edit' : 'Isi YYY'}</span>
+          </button>
+        ` : ''}
       </div>
 
       <button
