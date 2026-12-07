@@ -243,18 +243,18 @@ function renderAppearanceSectionHtml() {
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" role="radiogroup" aria-label="Pilih tema aplikasi">
             <!-- Midnight Dark Preview -->
             <button type="button" role="radio" aria-checked="${themePref === 'dark'}" onclick="setAppTheme('dark')" class="ef-theme-card ${themePref === 'dark' ? 'is-active' : ''}">
-              <div class="rounded-lg p-2 mb-2 border border-[#28364C] bg-[#080E1C] space-y-1.5" aria-hidden="true">
+              <div class="rounded-lg p-2 mb-2 border space-y-1.5" style="background-color:#0B1220; border-color:#334766" aria-hidden="true">
                 <div class="flex items-center justify-between">
-                  <span class="ef-theme-preview-blue w-10 h-1.5 rounded-full bg-[#2563EB]"></span>
-                  <span class="w-2 h-2 rounded-full bg-[#34D399]"></span>
+                  <span class="ef-theme-preview-blue w-10 h-1.5 rounded-full" style="background-color:#2563EB"></span>
+                  <span class="w-2 h-2 rounded-full" style="background-color:#34D399"></span>
                 </div>
-                <div class="h-4 rounded bg-[#111A2B] border border-[#28364C] flex items-center px-1.5 gap-1">
-                  <span class="w-6 h-1.5 rounded bg-[#60A5FA]"></span>
-                  <span class="w-8 h-1 rounded bg-[#94A3B8]/40"></span>
+                <div class="h-4 rounded border flex items-center px-1.5 gap-1" style="background-color:#172338; border-color:#334766">
+                  <span class="w-6 h-1.5 rounded" style="background-color:#60A5FA"></span>
+                  <span class="w-8 h-1 rounded" style="background-color:rgba(148,163,184,0.45)"></span>
                 </div>
                 <div class="grid grid-cols-2 gap-1">
-                  <span class="h-3 rounded bg-[#151F30]"></span>
-                  <span class="h-3 rounded bg-[#151F30]"></span>
+                  <span class="h-3 rounded" style="background-color:#1F2F4A"></span>
+                  <span class="h-3 rounded" style="background-color:#1F2F4A"></span>
                 </div>
               </div>
               <div class="flex items-center justify-between gap-1">
@@ -266,18 +266,18 @@ function renderAppearanceSectionHtml() {
 
             <!-- Arctic Light Preview -->
             <button type="button" role="radio" aria-checked="${themePref === 'light'}" onclick="setAppTheme('light')" class="ef-theme-card ${themePref === 'light' ? 'is-active' : ''}">
-              <div class="rounded-lg p-2 mb-2 border border-[#E2E8F0] bg-[#F1F5F9] space-y-1.5" aria-hidden="true">
+              <div class="rounded-lg p-2 mb-2 border space-y-1.5" style="background-color:#E4ECF7; border-color:#CBD5E1" aria-hidden="true">
                 <div class="flex items-center justify-between">
-                  <span class="w-10 h-1.5 rounded-full bg-[#2563EB]"></span>
-                  <span class="w-2 h-2 rounded-full bg-[#10B981]"></span>
+                  <span class="w-10 h-1.5 rounded-full" style="background-color:#2563EB"></span>
+                  <span class="w-2 h-2 rounded-full" style="background-color:#10B981"></span>
                 </div>
-                <div class="h-4 rounded bg-[#FFFFFF] border border-[#E2E8F0] flex items-center px-1.5 gap-1">
-                  <span class="w-6 h-1.5 rounded bg-[#2563EB]"></span>
-                  <span class="w-8 h-1 rounded bg-[#475569]/35"></span>
+                <div class="h-4 rounded border flex items-center px-1.5 gap-1" style="background-color:#FFFFFF; border-color:#CBD5E1">
+                  <span class="w-6 h-1.5 rounded" style="background-color:#2563EB"></span>
+                  <span class="w-8 h-1 rounded" style="background-color:rgba(71,85,105,0.35)"></span>
                 </div>
                 <div class="grid grid-cols-2 gap-1">
-                  <span class="h-3 rounded bg-[#EFF6FF]"></span>
-                  <span class="h-3 rounded bg-[#FFFFFF] border border-[#E2E8F0]"></span>
+                  <span class="h-3 rounded border" style="background-color:#EFF6FF; border-color:#BFDBFE"></span>
+                  <span class="h-3 rounded border" style="background-color:#FFFFFF; border-color:#CBD5E1"></span>
                 </div>
               </div>
               <div class="flex items-center justify-between gap-1">
@@ -290,15 +290,15 @@ function renderAppearanceSectionHtml() {
             <!-- System Default Preview -->
             <button type="button" role="radio" aria-checked="${themePref === 'system'}" onclick="setAppTheme('system')" class="ef-theme-card ${themePref === 'system' ? 'is-active' : ''}">
               <div class="rounded-lg overflow-hidden mb-2 border border-slate-500/25 grid grid-cols-2 h-[54px]" aria-hidden="true">
-                <div class="bg-[#080E1C] p-1.5 space-y-1">
-                  <span class="ef-theme-preview-blue block w-6 h-1.5 rounded bg-[#2563EB]"></span>
-                  <span class="block h-3 rounded bg-[#111A2B]"></span>
-                  <span class="block h-2.5 rounded bg-[#151F30]"></span>
+                <div class="p-1.5 space-y-1" style="background-color:#0B1220">
+                  <span class="ef-theme-preview-blue block w-6 h-1.5 rounded" style="background-color:#2563EB"></span>
+                  <span class="block h-3 rounded" style="background-color:#172338"></span>
+                  <span class="block h-2.5 rounded" style="background-color:#1F2F4A"></span>
                 </div>
-                <div class="bg-[#F1F5F9] p-1.5 space-y-1">
-                  <span class="block w-6 h-1.5 rounded bg-[#2563EB]"></span>
-                  <span class="block h-3 rounded bg-[#FFFFFF] border border-[#E2E8F0]"></span>
-                  <span class="block h-2.5 rounded bg-[#EFF6FF]"></span>
+                <div class="p-1.5 space-y-1" style="background-color:#E4ECF7">
+                  <span class="block w-6 h-1.5 rounded" style="background-color:#2563EB"></span>
+                  <span class="block h-3 rounded border" style="background-color:#FFFFFF; border-color:#CBD5E1"></span>
+                  <span class="block h-2.5 rounded border" style="background-color:#EFF6FF; border-color:#BFDBFE"></span>
                 </div>
               </div>
               <div class="flex items-center justify-between gap-1">
