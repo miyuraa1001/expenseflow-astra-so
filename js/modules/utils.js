@@ -503,3 +503,338 @@ window.setMotionPreference = setMotionPreference;
 window.setPerformanceMode = setPerformanceMode;
 window.resetLocalCache = resetLocalCache;
 window.executeSafeCoaCacheReset = executeSafeCoaCacheReset;
+
+// =========================================================================
+// UNIFIED CUSTOM DROPDOWN ENHANCER (Replaces Native Android / OS Selects)
+// Automatically upgrades every <select> while preserving .value, onchange,
+// form.reset(), labels, and full keyboard/touch accessibility.
+// =========================================================================
+let _activeCustomSelect = null;
+const _nativeSelectValueDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+
+function closeActiveCustomSelect(restoreFocus = false) {
+  if (!_activeCustomSelect) return;
+  const { trigger, menu } = _activeCustomSelect;
+  _activeCustomSelect = null;
+  if (trigger) trigger.setAttribute('aria-expanded', 'false');
+  if (menu && menu.parentNode) menu.parentNode.removeChild(menu);
+  if (restoreFocus && trigger) {
+    try { trigger.focus(); } catch (e) {}
+  }
+}
+
+function syncCustomSelectDisplay(selectEl) {
+  if (!selectEl || !selectEl._efSelectLabel) return;
+  const selectedOpt = selectEl.options[selectEl.selectedIndex] || selectEl.options[0];
+  selectEl._efSelectLabel.textContent = selectedOpt ? selectedOpt.textContent.trim() : '';
+  if (selectEl._efSelectTrigger) {
+    selectEl._efSelectTrigger.disabled = Boolean(selectEl.disabled);
+  }
+}
+
+function positionCustomSelectMenu(trigger, menu) {
+  const rect = trigger.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const minWidth = Math.max(rect.width, 168);
+  const maxWidth = Math.min(vw - 20, 340);
+  menu.style.minWidth = `${Math.min(minWidth, maxWidth)}px`;
+  menu.style.maxWidth = `${maxWidth}px`;
+
+  // Measure rendered menu height
+  const menuRect = menu.getBoundingClientRect();
+  const spaceBelow = vh - rect.bottom - 12;
+  const spaceAbove = rect.top - 12;
+
+  let top;
+  if (spaceBelow >= menuRect.height || spaceBelow >= spaceAbove) {
+    top = Math.min(rect.bottom + 6, vh - menuRect.height - 10);
+  } else {
+    top = Math.max(10, rect.top - menuRect.height - 6);
+  }
+
+  let left = rect.left;
+  if (left + menuRect.width > vw - 10) {
+    left = Math.max(10, vw - menuRect.width - 10);
+  }
+  if (left < 10) left = 10;
+
+  menu.style.top = `${Math.round(top)}px`;
+  menu.style.left = `${Math.round(left)}px`;
+}
+
+function openCustomSelectMenu(selectEl) {
+  if (!selectEl || selectEl.disabled || !selectEl._efSelectTrigger) return;
+  const trigger = selectEl._efSelectTrigger;
+
+  // Toggle closed if clicking the already-open trigger
+  if (_activeCustomSelect && _activeCustomSelect.selectEl === selectEl) {
+    closeActiveCustomSelect(false);
+    return;
+  }
+
+  closeActiveCustomSelect(false);
+
+  const menu = document.createElement('div');
+  menu.className = 'ef-select-menu custom-scrollbar';
+  menu.setAttribute('role', 'listbox');
+  const menuId = `ef-select-menu-${Date.now().toString(36)}`;
+  menu.id = menuId;
+  trigger.setAttribute('aria-controls', menuId);
+  trigger.setAttribute('aria-expanded', 'true');
+
+  const options = Array.from(selectEl.options || []);
+  const currentVal = selectEl.value;
+
+  options.forEach((opt, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ef-select-option';
+    btn.setAttribute('role', 'option');
+    const isSel = opt.value === currentVal || (idx === selectEl.selectedIndex);
+    btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
+    btn.dataset.value = opt.value;
+    btn.disabled = Boolean(opt.disabled);
+
+    const textSpan = document.createElement('span');
+    textSpan.className = 'truncate';
+    textSpan.textContent = opt.textContent.trim();
+
+    const checkSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    checkSvg.setAttribute('viewBox', '0 0 24 24');
+    checkSvg.setAttribute('fill', 'none');
+    checkSvg.setAttribute('stroke', 'currentColor');
+    checkSvg.setAttribute('stroke-width', '2.5');
+    checkSvg.setAttribute('stroke-linecap', 'round');
+    checkSvg.setAttribute('stroke-linejoin', 'round');
+    checkSvg.setAttribute('class', 'ef-select-option-check');
+    const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    poly.setAttribute('points', '20 6 9 17 4 12');
+    checkSvg.appendChild(poly);
+
+    btn.appendChild(textSpan);
+    btn.appendChild(checkSvg);
+
+    btn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const prev = selectEl.value;
+      if (_nativeSelectValueDesc && _nativeSelectValueDesc.set) {
+        _nativeSelectValueDesc.set.call(selectEl, opt.value);
+      } else {
+        selectEl.value = opt.value;
+      }
+      syncCustomSelectDisplay(selectEl);
+      closeActiveCustomSelect(true);
+      if (prev !== opt.value) {
+        selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+
+    btn.addEventListener('keydown', (ev) => {
+      const items = Array.from(menu.querySelectorAll('.ef-select-option:not(:disabled)'));
+      const curIdx = items.indexOf(btn);
+      if (ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        items[(curIdx + 1) % items.length]?.focus();
+      } else if (ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        items[(curIdx - 1 + items.length) % items.length]?.focus();
+      } else if (ev.key === 'Home') {
+        ev.preventDefault();
+        items[0]?.focus();
+      } else if (ev.key === 'End') {
+        ev.preventDefault();
+        items[items.length - 1]?.focus();
+      } else if (ev.key === 'Escape') {
+        ev.preventDefault();
+        closeActiveCustomSelect(true);
+      } else if (ev.key === 'Tab') {
+        closeActiveCustomSelect(false);
+      }
+    });
+
+    menu.appendChild(btn);
+  });
+
+  document.body.appendChild(menu);
+  positionCustomSelectMenu(trigger, menu);
+
+  _activeCustomSelect = { selectEl, trigger, menu };
+
+  const activeBtn = menu.querySelector('.ef-select-option[aria-selected="true"]') || menu.querySelector('.ef-select-option');
+  if (activeBtn) {
+    activeBtn.scrollIntoView({ block: 'nearest' });
+    setTimeout(() => {
+      try { activeBtn.focus({ preventScroll: true }); } catch (e) {}
+    }, 10);
+  }
+}
+
+function enhanceSingleSelect(selectEl) {
+  if (!selectEl || selectEl.dataset.efEnhanced === '1' || selectEl.multiple) return;
+  selectEl.dataset.efEnhanced = '1';
+
+  const origClasses = String(selectEl.className || '');
+  const isFullWidth = /\bw-full\b/.test(origClasses);
+  const isMono = /\bfont-mono\b/.test(origClasses);
+  const isCompact = /\bpy-1\b|\bpy-1\.5\b|\bmin-h-\[36px\]/.test(origClasses);
+
+  const wrap = document.createElement('div');
+  wrap.className = `ef-select-wrap${isFullWidth ? ' ef-select-full' : ''}`;
+  if (selectEl.classList.contains('flex-shrink-0')) wrap.classList.add('flex-shrink-0');
+
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = [
+    'ef-select-trigger',
+    isCompact ? 'min-h-[36px] px-2.5 py-1.5 rounded-xl text-[11px] font-semibold' : 'min-h-[40px] px-3 py-2 rounded-xl text-xs font-medium',
+    isMono ? 'font-mono' : ''
+  ].filter(Boolean).join(' ');
+  trigger.setAttribute('aria-haspopup', 'listbox');
+  trigger.setAttribute('aria-expanded', 'false');
+
+  const ariaLabel = selectEl.getAttribute('aria-label');
+  if (ariaLabel) trigger.setAttribute('aria-label', ariaLabel);
+
+  const labelSpan = document.createElement('span');
+  labelSpan.className = 'ef-select-label';
+
+  const chevSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  chevSvg.setAttribute('viewBox', '0 0 24 24');
+  chevSvg.setAttribute('fill', 'none');
+  chevSvg.setAttribute('stroke', 'currentColor');
+  chevSvg.setAttribute('stroke-width', '2.2');
+  chevSvg.setAttribute('stroke-linecap', 'round');
+  chevSvg.setAttribute('stroke-linejoin', 'round');
+  chevSvg.setAttribute('class', 'ef-select-chevron');
+  const chevPath = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  chevPath.setAttribute('points', '6 9 12 15 18 9');
+  chevSvg.appendChild(chevPath);
+
+  trigger.appendChild(labelSpan);
+  trigger.appendChild(chevSvg);
+
+  // Insert wrapper in place of select and tuck native select inside (visually hidden)
+  selectEl.parentNode.insertBefore(wrap, selectEl);
+  wrap.appendChild(selectEl);
+  wrap.appendChild(trigger);
+
+  selectEl.classList.add('ef-native-select-hidden');
+  selectEl.tabIndex = -1;
+  selectEl.setAttribute('aria-hidden', 'true');
+
+  selectEl._efSelectWrap = wrap;
+  selectEl._efSelectTrigger = trigger;
+  selectEl._efSelectLabel = labelSpan;
+
+  // Intercept programmatic `select.value = '...'` so trigger always stays in sync
+  if (_nativeSelectValueDesc && _nativeSelectValueDesc.set && _nativeSelectValueDesc.get) {
+    Object.defineProperty(selectEl, 'value', {
+      configurable: true,
+      get() {
+        return _nativeSelectValueDesc.get.call(this);
+      },
+      set(val) {
+        _nativeSelectValueDesc.set.call(this, val);
+        syncCustomSelectDisplay(this);
+      }
+    });
+  }
+
+  selectEl.addEventListener('change', () => syncCustomSelectDisplay(selectEl));
+
+  // Sync on form.reset()
+  if (selectEl.form) {
+    selectEl.form.addEventListener('reset', () => {
+      setTimeout(() => syncCustomSelectDisplay(selectEl), 0);
+    });
+  }
+
+  // Wire associated <label for="id"> clicks to open/focus our custom trigger
+  if (selectEl.id) {
+    const assocLabel = document.querySelector(`label[for="${CSS.escape(selectEl.id)}"]`);
+    if (assocLabel) {
+      assocLabel.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        trigger.focus();
+        openCustomSelectMenu(selectEl);
+      });
+    }
+  }
+
+  trigger.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    openCustomSelectMenu(selectEl);
+  });
+
+  trigger.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp' || ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      openCustomSelectMenu(selectEl);
+    } else if (ev.key === 'Escape') {
+      closeActiveCustomSelect(false);
+    }
+  });
+
+  syncCustomSelectDisplay(selectEl);
+}
+
+function enhanceCustomSelects(root = document) {
+  if (!root || typeof root.querySelectorAll !== 'function') return;
+  const selects = root.querySelectorAll('select:not([data-ef-enhanced="1"])');
+  selects.forEach(enhanceSingleSelect);
+}
+
+function initCustomSelects() {
+  enhanceCustomSelects(document);
+
+  if (window._efCustomSelectGlobalWired) return;
+  window._efCustomSelectGlobalWired = true;
+
+  // Close on outside click
+  document.addEventListener('click', (ev) => {
+    if (!_activeCustomSelect) return;
+    const { trigger, menu } = _activeCustomSelect;
+    if (menu.contains(ev.target) || trigger.contains(ev.target)) return;
+    closeActiveCustomSelect(false);
+  });
+
+  // Close on resize or external scroll (keep open while scrolling inside the menu itself)
+  window.addEventListener('resize', () => closeActiveCustomSelect(false), { passive: true });
+  window.addEventListener('scroll', (ev) => {
+    if (!_activeCustomSelect) return;
+    if (ev.target && _activeCustomSelect.menu.contains(ev.target)) return;
+    closeActiveCustomSelect(false);
+  }, { capture: true, passive: true });
+
+  // Automatically upgrade dynamically rendered <select> elements (Book pagination, Quick Ref editor, etc.)
+  let _moTimer = null;
+  const observer = new MutationObserver((mutations) => {
+    let hasAddedNodes = false;
+    for (let i = 0; i < mutations.length; i++) {
+      if (mutations[i].addedNodes && mutations[i].addedNodes.length > 0) {
+        hasAddedNodes = true;
+        break;
+      }
+    }
+    if (!hasAddedNodes) return;
+    if (_moTimer) clearTimeout(_moTimer);
+    _moTimer = setTimeout(() => enhanceCustomSelects(document), 30);
+  });
+
+  if (document.body) {
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initCustomSelects);
+} else {
+  initCustomSelects();
+}
+
+window.enhanceCustomSelects = enhanceCustomSelects;
+window.syncCustomSelectDisplay = syncCustomSelectDisplay;
+window.closeActiveCustomSelect = closeActiveCustomSelect;

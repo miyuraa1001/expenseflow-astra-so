@@ -2075,3 +2075,185 @@ html[data-perf="lightweight"] .hero-3d-float-c,
 html[data-perf="lightweight"] .hero-3d-float-d {
   animation: none !important;
 }
+
+/* ==========================================================================
+   Unified Custom ExpenseFlow Dropdown (Replaces Native OS/Android Selects)
+   ========================================================================== */
+.ef-native-select-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+  pointer-events: none !important;
+  opacity: 0 !important;
+}
+
+.ef-select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.ef-select-wrap.ef-select-full {
+  display: flex;
+  width: 100%;
+}
+
+.ef-select-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  background-color: var(--ef-surface);
+  border: 1px solid var(--ef-border);
+  color: var(--ef-text);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.dark .ef-select-trigger {
+  background-color: #0E1728;
+  border-color: #334766;
+  color: #F1F5F9;
+}
+
+.light .ef-select-trigger {
+  background-color: #FFFFFF;
+  border-color: #CBD5E1;
+  color: #0F172A;
+}
+
+.ef-select-trigger:hover {
+  border-color: #3B82F6;
+}
+
+.ef-select-trigger:focus-visible,
+.ef-select-trigger[aria-expanded="true"] {
+  outline: none;
+  border-color: #2563EB;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.24);
+}
+
+.ef-select-label {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ef-select-chevron {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--ef-text-muted);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms ease;
+}
+
+.ef-select-trigger[aria-expanded="true"] .ef-select-chevron {
+  transform: rotate(180deg);
+  color: #2563EB;
+}
+
+.dark .ef-select-trigger[aria-expanded="true"] .ef-select-chevron {
+  color: #60A5FA;
+}
+
+@keyframes efSelectPopIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.ef-select-menu {
+  position: fixed;
+  z-index: 95;
+  padding: 6px;
+  border-radius: 14px;
+  max-height: min(280px, 46dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background-color: var(--ef-surface);
+  border: 1px solid var(--ef-border);
+  box-shadow: 0 18px 42px -12px rgba(2, 6, 23, 0.28), 0 4px 12px -4px rgba(15, 23, 42, 0.12);
+  animation: efSelectPopIn 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark .ef-select-menu {
+  background-color: #172338;
+  border-color: #334766;
+  box-shadow:
+    0 22px 48px -12px rgba(2, 6, 23, 0.82),
+    0 0 0 1px rgba(96, 165, 250, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.light .ef-select-menu {
+  background-color: #FFFFFF;
+  border-color: #CBD5E1;
+  box-shadow:
+    0 18px 40px -12px rgba(15, 23, 42, 0.20),
+    0 4px 12px -4px rgba(15, 23, 42, 0.08);
+}
+
+.ef-select-option {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--ef-text);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.ef-select-option:hover,
+.ef-select-option:focus-visible {
+  outline: none;
+  background-color: var(--ef-elevated);
+}
+
+.ef-select-option[aria-selected="true"] {
+  background-color: rgba(37, 99, 235, 0.12);
+  color: #1D4ED8;
+  font-weight: 700;
+}
+
+.dark .ef-select-option[aria-selected="true"] {
+  background-color: rgba(37, 99, 235, 0.24);
+  color: #60A5FA;
+}
+
+.ef-select-option-check {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  opacity: 0;
+  color: currentColor;
+}
+
+.ef-select-option[aria-selected="true"] .ef-select-option-check {
+  opacity: 1;
+}
