@@ -1488,7 +1488,7 @@ function renderBphGeneratorShell() {
             value="${escSearchHtml(bphGenState.description)}"
             oninput="handleBphGenDescInput(this.value)"
             placeholder="Cth: Konsumsi meeting evaluasi cabang Mar"
-            class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-[#0E1728] border border-slate-300 dark:border-[#334766] focus:border-[#2563EB] text-sm text-slate-900 dark:text-[#F1F5F9] focus:outline-none"
+            class="w-full glass-input px-3 py-2.5 rounded-xl text-sm focus:outline-none"
           >
           ${(acc.example || acc.templateBPH) ? `
             <div class="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 space-y-1.5">
