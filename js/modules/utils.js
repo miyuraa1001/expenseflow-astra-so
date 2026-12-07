@@ -793,25 +793,42 @@ function initCustomSelects() {
   if (window._efCustomSelectGlobalWired) return;
   window._efCustomSelectGlobalWired = true;
 
-  // Close on outside click
-  document.addEventListener('click', (ev) => {
+  // Close immediately on any outside pointerdown or click (capture phase catches nav/modal buttons even if they stopPropagation)
+  const handleOutsideInteract = (ev) => {
     if (!_activeCustomSelect) return;
     const { trigger, menu } = _activeCustomSelect;
     if (menu.contains(ev.target) || trigger.contains(ev.target)) return;
     closeActiveCustomSelect(false);
-  });
+  };
+  document.addEventListener('pointerdown', handleOutsideInteract, { capture: true });
+  document.addEventListener('click', handleOutsideInteract, { capture: true });
 
-  // Close on resize or external scroll (keep open while scrolling inside the menu itself)
+  // Close on Escape key anywhere
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && _activeCustomSelect) {
+      closeActiveCustomSelect(true);
+    }
+  }, { capture: true });
+
+  // Close on resize, visibility change, or external scroll (keep open while scrolling inside the menu itself)
   window.addEventListener('resize', () => closeActiveCustomSelect(false), { passive: true });
+  window.addEventListener('hashchange', () => closeActiveCustomSelect(false), { passive: true });
   window.addEventListener('scroll', (ev) => {
     if (!_activeCustomSelect) return;
     if (ev.target && _activeCustomSelect.menu.contains(ev.target)) return;
     closeActiveCustomSelect(false);
   }, { capture: true, passive: true });
 
-  // Automatically upgrade dynamically rendered <select> elements (Book pagination, Quick Ref editor, etc.)
+  // Automatically upgrade dynamically rendered <select> elements & auto-close if active trigger hides/unmounts
   let _moTimer = null;
   const observer = new MutationObserver((mutations) => {
+    if (_activeCustomSelect) {
+      const { trigger } = _activeCustomSelect;
+      if (!trigger || !trigger.isConnected || trigger.offsetParent === null) {
+        closeActiveCustomSelect(false);
+      }
+    }
+
     let hasAddedNodes = false;
     for (let i = 0; i < mutations.length; i++) {
       if (mutations[i].addedNodes && mutations[i].addedNodes.length > 0) {
@@ -825,7 +842,7 @@ function initCustomSelects() {
   });
 
   if (document.body) {
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   }
 }
 

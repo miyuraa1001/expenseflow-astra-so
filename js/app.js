@@ -123,6 +123,9 @@ function syncSettingSpcDropdown() {
  * Smooth View Router menggunakan View Transitions API dengan protected route guard
  */
 function switchView(viewKey) {
+  if (typeof closeActiveCustomSelect === 'function') {
+    closeActiveCustomSelect(false);
+  }
   if (typeof requireAuthenticatedRoute === 'function' && !requireAuthenticatedRoute()) {
     return;
   }
