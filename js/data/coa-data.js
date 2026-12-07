@@ -61,7 +61,7 @@ const intentKeywords = [
     coa: '71200000000',
     activityCode: 'CSE',
     defaultDesc: 'BY CLEANING SERVICE & KEBERSIHAN CABANG',
-    contextTip: 'Perhatikan catatan audit pajak (*Obyek PPh 23) jika melibatkan jasa vendor cleaning service.',
+    contextTip: 'Gunakan kode CSE untuk jasa kebersihan/cleaning service cabang. Pastikan status pajak mengacu pada Master referensi & jenis vendor.',
     score: '99%'
   },
   {
@@ -69,7 +69,7 @@ const intentKeywords = [
     coa: '71200000000',
     activityCode: 'RPR',
     defaultDesc: 'JASA SERVIS & CUCI AC SHOWROOM CABANG',
-    contextTip: 'Jasa perbaikan/cuci AC merupakan Obyek PPh Pasal 23. Gunakan kode MNB untuk pemeliharaan gedung rutin atau RPR untuk perbaikan/renovasi.',
+    contextTip: 'Gunakan kode MNB untuk pemeliharaan gedung rutin atau RPR untuk perbaikan/servis AC & fasilitas. Verifikasi status pajak pada Master referensi & jenis vendor.',
     score: '99%'
   },
   {

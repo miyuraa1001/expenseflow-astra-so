@@ -171,7 +171,8 @@ async function fetchDirectGvizAll() {
         templateBPH: cleanCellVal(c[8]),
         contohBPHRiil: cleanCellVal(c[9]),
         catatanAuditPajak: cleanCellVal(c[10]),
-        skorPopularitas: isNaN(skorRaw) ? 0 : skorRaw
+        skorPopularitas: isNaN(skorRaw) ? 0 : skorRaw,
+        statusPajak: cleanCellVal(c[12])
       });
     });
   }

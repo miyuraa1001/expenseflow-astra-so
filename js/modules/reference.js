@@ -37,7 +37,7 @@ const QUICK_REFERENCE_ITEMS = [
     coa: '71200000000',
     activityCode: 'RPR',
     defaultDesc: 'JASA SERVIS & CUCI AC SHOWROOM',
-    contextTip: 'Jasa cuci/perbaikan AC termasuk Obyek PPh Pasal 23. Gunakan RPR untuk perbaikan/servis atau MNB untuk pemeliharaan gedung rutin.'
+    contextTip: 'Gunakan RPR untuk perbaikan/servis AC atau MNB untuk pemeliharaan gedung rutin. Verifikasi status pajak sesuai Master referensi & jenis vendor.'
   },
   {
     key: 'bbm',
@@ -162,7 +162,9 @@ function findCoaAccountByCode(codeOrId) {
       detail: matched.konteksPilihan || '',
       templateBPH: matched.templateBPH || '',
       example: matched.contohBPHRiil || '',
-      tax: matched.catatanAuditPajak || 'Bukan Obyek PPh',
+      statusPajak: matched.statusPajak || '',
+      catatanAuditPajak: matched.catatanAuditPajak || '',
+      tax: matched.statusPajak || matched.catatanAuditPajak || '',
       skorPopularitas: matched.skorPopularitas || 0,
       relatedPatterns,
       fromLiveMaster: true
@@ -186,7 +188,9 @@ function findCoaAccountByCode(codeOrId) {
     detail: '',
     templateBPH: '',
     example: intent ? intent.defaultDesc : '',
-    tax: '-',
+    statusPajak: '',
+    catatanAuditPajak: '',
+    tax: '',
     skorPopularitas: 0,
     relatedPatterns: [],
     fromLiveMaster: false

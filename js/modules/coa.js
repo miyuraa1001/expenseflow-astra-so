@@ -340,15 +340,16 @@ function buildSmartListCardsHtml(items) {
     const safeId = escCoaHtml(row.idPola).replace(/'/g, "\\'");
     const safeGl = escCoaHtml(row.glAccount).replace(/'/g, "\\'");
     const hasYyy = row.kodeYYY && row.kodeYYY.length === 3;
-    const tax = String(row.catatanAuditPajak || '').trim();
-    const isObyekPph = tax.toLowerCase().includes('obyek pph') && !tax.toLowerCase().includes('bukan');
+    const taxInfo = typeof classifyTaxStatus === 'function'
+      ? classifyTaxStatus(row.statusPajak, row.catatanAuditPajak)
+      : { level: 'unverified', label: 'Belum Diverifikasi', badgeClass: '', icon: 'help-circle', hasExplicitStatus: false };
 
     const yyyPill = hasYyy
       ? `<span class="px-2 py-0.5 rounded-md font-mono font-bold text-[11px] bg-blue-500/12 text-blue-700 dark:text-[#60A5FA] border border-blue-500/25">${escCoaHtml(row.kodeYYY)}</span>`
       : `<button type="button" onclick="event.stopPropagation(); openEditPatternModal('${safeId}')" class="ef-btn-press px-2 py-0.5 rounded-md font-mono font-bold text-[10px] bg-amber-500/15 text-amber-700 dark:text-[#FBBF24] border border-amber-500/30">+ Isi YYY</button>`;
 
-    const taxPill = tax && tax !== '-'
-      ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${isObyekPph ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/25' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20'}">${isObyekPph ? '<i data-lucide="alert-circle" class="w-3 h-3"></i>' : ''}${escCoaHtml(tax)}</span>`
+    const taxPill = taxInfo.hasExplicitStatus
+      ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${taxInfo.badgeClass}">${taxInfo.level === 'objek' || taxInfo.level === 'potensi' ? `<i data-lucide="${taxInfo.icon}" class="w-3 h-3"></i>` : ''}${escCoaHtml(taxInfo.label)}</span>`
       : '';
 
     return `
@@ -436,16 +437,17 @@ function buildEnterpriseTableHtml(items) {
     const yyyMeaning = hasYyy && typeof getActivityCodeDescription === 'function'
       ? getActivityCodeDescription(row.kodeYYY)
       : '';
-    const tax = String(row.catatanAuditPajak || '').trim();
-    const isObyekPph = tax.toLowerCase().includes('obyek pph') && !tax.toLowerCase().includes('bukan');
+    const taxInfo = typeof classifyTaxStatus === 'function'
+      ? classifyTaxStatus(row.statusPajak, row.catatanAuditPajak)
+      : { level: 'unverified', label: 'Belum Diverifikasi', badgeClass: '', hasExplicitStatus: false };
 
     const yyyCell = hasYyy
       ? `<span class="px-2 py-0.5 rounded-md font-mono font-bold text-[11px] bg-blue-500/12 text-blue-700 dark:text-[#60A5FA] border border-blue-500/25" title="${escCoaHtml(yyyMeaning)}">${escCoaHtml(row.kodeYYY)}</span>`
       : `<button type="button" onclick="event.stopPropagation(); openEditPatternModal('${safeId}')" class="ef-btn-press px-2 py-0.5 rounded-md font-mono font-bold text-[10px] bg-amber-500/15 text-amber-700 dark:text-[#FBBF24] border border-amber-500/30 whitespace-nowrap">+ Isi YYY</button>`;
 
-    const taxCell = tax && tax !== '-'
-      ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap border ${isObyekPph ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/25' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20'}">${escCoaHtml(tax)}</span>`
-      : `<span class="text-slate-400 text-[11px]">—</span>`;
+    const taxCell = taxInfo.hasExplicitStatus
+      ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap border ${taxInfo.badgeClass}" title="${escCoaHtml(taxInfo.note || taxInfo.label)}">${escCoaHtml(taxInfo.label)}</span>`
+      : `<span class="text-slate-400 text-[10px] font-mono" title="Belum diverifikasi — cek ke tim Tax/ADH">Belum Dicek</span>`;
 
     return `
       <tr onclick="openBookDetailPanel('${safeId}')" class="book-table-row border-b border-slate-200/50 dark:border-[#28364C]/70 cursor-pointer group transition-colors">
@@ -1064,13 +1066,27 @@ function openBookDetailPanel(idPolaOrGl) {
       <!-- Informasi Pajak / Audit & Konteks Pilihan -->
       <div class="p-3.5 rounded-xl book-surface-muted space-y-2">
         <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Pajak / Audit &amp; Konteks</span>
-          ${tax && tax !== '-'
-            ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${isObyekPph ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/25' : 'bg-emerald-500/12 text-emerald-700 dark:text-[#34D399] border-emerald-500/25'}">${escCoaHtml(tax)}</span>`
-            : '<span class="text-[10px] text-slate-400">Tidak ada catatan pajak</span>'}
+          <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Status Pajak &amp; Audit</span>
+          ${(() => {
+            const ti = typeof classifyTaxStatus === 'function'
+              ? classifyTaxStatus(row.statusPajak, row.catatanAuditPajak)
+              : { label: 'Belum Diverifikasi', badgeClass: 'bg-slate-500/10 text-slate-500 border-slate-500/20', note: '' };
+            return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${ti.badgeClass}">${escCoaHtml(ti.label)}</span>`;
+          })()}
         </div>
+        ${(() => {
+          const ti = typeof classifyTaxStatus === 'function'
+            ? classifyTaxStatus(row.statusPajak, row.catatanAuditPajak)
+            : { note: '' };
+          return ti.note
+            ? `<p class="text-xs font-medium text-slate-700 dark:text-slate-200 leading-relaxed break-words">${escCoaHtml(ti.note)}</p>`
+            : '';
+        })()}
         <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed break-words">
           ${escCoaHtml(row.konteksPilihan || 'Tidak ada keterangan konteks tambahan pada database.')}
+        </p>
+        <p class="text-[10px] text-slate-400 leading-snug border-t border-slate-200/50 dark:border-white/5 pt-2">
+          Status pajak mengacu pada Master referensi. Pastikan kembali jenis jasa, status vendor (OP/Badan), dan faktur sebelum pemotongan PPh.
         </p>
         ${row.skorPopularitas ? `<p class="text-[10px] font-mono text-slate-400">Frekuensi penggunaan SAP: ${row.skorPopularitas}x</p>` : ''}
       </div>

@@ -370,6 +370,7 @@ function getAllLeafAccounts() {
     const detail = item.konteksPilihan || '';
     const templateBPH = item.templateBPH || '';
     const example = item.contohBPHRiil || '';
+    const statusPajak = item.statusPajak || '';
     const tax = item.catatanAuditPajak || '';
 
     return {
@@ -385,6 +386,7 @@ function getAllLeafAccounts() {
       detail,
       templateBPH,
       example,
+      statusPajak,
       tax,
       skorPopularitas: Number(item.skorPopularitas) || 0,
       color,
@@ -774,12 +776,11 @@ function renderSearchDiscoveryState(container, statsEl) {
 function buildSearchResultCardHtml(item, idx) {
   const isActive = idx === searchState.activeIndex;
   const hasValidYyy = item.kodeYYY.length === 3;
-  const isTaxSubject = item.tax && item.tax.toLowerCase().includes('obyek pph') && !item.tax.toLowerCase().includes('bukan');
-  const showTaxBadge = Boolean(item.tax && item.tax !== '-');
-
-  const taxBadgeCls = isTaxSubject
-    ? 'bg-amber-500/12 text-amber-600 dark:text-[#FBBF24] border-amber-500/30 font-semibold'
-    : 'bg-emerald-500/10 text-emerald-600 dark:text-[#34D399] border-emerald-500/20';
+  const taxInfo = typeof classifyTaxStatus === 'function'
+    ? classifyTaxStatus(item.statusPajak, item.tax)
+    : { hasExplicitStatus: false, label: '', badgeClass: '' };
+  const showTaxBadge = taxInfo.hasExplicitStatus;
+  const taxBadgeCls = taxInfo.badgeClass;
 
   const safeCode = escSearchHtml(item.code).replace(/'/g, "\\'");
   const safeId = escSearchHtml(item.idPola || item.code).replace(/'/g, "\\'");
@@ -832,7 +833,7 @@ function buildSearchResultCardHtml(item, idx) {
               ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-blue-500/12 text-[#2563EB] dark:text-[#60A5FA] border border-blue-500/25" title="${escSearchHtml(item.yyyMeaning || 'Kode Aktivitas Resmi')}">${escSearchHtml(item.kodeYYY)}${item.yyyMeaning ? ` · ${escSearchHtml(item.yyyMeaning.slice(0, 26))}${item.yyyMeaning.length > 26 ? '…' : ''}` : ''}</span>`
               : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-amber-500/12 text-amber-600 dark:text-[#FBBF24] border border-amber-500/30">Perlu YYY</span>`}
             <span class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 dark:bg-[#080E1C] text-slate-600 dark:text-[#94A3B8] border border-slate-200 dark:border-[#28364C]">${escSearchHtml(item.kategoriBab)}</span>
-            ${showTaxBadge ? `<span class="px-2 py-0.5 rounded-md text-[10px] border ${taxBadgeCls}">${escSearchHtml(item.tax)}</span>` : ''}
+            ${showTaxBadge ? `<span class="px-2 py-0.5 rounded-md text-[10px] border ${taxBadgeCls}" title="${escSearchHtml(taxInfo.note || taxInfo.label)}">${escSearchHtml(taxInfo.label)}</span>` : ''}
           </div>
         </div>
 
@@ -1159,7 +1160,9 @@ function renderBphGeneratorShell() {
   const actMeaning = bphGenState.kodeYYY && typeof getActivityCodeDescription === 'function'
     ? getActivityCodeDescription(bphGenState.kodeYYY)
     : '';
-  const isTaxSubject = acc.tax && acc.tax.toLowerCase().includes('obyek pph') && !acc.tax.toLowerCase().includes('bukan');
+  const taxInfo = typeof classifyTaxStatus === 'function'
+    ? classifyTaxStatus(acc.statusPajak, acc.catatanAuditPajak || acc.tax)
+    : { hasExplicitStatus: false, label: '', badgeClass: '' };
   const safeCodeJs = escSearchHtml(acc.code).replace(/'/g, "\\'");
   const safeIdJs = escSearchHtml(acc.idPola || '').replace(/'/g, "\\'");
   const safeNameJs = escSearchHtml(acc.aktivitasInti || acc.name).replace(/'/g, "\\'");
@@ -1188,7 +1191,7 @@ function renderBphGeneratorShell() {
         <div class="flex items-center gap-1.5 flex-wrap">
           <span class="px-2.5 py-0.5 rounded-lg font-mono font-bold text-xs md:text-sm bg-blue-500/12 text-[#2563EB] dark:text-[#60A5FA] border border-blue-500/25 select-all">${escSearchHtml(acc.code)}</span>
           <span class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 dark:bg-[#151F30] text-slate-600 dark:text-[#94A3B8] border border-slate-200 dark:border-[#28364C]">${escSearchHtml(acc.kategoriBab)}</span>
-          ${acc.tax && acc.tax !== '-' ? `<span class="px-2 py-0.5 rounded-md text-[10px] border ${isTaxSubject ? 'bg-amber-500/12 text-amber-600 dark:text-[#FBBF24] border-amber-500/30 font-semibold' : 'bg-emerald-500/10 text-emerald-600 dark:text-[#34D399] border-emerald-500/25'}">${escSearchHtml(acc.tax)}</span>` : ''}
+          ${taxInfo.hasExplicitStatus ? `<span class="px-2 py-0.5 rounded-md text-[10px] border ${taxInfo.badgeClass}" title="${escSearchHtml(taxInfo.note || taxInfo.label)}">${escSearchHtml(taxInfo.label)}</span>` : ''}
         </div>
         <h3 class="text-sm md:text-base font-bold text-slate-900 dark:text-[#F1F5F9] leading-snug break-words">${escSearchHtml(acc.aktivitasInti || acc.name)}</h3>
         <p class="text-[11px] text-slate-500 dark:text-[#94A3B8]">GL: ${escSearchHtml(acc.name)}</p>

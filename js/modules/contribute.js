@@ -49,10 +49,12 @@ function handleContribGlAutofill(glVal) {
 
   const namaEl = document.getElementById('cNamaGL');
   const katEl = document.getElementById('cKategoriBab');
+  const statusPajakEl = document.getElementById('cStatusPajak');
   const taxEl = document.getElementById('cCatatanPajak');
 
   if (namaEl && !namaEl.value.trim()) namaEl.value = match.namaGLAccount || '';
   if (katEl && !katEl.value.trim()) katEl.value = match.kategoriBab || '';
+  if (statusPajakEl && match.statusPajak) statusPajakEl.value = match.statusPajak;
   if (taxEl && !taxEl.value.trim() && match.catatanAuditPajak) taxEl.value = match.catatanAuditPajak;
 }
 
@@ -136,6 +138,7 @@ function openContributeModal(mode = 'ADD_PATTERN', prefill = {}) {
   const yyyEl = document.getElementById('cKodeYYY');
   const aktEl = document.getElementById('cAktivitasInti');
   const konEl = document.getElementById('cKonteksPilihan');
+  const statusPajakEl = document.getElementById('cStatusPajak');
   const taxEl = document.getElementById('cCatatanPajak');
   const actCodeEl = document.getElementById('cNewActCode');
   const actDescEl = document.getElementById('cNewActDesc');
@@ -148,6 +151,12 @@ function openContributeModal(mode = 'ADD_PATTERN', prefill = {}) {
     if (yyyEl) yyyEl.value = existing.kodeYYY || '';
     if (aktEl) aktEl.value = existing.aktivitasInti || '';
     if (konEl) konEl.value = existing.konteksPilihan || '';
+    if (statusPajakEl) {
+      const ti = typeof classifyTaxStatus === 'function'
+        ? classifyTaxStatus(existing.statusPajak, existing.catatanAuditPajak)
+        : { status: 'Belum Diverifikasi' };
+      statusPajakEl.value = existing.statusPajak || ti.status || 'Belum Diverifikasi';
+    }
     if (taxEl) taxEl.value = existing.catatanAuditPajak || '';
   } else if (mode === 'ADD_ACTIVITY') {
     if (actCodeEl) actCodeEl.value = (prefill.kodeYYY || '').toUpperCase().slice(0, 3);
@@ -277,6 +286,7 @@ async function handleContributeSubmit(e) {
     const kodeYYY = (document.getElementById('cKodeYYY')?.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
     const aktivitasInti = (document.getElementById('cAktivitasInti')?.value || '').trim().toUpperCase();
     const konteksPilihan = (document.getElementById('cKonteksPilihan')?.value || '').trim();
+    const statusPajak = (document.getElementById('cStatusPajak')?.value || 'Belum Diverifikasi').trim();
     const catatanAuditPajak = (document.getElementById('cCatatanPajak')?.value || '').trim();
 
     if (!glAccount || !namaGLAccount || !aktivitasInti) {
@@ -298,6 +308,7 @@ async function handleContributeSubmit(e) {
     payload.kodeYYY = kodeYYY;
     payload.aktivitasInti = aktivitasInti;
     payload.konteksPilihan = konteksPilihan;
+    payload.statusPajak = statusPajak;
     payload.catatanAuditPajak = catatanAuditPajak;
   }
 

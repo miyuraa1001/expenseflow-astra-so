@@ -304,6 +304,114 @@ async function executeSafeCoaCacheReset() {
   if (typeof renderSettingsView === 'function') renderSettingsView();
 }
 
+/**
+ * Standar 6 Kategori Status Pajak (Opsi B: Kolom M `Status_Pajak` + Kolom K `Catatan_Audit_Pajak`)
+ * Aturan Audit: Kosong / belum diisi TIDAK PERNAH dianggap "Bukan Objek PPh".
+ */
+const OFFICIAL_TAX_STATUSES = [
+  'Belum Diverifikasi',
+  'Objek PPh 23',
+  'Objek PPh 21',
+  'Objek PPh 4(2) Final',
+  'Potensi PPh (Cek Vendor)',
+  'Bukan Objek PPh'
+];
+
+function classifyTaxStatus(statusPajak = '', catatanAuditPajak = '') {
+  const rawStatus = String(statusPajak || '').trim();
+  const rawNote = String(catatanAuditPajak || '').trim();
+  const cleanNote = rawNote === '-' ? '' : rawNote;
+
+  // Prioritas 1: Kolom M (Status_Pajak) baku; Prioritas 2: fallback kompatibilitas teks lama di Kolom K
+  const basis = (rawStatus && rawStatus !== '-') ? rawStatus : cleanNote;
+  const low = basis.toLowerCase();
+
+  if (!basis || low === 'belum diverifikasi' || low === 'belum dicek' || low === 'unverified') {
+    return {
+      status: 'Belum Diverifikasi',
+      note: cleanNote,
+      level: 'unverified',
+      label: 'Belum Diverifikasi',
+      shortLabel: 'Belum Dicek',
+      icon: 'help-circle',
+      badgeClass: 'bg-slate-500/10 text-slate-500 dark:text-slate-400 border-slate-500/20',
+      hasExplicitStatus: false,
+      hasDisplayableInfo: Boolean(cleanNote)
+    };
+  }
+
+  if (low.includes('bukan objek') || low.includes('bukan obyek') || low.includes('non pph') || low.includes('non-pph')) {
+    return {
+      status: 'Bukan Objek PPh',
+      note: (rawStatus && cleanNote !== rawStatus) ? cleanNote : '',
+      level: 'non_objek',
+      label: 'Bukan Objek PPh',
+      shortLabel: 'Bukan Objek PPh',
+      icon: 'check-circle-2',
+      badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-[#34D399] border-emerald-500/25',
+      hasExplicitStatus: true,
+      hasDisplayableInfo: true
+    };
+  }
+
+  if (low.includes('potensi') || low.includes('cek vendor') || low.includes('kondisional')) {
+    return {
+      status: 'Potensi PPh (Cek Vendor)',
+      note: (rawStatus && cleanNote !== rawStatus) ? cleanNote : (rawStatus ? cleanNote : ''),
+      level: 'potensi',
+      label: 'Potensi PPh (Cek Vendor)',
+      shortLabel: 'Potensi PPh',
+      icon: 'alert-triangle',
+      badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-[#FBBF24] border-amber-500/30 font-semibold',
+      hasExplicitStatus: true,
+      hasDisplayableInfo: true
+    };
+  }
+
+  if (
+    low.includes('objek pph') ||
+    low.includes('obyek pph') ||
+    low.includes('pph 23') ||
+    low.includes('pph pasal 23') ||
+    low.includes('pph 21') ||
+    low.includes('pph pasal 21') ||
+    low.includes('pph 4(2)') ||
+    low.includes('pph final')
+  ) {
+    let canonical = rawStatus || basis;
+    if (low.includes('23')) canonical = 'Objek PPh 23';
+    else if (low.includes('21')) canonical = 'Objek PPh 21';
+    else if (low.includes('4(2)') || low.includes('final')) canonical = 'Objek PPh 4(2) Final';
+
+    return {
+      status: canonical,
+      note: (rawStatus && cleanNote !== rawStatus) ? cleanNote : '',
+      level: 'objek',
+      label: canonical,
+      shortLabel: canonical,
+      icon: 'alert-circle',
+      badgeClass: 'bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/25 font-semibold',
+      hasExplicitStatus: true,
+      hasDisplayableInfo: true
+    };
+  }
+
+  // Teks catatan bebas di Kolom K tanpa Status_Pajak baku -> tetap netral (jangan diklaim aman atau wajib potong)
+  return {
+    status: rawStatus || 'Belum Diverifikasi',
+    note: cleanNote,
+    level: 'unverified',
+    label: rawStatus || 'Catatan Pajak',
+    shortLabel: rawStatus || 'Catatan Pajak',
+    icon: 'info',
+    badgeClass: 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20',
+    hasExplicitStatus: Boolean(rawStatus),
+    hasDisplayableInfo: Boolean(rawStatus || cleanNote)
+  };
+}
+
+window.OFFICIAL_TAX_STATUSES = OFFICIAL_TAX_STATUSES;
+window.classifyTaxStatus = classifyTaxStatus;
 window.formatNumber = formatNumber;
 window.refreshLucideIcons = refreshLucideIcons;
 window.showToast = showToast;
