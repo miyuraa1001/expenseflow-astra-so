@@ -1790,24 +1790,25 @@ function doGet(e) {
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-            <div class="sm:col-span-5">
+            <div class="sm:col-span-8">
               <label for="cKategoriBab" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Kategori BAB</label>
               <input id="cKategoriBab" type="text" placeholder="Cth: 701 - Employee Welfare" class="w-full glass-input px-3 py-2 rounded-xl focus:outline-none">
             </div>
-            <div class="sm:col-span-3">
+            <div class="sm:col-span-4">
               <label for="cKodeYYY" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Kode YYY (3 Huruf)</label>
               <input id="cKodeYYY" type="text" maxlength="3" list="contribYyyDatalist" oninput="updateContribBphPreview()" placeholder="CAF" class="w-full glass-input font-mono font-bold uppercase text-center px-2.5 py-2 rounded-xl focus:outline-none text-blue-600 dark:text-blue-400">
             </div>
-            <div class="sm:col-span-4">
-              <label for="cStatusPajak" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Status Pajak (Tax Flag UU HPP)</label>
-              <select id="cStatusPajak" class="w-full glass-input px-3 py-2 rounded-xl focus:outline-none">
-                <option value="">Belum Diverifikasi</option>
-                <option value="POTENSI_PPH_23">POTENSI_PPH_23 · PPh Pasal 23</option>
-                <option value="POTENSI_PPH_21">POTENSI_PPH_21 · PPh Pasal 21</option>
-                <option value="POTENSI_PPH_4_2">POTENSI_PPH_4_2 · PPh 4(2) Final</option>
-                <option value="NON_OBJEK_PPH">NON_OBJEK_PPH · Bukan Objek PPh</option>
-              </select>
-            </div>
+          </div>
+
+          <div>
+            <label for="cStatusPajak" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Status Pajak (Tax Flag UU HPP)</label>
+            <select id="cStatusPajak" class="w-full glass-input px-3 py-2 rounded-xl focus:outline-none">
+              <option value="">Belum Diverifikasi</option>
+              <option value="POTENSI_PPH_23">POTENSI_PPH_23 · PPh Pasal 23</option>
+              <option value="POTENSI_PPH_21">POTENSI_PPH_21 · PPh Pasal 21</option>
+              <option value="POTENSI_PPH_4_2">POTENSI_PPH_4_2 · PPh 4(2) Final</option>
+              <option value="NON_OBJEK_PPH">NON_OBJEK_PPH · Bukan Objek PPh</option>
+            </select>
           </div>
 
           <div>
@@ -1828,7 +1829,7 @@ function doGet(e) {
           <!-- Live 9-Char BPH Preview -->
           <div class="p-3 rounded-xl bg-blue-500/8 border border-blue-500/20 space-y-1">
             <span class="text-[10px] font-mono font-bold uppercase text-blue-600 dark:text-blue-400">Pratinjau Template Teks BPH:</span>
-            <p id="contribBphLivePreview" class="font-mono text-xs font-bold text-blue-700 dark:text-blue-300 break-all">V000X-??? URAIAN AKTIVITAS</p>
+            <p id="contribBphLivePreview" class="font-mono text-xs font-bold text-blue-700 dark:text-blue-300 break-words">V000X-??? URAIAN AKTIVITAS</p>
           </div>
         </div>
 
