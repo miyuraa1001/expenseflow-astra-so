@@ -1193,95 +1193,24 @@ function openBookDetailPanel(idPolaOrGl) {
         </div>
       </div>
 
-      <!-- Panduan Pajak UU HPP & Simulasi Potong PPh -->
+      <!-- Pengingat Pajak (Referensi Awal — Tanpa Kalkulator Tarif Tetap) -->
       ${(() => {
         const ti = typeof classifyTaxStatus === 'function'
           ? classifyTaxStatus(row)
-          : { label: 'Belum Diverifikasi', badgeClass: 'bg-slate-500/10 text-slate-500 border-slate-500/20', steps: [], canSimulate: false, hasDetailedGuide: false };
-        const safeFlag = escCoaHtml(ti.taxFlag || '').replace(/'/g, "\\'");
+          : { label: 'Tanpa Pengingat', badgeClass: 'bg-slate-500/10 text-slate-500 border-slate-500/20', hasExplicitStatus: false, note: '' };
 
         return `
-          <div class="p-3.5 rounded-xl book-surface-muted space-y-2.5">
+          <div class="p-3.5 rounded-xl book-surface-muted space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Panduan Pajak (UU HPP)</span>
+              <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Pengingat Pajak</span>
               <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${ti.badgeClass}">${escCoaHtml(ti.label)}</span>
             </div>
 
-            ${ti.jenisPajak ? `<p class="text-xs font-bold text-slate-900 dark:text-white leading-snug">${escCoaHtml(ti.jenisPajak)}</p>` : ''}
+            ${ti.note ? `<p class="text-[11px] text-slate-700 dark:text-slate-200 leading-relaxed">${escCoaHtml(ti.note)}</p>` : ''}
 
-            ${ti.hasDetailedGuide ? `
-              <div class="grid grid-cols-1 gap-2">
-                ${ti.tarifPersentase ? `
-                  <div class="p-2.5 rounded-lg book-surface space-y-0.5">
-                    <span class="text-[10px] font-mono uppercase text-slate-400">Tarif</span>
-                    <p class="text-[11px] font-semibold text-slate-800 dark:text-slate-100 leading-snug">${escCoaHtml(ti.tarifPersentase)}</p>
-                  </div>
-                ` : ''}
-                ${ti.rumusCaraHitung ? `
-                  <div class="p-2.5 rounded-lg book-surface space-y-0.5">
-                    <span class="text-[10px] font-mono uppercase text-slate-400">Rumus Cara Hitung</span>
-                    <p class="font-mono text-[11px] font-semibold text-blue-700 dark:text-[#60A5FA] leading-snug">${escCoaHtml(ti.rumusCaraHitung)}</p>
-                  </div>
-                ` : ''}
-              </div>
-
-              ${ti.canSimulate ? `
-                <div class="p-3 rounded-xl book-surface border border-blue-500/20 space-y-2">
-                  <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-blue-600 dark:text-[#60A5FA]">Simulasi Hitung Cepat PPh</span>
-                    ${ti.taxFlag === 'POTENSI_PPH_23' ? `
-                      <label class="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
-                        <input id="bookTaxSimPp55" type="checkbox" onchange="updateBookTaxSim('${safeFlag}')" class="rounded">
-                        <span>Suket PP 55 (0,5%)</span>
-                      </label>
-                    ` : ''}
-                  </div>
-                  <input
-                    id="bookTaxSimInput"
-                    type="text"
-                    inputmode="numeric"
-                    oninput="updateBookTaxSim('${safeFlag}')"
-                    placeholder="Masukkan nominal DPP / Bruto (cth: 5000000)"
-                    class="w-full glass-input font-mono text-xs px-3 py-2 rounded-lg focus:outline-none"
-                  >
-                  <div id="bookTaxSimResult" class="hidden grid grid-cols-2 gap-2 pt-1 text-xs">
-                    <div class="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20">
-                      <span class="block text-[10px] text-slate-400">Estimasi PPh Dipotong</span>
-                      <strong id="bookTaxSimPph" class="font-mono text-rose-600 dark:text-rose-400">Rp 0</strong>
-                    </div>
-                    <div class="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
-                      <span class="block text-[10px] text-slate-400">Net Dibayar ke Vendor</span>
-                      <strong id="bookTaxSimNet" class="font-mono text-emerald-700 dark:text-[#34D399]">Rp 0</strong>
-                    </div>
-                  </div>
-                </div>
-              ` : ''}
-
-              ${ti.steps && ti.steps.length > 0 ? `
-                <details class="group">
-                  <summary class="text-[11px] font-semibold text-blue-600 dark:text-[#60A5FA] cursor-pointer select-none list-none flex items-center justify-between py-1">
-                    <span>Ketentuan &amp; Cara Potong (${ti.steps.length} langkah)</span>
-                    <span class="text-[10px] font-mono opacity-75">Lihat ▾</span>
-                  </summary>
-                  <ol class="mt-1.5 space-y-1.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                    ${ti.steps.map((st, idx) => `
-                      <li class="flex items-start gap-2">
-                        <span class="w-4 h-4 rounded-full bg-blue-500/12 text-blue-600 dark:text-[#60A5FA] font-mono text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">${idx + 1}</span>
-                        <span>${escCoaHtml(st)}</span>
-                      </li>
-                    `).join('')}
-                  </ol>
-                </details>
-              ` : ''}
-
-              ${ti.dasarHukum ? `<p class="text-[10px] font-mono text-slate-400 leading-snug">Dasar Hukum: ${escCoaHtml(ti.dasarHukum)}</p>` : ''}
-            ` : `
-              <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                Status pajak baris ini belum terisi di Master. Verifikasi ke tim Tax/ADH sebelum pemotongan PPh.
-              </p>
-            `}
-
-            ${ti.note ? `<p class="text-[11px] text-slate-500 dark:text-slate-400">Catatan Audit: <strong class="text-slate-700 dark:text-slate-200">${escCoaHtml(ti.note)}</strong></p>` : ''}
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+              Hanya sebagai pengingat awal — tarif &amp; ketentuan pajak dapat berubah sewaktu-waktu. Konfirmasi ke tim Tax/ADH sebelum pemotongan.
+            </p>
 
             <div class="pt-2 border-t border-slate-200/50 dark:border-white/5 space-y-1">
               <span class="text-[10px] font-mono uppercase text-slate-400">Konteks Pilihan</span>

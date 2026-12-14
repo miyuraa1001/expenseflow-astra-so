@@ -1166,17 +1166,6 @@
                 <button
                   role="tab"
                   type="button"
-                  id="coaBtnViewTax"
-                  onclick="setCoaViewMode('tax')"
-                  class="book-tab-btn min-h-[38px] md:min-h-[36px] px-2.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap flex-shrink-0"
-                >
-                  <i data-lucide="scale" class="w-3.5 h-3.5 hidden sm:inline"></i>
-                  <span class="md:hidden">Pajak</span>
-                  <span class="hidden md:inline">Pajak UU HPP</span>
-                </button>
-                <button
-                  role="tab"
-                  type="button"
                   id="coaBtnViewHistory"
                   onclick="setCoaViewMode('history')"
                   class="book-tab-btn min-h-[38px] md:min-h-[36px] px-2.5 md:px-3.5 py-1.5 rounded-lg md:rounded-xl text-[11px] md:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap flex-shrink-0"
@@ -1294,15 +1283,15 @@
                 <select
                   id="coaTaxFilterSelect"
                   onchange="setCoaTaxFilter(this.value)"
-                  aria-label="Filter Status Pajak UU HPP"
+                  aria-label="Filter Pengingat Pajak"
                   class="min-h-[36px] px-2.5 py-1.5 rounded-xl text-[11px] font-semibold glass-input border book-surface-muted text-slate-700 dark:text-slate-200 focus:outline-none whitespace-nowrap flex-shrink-0"
                 >
-                  <option value="ALL">Semua Pajak</option>
+                  <option value="ALL">Pengingat Pajak: Semua</option>
                   <option value="POTENSI_PPH_23">Potensi PPh 23</option>
                   <option value="POTENSI_PPH_21">Potensi PPh 21</option>
                   <option value="POTENSI_PPH_4_2">Potensi PPh 4(2) Final</option>
                   <option value="NON_OBJEK_PPH">Non-Objek PPh</option>
-                  <option value="UNVERIFIED">Belum Diverifikasi</option>
+                  <option value="UNVERIFIED">Tanpa Pengingat</option>
                 </select>
               </div>
             </div>
@@ -1803,19 +1792,19 @@ function doGet(e) {
           </div>
 
           <div>
-            <label for="cStatusPajak" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Status Pajak (Tax Flag UU HPP)</label>
+            <label for="cStatusPajak" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Pengingat Pajak (Opsional)</label>
             <select id="cStatusPajak" class="w-full glass-input px-3 py-2 rounded-xl focus:outline-none">
-              <option value="">Belum Diverifikasi</option>
-              <option value="POTENSI_PPH_23">POTENSI_PPH_23 · PPh Pasal 23</option>
-              <option value="POTENSI_PPH_21">POTENSI_PPH_21 · PPh Pasal 21</option>
-              <option value="POTENSI_PPH_4_2">POTENSI_PPH_4_2 · PPh 4(2) Final</option>
-              <option value="NON_OBJEK_PPH">NON_OBJEK_PPH · Bukan Objek PPh</option>
+              <option value="">Tanpa Pengingat</option>
+              <option value="POTENSI_PPH_23">Potensi PPh 23</option>
+              <option value="POTENSI_PPH_21">Potensi PPh 21</option>
+              <option value="POTENSI_PPH_4_2">Potensi PPh 4(2) Final</option>
+              <option value="NON_OBJEK_PPH">Non-Objek PPh</option>
             </select>
           </div>
 
           <div>
-            <label for="cCatatanPajak" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Catatan Pajak / Audit (Opsional)</label>
-            <input id="cCatatanPajak" type="text" placeholder="Cth: PPh 23 2% jika jasa vendor badan; beli barang saja non-PPh" class="w-full glass-input px-3 py-2 rounded-xl focus:outline-none">
+            <label for="cCatatanPajak" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Catatan Pengingat Pajak (Opsional)</label>
+            <input id="cCatatanPajak" type="text" placeholder="Cth: Cek potongan PPh 23 jika jasa vendor badan; beli barang saja non-PPh" class="w-full glass-input px-3 py-2 rounded-xl focus:outline-none">
           </div>
 
           <div>
