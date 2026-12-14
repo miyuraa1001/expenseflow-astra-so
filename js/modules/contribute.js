@@ -30,11 +30,26 @@ function populateContribDatalists() {
       .join('');
   }
 
+  const sortedActs = [...actList]
+    .filter(a => a && a.kodeYYY)
+    .sort((a, b) => String(a.kodeYYY).localeCompare(String(b.kodeYYY)));
+
   const yyyDl = document.getElementById('contribYyyDatalist');
   if (yyyDl) {
-    yyyDl.innerHTML = actList
+    yyyDl.innerHTML = sortedActs
       .map(a => `<option value="${a.kodeYYY}">${a.kodeYYY} — ${a.keteranganAktivitas}</option>`)
       .join('');
+  }
+
+  const yyySelect = document.getElementById('cKodeYYY');
+  if (yyySelect && yyySelect.tagName === 'SELECT') {
+    const prevVal = yyySelect.value || '';
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    yyySelect.innerHTML = `<option value="">— Tanpa Kode YYY</option>` + sortedActs
+      .map(a => `<option value="${esc(a.kodeYYY)}">${esc(a.kodeYYY)} — ${esc(a.keteranganAktivitas)}</option>`)
+      .join('');
+    if (prevVal) yyySelect.value = prevVal;
+    if (typeof syncCustomSelectDisplay === 'function') syncCustomSelectDisplay(yyySelect);
   }
 }
 

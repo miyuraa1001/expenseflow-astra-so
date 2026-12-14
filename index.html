@@ -1796,7 +1796,9 @@ function doGet(e) {
             </div>
             <div class="sm:col-span-4">
               <label for="cKodeYYY" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Kode YYY (3 Huruf)</label>
-              <input id="cKodeYYY" type="text" maxlength="3" list="contribYyyDatalist" oninput="updateContribBphPreview()" placeholder="CAF" class="w-full glass-input font-mono font-bold uppercase text-center px-2.5 py-2 rounded-xl focus:outline-none text-blue-600 dark:text-blue-400">
+              <select id="cKodeYYY" onchange="updateContribBphPreview()" aria-label="Pilih Kode YYY Resmi" class="w-full glass-input font-mono font-bold px-3 py-2 rounded-xl focus:outline-none">
+                <option value="">— Tanpa Kode YYY</option>
+              </select>
             </div>
           </div>
 

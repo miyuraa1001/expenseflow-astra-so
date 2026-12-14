@@ -585,6 +585,40 @@ function openCustomSelectMenu(selectEl) {
 
   const options = Array.from(selectEl.options || []);
   const currentVal = selectEl.value;
+  const showSearch = options.length > 10;
+
+  let searchInput = null;
+  if (showSearch) {
+    const searchWrap = document.createElement('div');
+    searchWrap.className = 'ef-select-search-wrap';
+    searchInput = document.createElement('input');
+    searchInput.type = 'text';
+    searchInput.className = 'ef-select-search-input';
+    searchInput.placeholder = 'Cari kode atau keterangan...';
+    searchInput.setAttribute('aria-label', 'Filter opsi dropdown');
+    searchInput.addEventListener('click', (ev) => ev.stopPropagation());
+    searchInput.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        closeActiveCustomSelect(true);
+      } else if (ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        const firstVisible = menu.querySelector('.ef-select-option:not(.hidden):not(:disabled)');
+        if (firstVisible) firstVisible.focus();
+      }
+    });
+    searchWrap.appendChild(searchInput);
+    menu.appendChild(searchWrap);
+  }
+
+  const optionsWrap = document.createElement('div');
+  optionsWrap.className = 'ef-select-options-list';
+  menu.appendChild(optionsWrap);
+
+  const emptyEl = document.createElement('div');
+  emptyEl.className = 'ef-select-empty hidden';
+  emptyEl.textContent = 'Tidak ada opsi yang cocok.';
+  menu.appendChild(emptyEl);
 
   options.forEach((opt, idx) => {
     const btn = document.createElement('button');
@@ -594,6 +628,7 @@ function openCustomSelectMenu(selectEl) {
     const isSel = opt.value === currentVal || (idx === selectEl.selectedIndex);
     btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
     btn.dataset.value = opt.value;
+    btn.dataset.searchText = `${opt.value} ${opt.textContent}`.toLowerCase();
     btn.disabled = Boolean(opt.disabled);
 
     const textSpan = document.createElement('span');
@@ -632,14 +667,18 @@ function openCustomSelectMenu(selectEl) {
     });
 
     btn.addEventListener('keydown', (ev) => {
-      const items = Array.from(menu.querySelectorAll('.ef-select-option:not(:disabled)'));
+      const items = Array.from(optionsWrap.querySelectorAll('.ef-select-option:not(.hidden):not(:disabled)'));
       const curIdx = items.indexOf(btn);
       if (ev.key === 'ArrowDown') {
         ev.preventDefault();
         items[(curIdx + 1) % items.length]?.focus();
       } else if (ev.key === 'ArrowUp') {
         ev.preventDefault();
-        items[(curIdx - 1 + items.length) % items.length]?.focus();
+        if (curIdx === 0 && searchInput) {
+          searchInput.focus();
+        } else {
+          items[(curIdx - 1 + items.length) % items.length]?.focus();
+        }
       } else if (ev.key === 'Home') {
         ev.preventDefault();
         items[0]?.focus();
@@ -654,20 +693,39 @@ function openCustomSelectMenu(selectEl) {
       }
     });
 
-    menu.appendChild(btn);
+    optionsWrap.appendChild(btn);
   });
+
+  if (searchInput) {
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase();
+      let visibleCount = 0;
+      optionsWrap.querySelectorAll('.ef-select-option').forEach((btn) => {
+        const match = !q || (btn.dataset.searchText || '').includes(q);
+        btn.classList.toggle('hidden', !match);
+        if (match) visibleCount++;
+      });
+      emptyEl.classList.toggle('hidden', visibleCount > 0);
+    });
+  }
 
   document.body.appendChild(menu);
   positionCustomSelectMenu(trigger, menu);
 
   _activeCustomSelect = { selectEl, trigger, menu };
 
-  const activeBtn = menu.querySelector('.ef-select-option[aria-selected="true"]') || menu.querySelector('.ef-select-option');
-  if (activeBtn) {
-    activeBtn.scrollIntoView({ block: 'nearest' });
+  if (searchInput) {
     setTimeout(() => {
-      try { activeBtn.focus({ preventScroll: true }); } catch (e) {}
+      try { searchInput.focus({ preventScroll: true }); } catch (e) {}
     }, 10);
+  } else {
+    const activeBtn = optionsWrap.querySelector('.ef-select-option[aria-selected="true"]') || optionsWrap.querySelector('.ef-select-option');
+    if (activeBtn) {
+      activeBtn.scrollIntoView({ block: 'nearest' });
+      setTimeout(() => {
+        try { activeBtn.focus({ preventScroll: true }); } catch (e) {}
+      }, 10);
+    }
   }
 }
 

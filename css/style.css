@@ -2299,3 +2299,42 @@ html[data-perf="lightweight"] .hero-3d-float-d {
 .ef-select-option[aria-selected="true"] .ef-select-option-check {
   opacity: 1;
 }
+
+.ef-select-search-wrap {
+  position: sticky;
+  top: -6px;
+  z-index: 2;
+  padding: 2px 0 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--ef-border);
+  background-color: inherit;
+}
+
+.ef-select-search-input {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  background-color: var(--ef-elevated);
+  border: 1px solid var(--ef-border);
+  color: var(--ef-text);
+  outline: none;
+}
+
+.dark .ef-select-search-input {
+  background-color: #0E1728;
+  border-color: #334766;
+  color: #F1F5F9;
+}
+
+.ef-select-search-input:focus {
+  border-color: #2563EB;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.22);
+}
+
+.ef-select-empty {
+  padding: 12px 10px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--ef-text-muted);
+}
